@@ -69,6 +69,12 @@
           <button id="btn-cam-thermal" class="cam-btn thermal-btn" type="button" aria-pressed="false" title="FLIR Termal Kamera (IR) ısı haritası görünümü">
             Termal (IR)
           </button>
+          <button id="btn-distortion-mode" class="cam-btn dist-btn" type="button" data-dist="1x" title="3B Açısal Çarpılma (Termal Distorsiyon): 1× Gerçekçi / 5× Öğretici / Kapalı (Kelepçeli)">
+            📐 Çarpılma: 1×
+          </button>
+          <button id="btn-chip-slag" class="cam-btn slag-btn" type="button" disabled title="SMAW / FCAW / SAW kaynağı tamamlandıktan sonra cüruf kabuğunu kırın (veya 3B dikiş üstüne tıklayın)">
+            🔨 Cüruf Kır
+          </button>
         </div>
 
         <div class="audio-control" role="group" aria-label="Kaynak Sesi Kontrolü">
@@ -123,11 +129,11 @@
               <div class="thermal-legend-body">
                 <div class="thermal-colorbar"></div>
                 <div class="thermal-ticks">
-                  <span>1500+</span>
-                  <span>1000</span>
-                  <span>600</span>
-                  <span>250</span>
-                  <span>25 °C</span>
+                  <span id="thermal-tick-max">1900 °C</span>
+                  <span id="thermal-tick-75">1430</span>
+                  <span id="thermal-tick-50">960</span>
+                  <span id="thermal-tick-25">490</span>
+                  <span id="thermal-tick-min">25 °C</span>
                 </div>
               </div>
               <div id="thermal-legend-meta" class="thermal-legend-meta">T_ön: 0 °C</div>

@@ -567,6 +567,75 @@ export class WeldingAudioEngine {
     g.connect(out);
     this._nodes.push(lp, g);
   }
+
+  /**
+   * Cüruf çekici vuruş sesi: kısa metalik "tınk" çınlaması + gevrek cüruf çatlaması.
+   * Yalnızca ses açıksa çalar; tüm geçici Web Audio düğümleri onended üzerinde disconnect() edilir.
+   */
+  playSlagChip() {
+    if (this.muted || this.volume <= 0 || !this.supported) return;
+    if (!this.unlock() || !this.ctx || !this.masterGain) return;
+    const ctx = this.ctx;
+    const out = this.masterGain;
+    try {
+      const now = ctx.currentTime;
+      const safeDisconnect = (...nodes) => {
+        for (const n of nodes) {
+          try { n?.disconnect(); } catch (_) { /* yoksay */ }
+        }
+      };
+
+      // 1) Metalik çekiç "tınk" çınlaması (iki inharmonik yüksek frekans kısmi tonu)
+      const jitter = 0.92 + Math.random() * 0.18;
+      const tones = [
+        { type: 'triangle', f0: 2550 * jitter, f1: 2380 * jitter, peak: 0.34, dur: 0.17 },
+        { type: 'sine', f0: 4320 * jitter, f1: 4160 * jitter, peak: 0.22, dur: 0.12 }
+      ];
+      for (const tn of tones) {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = tn.type;
+        osc.frequency.setValueAtTime(tn.f0, now);
+        osc.frequency.exponentialRampToValueAtTime(tn.f1, now + tn.dur);
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(tn.peak, now + 0.0025);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + tn.dur);
+        osc.connect(g);
+        g.connect(out);
+        osc.onended = () => safeDisconnect(osc, g);
+        osc.start(now);
+        osc.stop(now + tn.dur + 0.015);
+      }
+
+      // 2) Gevrek cüruf kabuğu çatlaması ve uçuşan kırık çıtırtıları
+      if (this.noiseBuffer) {
+        const bursts = [
+          { delay: 0.0, freq: 3400 + Math.random() * 900, q: 1.5, peak: 0.42, dur: 0.055 },
+          { delay: 0.022, freq: 4800 + Math.random() * 1100, q: 2.2, peak: 0.24, dur: 0.036 },
+          { delay: 0.052, freq: 5400 + Math.random() * 1200, q: 2.6, peak: 0.15, dur: 0.028 }
+        ];
+        for (const b of bursts) {
+          const src = ctx.createBufferSource();
+          src.buffer = this.noiseBuffer;
+          const bp = ctx.createBiquadFilter();
+          bp.type = 'bandpass';
+          bp.frequency.value = b.freq;
+          bp.Q.value = b.q;
+          const g = ctx.createGain();
+          const t0 = now + b.delay;
+          g.gain.setValueAtTime(0.0001, t0);
+          g.gain.linearRampToValueAtTime(b.peak, t0 + 0.002);
+          g.gain.exponentialRampToValueAtTime(0.0001, t0 + b.dur);
+          src.connect(bp);
+          bp.connect(g);
+          g.connect(out);
+          src.onended = () => safeDisconnect(src, bp, g);
+          const off = Math.random() * Math.max(0.05, this.noiseBuffer.duration - b.dur - 0.05);
+          src.start(t0, off, b.dur + 0.015);
+        }
+      }
+    } catch (_) { /* yoksay */ }
+  }
 }
 
 export default WeldingAudioEngine;

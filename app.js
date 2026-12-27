@@ -8,7 +8,7 @@ import {
   evaluateWeld, EXAM_CASES, getIdealParamsForCase, DETECTIVE_CASES
 } from './data.js';
 import { drawHardnessChart, bindHardnessChartInteractions } from './charts.js';
-import { WeldScene3D } from './scene3d.js';
+import { WeldScene3D, computeThermalScale } from './scene3d.js';
 import { WeldingAudioEngine } from './audio.js';
 import { VirtualMicroscope } from './microscope.js';
 import { NDTInspector } from './ndt.js';
@@ -35,8 +35,17 @@ const els = {
   detectiveCountPill: $('detective-count-pill'),
   camBtns: { overview: $('btn-cam-overview'), arc: $('btn-cam-arc'), section: $('btn-cam-section') },
   btnThermal: $('btn-cam-thermal'),
+  btnDistortion: $('btn-distortion-mode'),
+  btnChipSlag: $('btn-chip-slag'),
   thermalLegend: $('thermal-legend'),
   thermalLegendMeta: $('thermal-legend-meta'),
+  thermalTicks: [
+    $('thermal-tick-max'),
+    $('thermal-tick-75'),
+    $('thermal-tick-50'),
+    $('thermal-tick-25'),
+    $('thermal-tick-min')
+  ],
   btnAudioToggle: $('btn-audio-toggle'),
   sliderAudioVol: $('slider-audio-vol'),
   canvasContainer: $('canvas-container'),
@@ -190,6 +199,7 @@ const state = {
   refA: null,
   section: false,
   thermal: false,
+  distortion: '1x',
   cam: 'overview',
   welding: false,
   touchOrbitUnlocked: false,
@@ -322,6 +332,18 @@ const mechtest = new MechanicalTestModal({
 scene?.setSectionClickHandler((zoneKey) => {
   microscope.open(zoneKey);
 });
+
+if (scene) {
+  scene.onSlagChip = (info) => {
+    if (info?.chipped) {
+      audio.playSlagChip();
+      if (info.remaining === 0 && els.phaseLabel) {
+        els.phaseLabel.textContent = 'Cüruf tamamen temizlendi — parlak metalik kaynak dikişi açığa çıktı.';
+      }
+    }
+    syncSlagUi(info);
+  };
+}
 
 // ---------------------------------------------------------------------------
 // Form Doldurma
@@ -948,9 +970,31 @@ function scheduleUpdate() {
 }
 
 function renderThermalLegendMeta(ev) {
-  if (!els.thermalLegendMeta || !ev) return;
+  if (!ev) return;
+  const sc = computeThermalScale(ev);
+  if (els.thermalLegend) {
+    els.thermalLegend.dataset.tmax = String(sc.tMax);
+    els.thermalLegend.dataset.mode = sc.mode;
+  }
+  if (els.thermalTicks?.length === 5) {
+    const roundTick = (v) => Math.round(v / 10) * 10;
+    const span = Math.max(100, sc.tMax - sc.tAmb);
+    const vals = [
+      `${sc.tMax} °C`,
+      `${roundTick(sc.tAmb + span * 0.75)}`,
+      `${roundTick(sc.tAmb + span * 0.50)}`,
+      `${roundTick(sc.tAmb + span * 0.25)}`,
+      `${sc.tAmb} °C`
+    ];
+    els.thermalTicks.forEach((el, idx) => {
+      if (el) el.textContent = vals[idx];
+    });
+  }
+  if (!els.thermalLegendMeta) return;
   if (ev.isSolidState) {
-    els.thermalLegendMeta.textContent = `Katı Hal • T < T_erg`;
+    els.thermalLegendMeta.textContent = `Katı Hal • < ${sc.tm} °C`;
+  } else if (sc.keyhole) {
+    els.thermalLegendMeta.textContent = `Keyhole • T_ön: ${ev.params.preheat} °C`;
   } else {
     els.thermalLegendMeta.textContent = `E: ${fmt(ev.heatInputKjMm, 2)} kJ/mm • T_ön: ${ev.params.preheat} °C`;
   }
@@ -988,6 +1032,7 @@ function update() {
         : 'Hazır — parametreler 3B önizlemeye uygulandı. ▶ Kaynağı Başlat';
     }
   }
+  syncSlagUi();
 }
 
 // ---------------------------------------------------------------------------
@@ -1010,6 +1055,7 @@ function setWelding(on) {
     els.btnMiniStart.textContent = on ? '■ Durdur' : '▶ Başlat';
     els.btnMiniStart.classList.toggle('active', on);
   }
+  syncSlagUi();
 }
 
 async function runWeld() {
@@ -1055,6 +1101,7 @@ async function runWeld() {
   }
   state.lastWeldKey = key;
   renderTelemetry(ev, 'result');
+  syncSlagUi();
   return ev;
 }
 
@@ -1464,6 +1511,66 @@ function setSection(on) {
   }
   scene?.setSectionMode(state.section);
   microscope.setToolbarVisible(state.section || microscope.isOpen);
+  syncSlagUi();
+}
+
+function syncDistortionUi() {
+  const m = state.distortion || '1x';
+  scene?.setDistortionMode?.(m);
+  const btn = els.btnDistortion;
+  if (!btn) return;
+  btn.dataset.dist = m;
+  if (m === '5x') {
+    btn.textContent = '📐 Çarpılma: 5×';
+    btn.title = '3B Açısal Çarpılma: 5× Öğretici Abartma — tıklayarak Kapalı (Kelepçeli) moduna geçin';
+  } else if (m === 'off') {
+    btn.textContent = '📐 Kapalı (Kelepçeli)';
+    btn.title = '3B Açısal Çarpılma: Kapalı (Kelepçeli) — tıklayarak 1× Gerçekçi moduna geçin';
+  } else {
+    btn.textContent = '📐 Çarpılma: 1×';
+    btn.title = '3B Açısal Çarpılma: 1× Gerçekçi — tıklayarak 5× Öğretici veya Kapalı (Kelepçeli) moduna geçin';
+  }
+}
+
+function setDistortion(mode) {
+  state.distortion = mode === '5x' || mode === 'off' ? mode : '1x';
+  syncDistortionUi();
+  return state.distortion;
+}
+
+function cycleDistortion() {
+  const order = ['1x', '5x', 'off'];
+  const next = order[(order.indexOf(state.distortion) + 1) % order.length];
+  return setDistortion(next);
+}
+
+function syncSlagUi(status = null) {
+  const btn = els.btnChipSlag;
+  if (!btn) return;
+  const st = status || scene?.getSlagStatus?.() || { hasSlag: false, canChip: false, remaining: 0, total: 10, broken: 0 };
+  const ready = Boolean(st.canChip && !state.welding && !state.section);
+  const cleared = Boolean(st.hasSlag && !ready && st.remaining === 0 && scene?.hasWeld);
+  btn.disabled = !ready;
+  btn.classList.toggle('ready', ready);
+  btn.classList.toggle('cleared', cleared);
+  if (ready) {
+    btn.title = `Cüruf kabuğunu kırın (Kalan: ${st.remaining}/${st.total}) — butona basın veya 3B dikiş üstüne tıklayın`;
+  } else if (cleared) {
+    btn.title = 'Tüm cüruf segmentleri temizlendi — alttaki parlak metalik dikiş açığa çıktı';
+  } else if (st.hasSlag && state.section) {
+    btn.title = 'Cüruf kırmak için önce Canlı Kesit görünümünü kapatın';
+  } else if (st.hasSlag) {
+    btn.title = 'SMAW / FCAW / SAW kaynağı tamamlandıktan sonra cüruf kabuğu kırılabilir';
+  } else {
+    btn.title = 'Yalnızca cüruf oluşturan yöntemlerde (SMAW / FCAW / SAW) aktiftir';
+  }
+}
+
+function chipSlag() {
+  audio.unlock();
+  const ok = scene?.startChipSlagWave?.() || false;
+  syncSlagUi();
+  return ok;
 }
 
 function syncMobileOrbitMode() {
@@ -1549,6 +1656,8 @@ function bindEvents() {
     })
   );
   els.btnThermal?.addEventListener('click', toggleThermal);
+  els.btnDistortion?.addEventListener('click', cycleDistortion);
+  els.btnChipSlag?.addEventListener('click', chipSlag);
 
   els.btnAudioToggle?.addEventListener('click', () => {
     audio.toggleMute();
@@ -1729,9 +1838,11 @@ function init() {
   applyMethod(startMethod, { resetDefaults: true });
   els.slPreheat.value = '0';
   syncAudioUi();
+  syncDistortionUi();
   syncMobileOrbitMode();
   bindEvents();
   update();
+  syncSlagUi();
   setStatusBadge('idle', 'HAZIR');
   els.phaseLabel.textContent = 'Beklemede — Parametreleri seçip kaynağı başlatın (Boşluk: Başlat • K: Kesit • T: Termal • 1/2/3: Kamera)';
   els.drawer.classList.contains('collapsed') && toggleDrawer(false);
@@ -1740,7 +1851,8 @@ function init() {
   window.__weldApp = {
     state, scene, audio, microscope, ndt, metallurgy, mechtest,
     update, runWeld, runExamAttempt, setMode, setSection, setCamera,
-    setThermal, toggleThermal, loadCase, loadDetectiveCase, submitDetectiveCase,
+    setThermal, toggleThermal, setDistortion, cycleDistortion, chipSlag, computeThermalScale,
+    loadCase, loadDetectiveCase, submitDetectiveCase,
     pinRefA, clearRefA, compareWithIdealCaseSolution, resetExamProgress, openMicroscopeInteractive
   };
 }

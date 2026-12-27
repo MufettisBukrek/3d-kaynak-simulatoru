@@ -206,6 +206,7 @@ html, body {
   padding: 5px 10px;
   border-radius: var(--radius-sm);
   cursor: pointer;
+  white-space: nowrap;
   transition: all 0.15s ease;
 }
 
@@ -1368,6 +1369,39 @@ input[type="range"]::-moz-range-thumb {
   box-shadow: 0 0 12px rgba(249, 115, 22, 0.35);
 }
 
+.cam-btn.dist-btn[data-dist="5x"] {
+  background: rgba(249, 115, 22, 0.22);
+  border-color: #fb923c;
+  color: #fdba74;
+  box-shadow: 0 0 10px rgba(249, 115, 22, 0.28);
+}
+
+.cam-btn.dist-btn[data-dist="off"] {
+  color: var(--text-muted);
+  border-color: rgba(148, 163, 184, 0.24);
+  background: rgba(15, 23, 42, 0.55);
+}
+
+.cam-btn.slag-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+  border-color: var(--border-subtle);
+  color: var(--text-muted);
+}
+
+.cam-btn.slag-btn.ready {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.28), rgba(234, 88, 12, 0.28));
+  border-color: #f59e0b;
+  color: #fde68a;
+  box-shadow: 0 0 11px rgba(245, 158, 11, 0.32);
+}
+
+.cam-btn.slag-btn.cleared {
+  border-color: rgba(34, 197, 94, 0.45);
+  color: #86efac;
+  opacity: 0.72;
+}
+
 .audio-control {
   display: inline-flex;
   align-items: center;
@@ -2260,28 +2294,31 @@ input[type="range"]::-moz-range-thumb {
    ============================================================================ */
 @media (max-width: 1400px) {
   #top-bar {
-    padding: 0 10px;
-    gap: 8px;
+    padding: 0 8px;
+    gap: 6px;
   }
   .brand-text h1 {
-    font-size: 12px;
+    font-size: 11.5px;
   }
   .brand-sub {
     display: none;
   }
   .mode-btn {
-    font-size: 11.2px;
-    padding: 5px 9px;
+    font-size: 10.8px;
+    padding: 4.5px 8px;
+  }
+  .camera-group {
+    gap: 4px;
   }
   .cam-btn {
-    font-size: 11px;
-    padding: 4.5px 8px;
+    font-size: 10.6px;
+    padding: 4px 6.5px;
   }
   .group-label {
     display: none;
   }
   .audio-vol {
-    width: 46px !important;
+    width: 40px !important;
   }
 }
 
