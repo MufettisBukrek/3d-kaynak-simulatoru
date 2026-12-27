@@ -8,10 +8,10 @@ Kaynak teknolojileri, kaynak metalurjisi ve tahribatlı/tahribatsız muayene eğ
 
 ## Öne Çıkan Özellikler
 
-- **17 Kaynak Yöntemi**
+- **19 Kaynak Yöntemi**
   - **Ergitme ve Direnç (10):** SMAW, TIG, MIG/MAG, PAW, FCAW, SAW, EBW, LBW, OAW, RSW
-  - **Kimyasal Ergitme (1):** TW (Alüminotermik / Termit Kaynağı — `Fe₂O₃ + 2Al`, ~2700 °C ray/ağır profil döküm)
-  - **Katı Hal — SSW (6):** FSW (Sürtünme Karıştırma), EXW (Patlamalı Kaynak), FRW (Döner Sürtünme), DFW (Vakum Difüzyon), CW (Soğuk Basınç — `E ≈ 0`, ITAB yok), HPW (Sıcak Basınç — `0,70–0,85 T_erg` DRX sıcak yığılma)
+  - **Kimyasal / Cüruf Dirençli Ergitme (2):** TW (Alüminotermik / Termit Kaynağı — `Fe₂O₃ + 2Al`, ~2700 °C ray/ağır profil döküm), ESW (Elektrocuruf Kaynağı — dikey tek paso 40–150 mm kalın çelik, iletken cüruf direnci, su soğutmalı bakır pabuçlar & PWHT tokluk iyileştirmesi)
+  - **Katı Hal — SSW (7):** FSW (Sürtünme Karıştırma), EXW (Patlamalı Kaynak), FRW (Döner Sürtünme), DFW (Vakum Difüzyon), CW (Soğuk Basınç — `E ≈ 0`, ITAB yok), HPW (Sıcak Basınç — `0,70–0,85 T_erg` DRX sıcak yığılma), USW (Ultrasonik Kaynak — 20–40 kHz sonotrod titreşimi, ITAB ve IMC olmadan ince Al–Cu / batarya tırnağı)
 - **13 Malzeme & Heterojen Çift**
   - Yüksek ve düşük karbonlu çelikler, östenitik (AISI 304), dubleks (2205) ve ferritik (AISI 430) paslanmaz çelikler, Al 2024-T6, Ti-6Al-4V, pirinç (Cu–Zn), soğuk şekillendirilmiş (simetrik ve asimetrik %30 / %45) metaller, heterojen çiftler (Karbon Çeliği + AISI 304, Çelik + Alüminyum geçiş levhası, W–Cu).
 - **Sarf Malzemeler, Örtü/Toz Tipleri & 3B Tungsten Geometrisi**
@@ -31,10 +31,10 @@ Kaynak teknolojileri, kaynak metalurjisi ve tahribatlı/tahribatsız muayene eğ
   - **2B Sertlik–Mesafe (ITAB/HAZ) Grafiği ↔ 3B Kesit Probu:** Grafikte imleç gezdirdikçe 3B canlı kesit yüzeyinde eşzamanlı prob halkası kayar; tıklanan bölge doğrudan Sanal Mikroskopta açılır. A/B referans eğrisi sabitleme ve sınav ideal çözüm kıyaslaması desteklenir.
   - **Sanal Optik Metalografi Mikroskobu (`200× / 500×`):** 3B kesit yüzeyine tıklayarak veya araç çubuğundan prosedürel mikroyapı incelemesi.
   - **Tahribatsız Muayene (NDT):** Negatif Röntgen (RT) filmi (tıklama ve dokunmatik parmakla sürükleme destekli) + senkronize `0–100 mm` Ultrasonik (UT A-Scan) osiloskop.
-  - **FLIR Termal Kamera (IR):** `25 °C – 2750 °C` dinamik Ironbow izoterm haritası (Rosenthal hareketli kaynak, RSW punta, CW soğuk plastik deformasyon `~35–50 °C`, HPW indüksiyon sıcak yığılma `~950–1150 °C`, TW alüminotermik döküm `~2600–2750 °C`, FRW sürtünme düzlemi, DFW vakum fırını ve EXW şok cephesi) + 3B açısal çarpılma ve etkileşimli cüruf çekici (`SMAW/FCAW/SAW/TW Al₂O₃`).
-  - **Prosedürel Kaynak Sesi:** Harici ses dosyası olmadan Web Audio API ile 17 yönteme özgü gerçek zamanlı ses sentezi.
+  - **FLIR Termal Kamera (IR):** `25 °C – 2750 °C` dinamik Ironbow izoterm haritası (Rosenthal hareketli kaynak, RSW punta, CW soğuk plastik deformasyon `~35–50 °C`, USW ultrasonik sürtünme `~130–280 °C`, HPW indüksiyon sıcak yığılma `~950–1150 °C`, ESW dikey cüruf banyosu `~1700–1950 °C`, TW alüminotermik döküm `~2600–2750 °C`, FRW sürtünme düzlemi, DFW vakum fırını ve EXW şok cephesi) + 3B açısal çarpılma ve etkileşimli cüruf çekici (`SMAW/FCAW/SAW/TW Al₂O₃`).
+  - **Prosedürel Kaynak Sesi:** Harici ses dosyası olmadan Web Audio API ile 19 yönteme özgü gerçek zamanlı ses sentezi.
 - **3 Çalışma Modu & Mobil/Dizüstü Uyumlu Arayüz**
-  - **Serbest 3B Laboratuvar**, **Sınav Vaka Modu (23 Vaka / 2300 Puan + İdeal A/B Kıyaslama)** ve **Arıza Dedektifi (8 Adli Metalurji Vakası / 800 Puan)**.
+  - **Serbest 3B Laboratuvar**, **Sınav Vaka Modu (25 Vaka / 2500 Puan + İdeal A/B Kıyaslama)** ve **Arıza Dedektifi (8 Adli Metalurji Vakası / 800 Puan)**.
   - Masaüstü (`1920×1080`), dizüstü (`1366×768`) ve mobil (`390×844`) ekranlara uyarlanmış HUD, yapışık Mobil Mini Kaynak Barı ve tek parmakla sayfa kaydırma için 3B döndürme/kaydırma kilidi.
 
 ## Yerel Çalıştırma

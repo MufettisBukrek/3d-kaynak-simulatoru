@@ -50,7 +50,8 @@ const SEAM_VOID_CODES = new Set([
   'frw_cold_bond',
   'frw_unsuitable',
   'dfw_microvoids',
-  'shrinkage_cavity'
+  'shrinkage_cavity',
+  'usw_foil_tear'
 ]);
 
 /**
@@ -154,6 +155,7 @@ export function computeMechanicalProperties(ev) {
 
   const methodId = ev.params.method;
   const isCwBad = methodId === 'CW' && defects.some((d) => d.code === 'kissing_bond' || d.code === 'oxide_defect');
+  const isUswBad = methodId === 'USW' && defects.some((d) => d.code === 'kissing_bond' || d.code === 'oxide_defect' || d.code === 'usw_foil_tear');
   const isHpwBad = methodId === 'HPW' && defects.some((d) => d.code === 'oxide_defect' || d.code === 'lack_of_fusion');
 
   if (methodId === 'TW') {
@@ -168,9 +170,23 @@ export function computeMechanicalProperties(ev) {
       charpyFZ = rawFz;
       charpyHAZ = rawHaz;
     }
+  } else if (methodId === 'ESW') {
+    const isSteel = ['LOW_CARBON_STEEL', 'HIGH_CE_STEEL', 'DISSIMILAR_CS_304'].includes(matId);
+    if (isSteel) {
+      const rawHaz = 17;
+      const rawFz = 19;
+      asWeldedCharpyHAZ = rawHaz;
+      if (pwhtId === 'TEMPER_650') {
+        charpyHAZ = 84;
+        charpyFZ = 76;
+      } else {
+        charpyHAZ = rawHaz;
+        charpyFZ = rawFz;
+      }
+    }
   }
 
-  if (hasCriticalSeamVoid || isCwBad || isHpwBad) {
+  if (hasCriticalSeamVoid || isCwBad || isUswBad || isHpwBad) {
     charpyFZ = Math.min(charpyFZ, 10);
   }
 
@@ -205,25 +221,31 @@ export function computeMechanicalProperties(ev) {
   let verdictClass = 'ok';
   let explanation = '';
 
-  // DURUM D: Kritik İç Süreksizlik / CW Kissing Bond / HPW Oksit -> Kaynak Dikişinden (FZ) Erken Gevrek Kırılma
-  if (hasCriticalSeamVoid || hasDissimilarFzMartensite || highCeHighHydrogenSeamCrack || isCwBad || isHpwBad) {
+  // DURUM D: Kritik İç Süreksizlik / CW Kissing Bond / USW Zayıf Bağ / HPW Oksit -> Kaynak Dikişinden (FZ) Erken Gevrek Kırılma
+  if (hasCriticalSeamVoid || hasDissimilarFzMartensite || highCeHighHydrogenSeamCrack || isCwBad || isUswBad || isHpwBad) {
     fractureZoneCode = 'FZ';
     fractureSide = 'center';
     fractureLocationLabel = isCwBad
       ? 'CW Arayüzü (Soğuk Yapışma / Kissing Bond)'
+      : isUswBad
+      ? (hasCode('usw_foil_tear') ? 'USW Sonotrod İz Kenarı (Folyo Yırtılması)' : 'USW Bindirme Arayüzü (Zayıf Bağ / Ayrılma)')
       : isHpwBad
       ? 'HPW Arayüzü (Oksit Kapanımı)'
       : 'Kaynak Dikişi (FZ — İç Süreksizlik)';
     isDuctile = false;
     verdictClass = 'fail';
     const primaryDefect =
-      critDefects.find((d) => SEAM_VOID_CODES.has(d.code)) || defects.find((d) => d.code === 'kissing_bond' || d.code === 'oxide_defect') || critDefects[0] || defects[0];
-    utsMPa = round(base.utsMPa * (isCwBad ? 0.34 : hasCritCode('lack_of_fusion') || hasCritCode('hot_crack') ? 0.48 : 0.58), 0);
+      critDefects.find((d) => SEAM_VOID_CODES.has(d.code)) || defects.find((d) => d.code === 'kissing_bond' || d.code === 'oxide_defect' || d.code === 'usw_foil_tear') || critDefects[0] || defects[0];
+    utsMPa = round(base.utsMPa * ((isCwBad || isUswBad) ? 0.34 : hasCritCode('lack_of_fusion') || hasCritCode('hot_crack') ? 0.48 : 0.58), 0);
     yieldMPa = Math.min(base.yieldMPa, round(utsMPa * 0.92, 0));
     fractureMPa = utsMPa;
-    elongPct = round(clamp(isCwBad ? 1.2 : base.elongPct * 0.14, 1.0, 3.8), 1);
+    elongPct = round(clamp(isCwBad ? 1.2 : isUswBad ? 1.4 : base.elongPct * 0.14, 1.0, 3.8), 1);
     explanation = isCwBad
       ? 'Soğuk yapışma (kissing bond) veya arayüz oksit bariyeri nedeniyle numune plastik şekil değiştiremeden merkez arayüzden erken ve gevrek ayrıldı!'
+      : isUswBad
+      ? (hasCode('usw_foil_tear')
+          ? 'Aşırı ultrasonik genlik/baskı folyo kenarını zedeleyip yırtılma başlattığından numune sonotrod iz kenarından erken koptu!'
+          : 'Düşük genlik/sıkıştırma veya yüzey oksidi nedeniyle ultrasonik bindirme bağı eksik kaldı; numune arayüzden erken ayrıldı!')
       : `Kritik iç süreksizlik (${primaryDefect ? primaryDefect.title : 'Dikiş Kusuru'}) kesit alanını düşürüp şiddetli çentik etkisi yarattı; numune akma/pekleşme tamamlanmadan Kaynak Dikişinden (FZ) erken ve boyunsuz (gevrek) koptu!`;
   }
   // DURUM C: Yüksek C_eş Martenzitik ITAB / AISI 430 İri Taneli ITAB / Dubleks σ -> ITAB'dan Gevrek Kırılma
@@ -261,9 +283,10 @@ export function computeMechanicalProperties(ev) {
           : `Aşırı hızlı soğuma sonucu %75+ δ-ferritli kalan ITAB sünekliğini kaybederek gevrek kırıldı!`;
     }
   }
-  // DURUM B: Al 2024-T6 Overaging veya Soğuk Deformasyonlu Yeniden Kristalleşme -> ITAB Yumuşama Çukurundan Sünek Kopma (CW hariç — ITAB yok!)
+  // DURUM B: Al 2024-T6 Overaging veya Soğuk Deformasyonlu Yeniden Kristalleşme -> ITAB Yumuşama Çukurundan Sünek Kopma (CW/USW hariç — ITAB yok!)
   else if (
     methodId !== 'CW' &&
+    methodId !== 'USW' &&
     ((matId === 'AL_2024_T6' && pwhtId !== 'T6_REAGE') ||
       matId === 'COLD_WORKED_METAL' ||
       matId === 'ASYM_COLD_WORKED' ||
@@ -358,6 +381,10 @@ export function computeMechanicalProperties(ev) {
       fractureLocationLabel = 'Ana Metal (BM — Soğuk Pekleşmiş CW Arayüzü Sağlam!)';
       explanation =
         `CW kaynağında dış ısı ve ITAB yumuşaması oluşmadı; soğuk pekleşmiş arayüz ana metalden daha sert ve güçlü olduğundan kopma ana metalden (%${elongPct} uzama) sünek boyun vererek gerçekleşti.`;
+    } else if (methodId === 'USW') {
+      fractureLocationLabel = 'Ana Metal (BM — USW Arayüzü Sağlam, ITAB Yok!)';
+      explanation =
+        `Ultrasonik kaynakta (USW) ergime, ITAB yumuşaması ve kırılgan IMC oluşmadı; numune bindirme arayüzünden değil ana metalden (%${elongPct} uzama) sünek yırtılarak koptu.`;
     } else if (methodId === 'HPW') {
       fractureLocationLabel = 'Ana Metal (BM — DRX Sıcak Yığılma Bağı Sağlam!)';
       explanation =

@@ -81,7 +81,8 @@ const METHOD_NOMINAL_DILUTION = {
   LBW: 72,
   EBW: 75,
   OAW: 38,
-  RSW: 100
+  RSW: 100,
+  ESW: 48
 };
 
 /**
@@ -262,7 +263,7 @@ export function computeSchaefflerState(ev) {
   const matId = ev.params.material;
   const mat = MATERIALS[matId];
   const isFerrous = FERROUS_SCHAEFFLER_MATERIALS.has(matId);
-  if (ev.params.method === 'CW' || ev.params.method === 'HPW') {
+  if (ev.params.method === 'CW' || ev.params.method === 'HPW' || ev.params.method === 'USW') {
     return {
       applicable: false,
       materialName: mat ? mat.name : matId,
@@ -285,6 +286,8 @@ export function computeSchaefflerState(ev) {
   const consId = ev.params.consumable;
   const filler = ev.params.method === 'TW'
     ? { short: 'Termit Sıvı Fe (Fe₂O₃+2Al)', crEq: 0.7, niEq: 4.2, isStainless: false }
+    : ev.params.method === 'ESW'
+    ? { short: 'ESW Elektrot Teli (S2Mo / EM12K)', crEq: 1.0, niEq: 3.8, isStainless: false }
     : (consId && FILLER_EQUIVALENTS[consId] ? FILLER_EQUIVALENTS[consId] : null);
   const consObj = consId ? CONSUMABLES[consId] : null;
   const hasIncompatibleNonFerrousFiller = Boolean(
@@ -711,15 +714,17 @@ export function computeCctState(ev) {
   const pwhtId = ev.params.pwht || 'NONE';
   const pwht = PWHT_OPTIONS[pwhtId] || PWHT_OPTIONS.NONE;
   const coolRate = Math.max(2.0, Number(ev.coolingRate?.valueCPerSec) || 25);
-  const preheat = ev.isSolidState ? 25 : Number(ev.params.preheat) || 0;
+  const methodId = ev.params.method;
+  const preheat = (ev.isSolidState || methodId === 'ESW') ? 25 : Number(ev.params.preheat) || 0;
   const heatKj = Number(ev.heatInputKjMm) || 0.8;
 
   // Δt_8/5 (800 -> 500 °C geçiş süresi, sn) veya Alüminyum için Δt_380/250
-  const methodId = ev.params.method;
   const isAl = matId === 'AL_2024_T6' || (matId === 'STEEL_AL_CLAD' && !ev.isSolidState);
   const tMaxPlot = isAl ? 700 : 1450;
   const peakT = methodId === 'CW'
     ? Number(ev.solidStateMetrics?.peakTempC) || 45
+    : methodId === 'USW'
+    ? Number(ev.solidStateMetrics?.peakTempC) || 195
     : methodId === 'HPW'
     ? clamp(Number(ev.solidStateMetrics?.tempC) || 1100, 350, tMaxPlot - 40)
     : ev.isSolidState
@@ -728,10 +733,12 @@ export function computeCctState(ev) {
     ? 635
     : Math.min(tMaxPlot - 40, Math.max(1150, (mat?.meltingPointC || 1480) - 90));
 
-  const dt85 = methodId === 'CW'
+  const dt85 = (methodId === 'CW' || methodId === 'USW')
     ? 0
     : methodId === 'TW'
     ? round(clamp(preheat >= 250 ? 36 + (preheat - 250) * 0.12 : 6.8 + preheat * 0.04, 6.0, 68), 1)
+    : methodId === 'ESW'
+    ? round(clamp(300 / Math.max(2.0, coolRate), 42, 160), 1)
     : round(clamp(300 / coolRate, 0.8, 220), 1);
   const dtAlCrit = round(clamp(130 / (coolRate * 0.52), 1.2, 140), 1);
 
@@ -743,6 +750,18 @@ export function computeCctState(ev) {
     regimeRisk = ev.status === 'fail' ? 'critical' : ev.status === 'warning' ? 'warn' : 'ok';
     regimeTitle = `CW Oda Sıcaklığı (T_pik ≈ ${peakT} °C << T_ykr — Faz Dönüşümü & ITAB Yok)`;
     regimeDetail = 'Dış ısı kullanılmadığından (E ≈ 0) soğuma eğrisi düz yatay olarak oda sıcaklığında kalır; ITAB yumuşaması, martenzit veya Cr₂₃C₆ çökelmesi gerçekleşmez.';
+  } else if (methodId === 'USW') {
+    regimeRisk = ev.status === 'fail' ? 'critical' : ev.status === 'warning' ? 'warn' : 'ok';
+    regimeTitle = `USW Ergime Altı Akustik Sürtünme (T_pik ≈ ${peakT} °C — ITAB Yok)`;
+    regimeDetail = '20–40 kHz ultrasonik titreşim lokal sürtünme sıcaklığını ~130–280 °C düzeyinde tutar; aşırı yaşlanma (overaging) veya kırılgan IMC faz dönüşümü oluşmaz.';
+  } else if (methodId === 'ESW') {
+    regimeRisk = ev.eswMetrics?.pwhtRefined ? 'ok' : (ev.status === 'fail' ? 'critical' : 'warn');
+    regimeTitle = ev.eswMetrics?.pwhtRefined
+      ? `ESW Çok Yavaş Soğuma (Δt8/5 ≈ ${dt85} s) + PWHT Tokluk İyileştirmesi`
+      : `ESW Çok Yavaş Soğuma (Δt8/5 ≈ ${dt85} s) → Kaba Sütunsal Dendrit & CGHAZ`;
+    regimeDetail = ev.eswMetrics?.pwhtRefined
+      ? 'Menevişleme / Normalizasyon PWHT çevrimi çok geniş kaba taneli ESW ITAB yapısını incelterek darbe tokluğunu belirgin biçimde artırdı.'
+      : 'ESW yüksek ısı girdisi çok yavaş soğumaya ve kaba taneli ITAB gevrekliğine yol açar; PWHT (Menevişleme / Normalizasyon) önerilir.';
   } else if (matId === 'HIGH_CE_STEEL') {
     if (dt85 < 11.5 && preheat < 175) {
       regimeRisk = pwhtId === 'TEMPER_650' ? 'warn' : 'critical';

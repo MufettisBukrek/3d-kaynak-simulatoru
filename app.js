@@ -588,7 +588,9 @@ const LAB_THICKNESS_MM = {
   DFW: 12,
   CW: 4,
   HPW: 18,
-  TW: 36
+  TW: 36,
+  USW: 0.8,
+  ESW: 65
 };
 
 function readParams() {
@@ -786,7 +788,26 @@ function renderTelemetry(ev, phase = 'preview') {
       els.telPen.textContent = `${sm.pressureMPa} MPa • ${fmt(sm.upsetCollarMm, 1)} mm`;
       els.telHaz.textContent = `${fmt(ev.hazWidthMm, 1)} mm`;
       els.telCool.textContent = `${sm.holdSec} sn (Katı Hal)`;
+    } else if (sm.type === 'USW') {
+      if (els.lblTelHeat) els.lblTelHeat.textContent = 'TİTREŞİM / SÜRTÜNME ISISI';
+      if (els.lblTelPen) els.lblTelPen.textContent = 'GENLİK / SIKIŞTIRMA';
+      if (els.lblTelHaz) els.lblTelHaz.textContent = 'ITAB (HAZ) GENİŞLİĞİ';
+      if (els.lblTelCool) els.lblTelCool.textContent = 'FREKANS / SÜRE';
+      els.telHeat.textContent = `E ≈ ${fmt(ev.heatInputKjMm, 2)} kJ/mm (~${sm.peakTempC} °C)`;
+      els.telPen.textContent = `%${sm.ampPct} (~${fmt(sm.amplitudeUm, 0)} µm) • ${fmt(sm.pressureMPa, 1)} MPa`;
+      els.telHaz.textContent = `0.0 mm (ITAB Yok)`;
+      els.telCool.textContent = `${sm.freqKhz} kHz • ${fmt(sm.weldTimeS, 1)} sn`;
     }
+  } else if (ev.isElectroslag && ev.eswMetrics) {
+    const em = ev.eswMetrics;
+    if (els.lblTelHeat) els.lblTelHeat.textContent = 'CÜRUF SICAKLIĞI / ISI GİRDİSİ';
+    if (els.lblTelPen) els.lblTelPen.textContent = 'AKIM / DİKEY HIZ';
+    if (els.lblTelHaz) els.lblTelHaz.textContent = 'GENİŞ CGHAZ (ITAB)';
+    if (els.lblTelCool) els.lblTelCool.textContent = 'CÜRUF DERİNLİĞİ / SOĞUMA';
+    els.telHeat.textContent = `~${em.slagTempC} °C • E = ${fmt(ev.heatInputKjMm, 1)} kJ/mm`;
+    els.telPen.textContent = `${em.currentA} A • ${fmt(em.climbSpeedMmS, 1)} mm/s`;
+    els.telHaz.textContent = `${fmt(ev.hazWidthMm, 1)} mm${em.pwhtRefined ? ' (PWHT)' : ' (Kaba)'}`;
+    els.telCool.textContent = `${em.slagDepthMm} mm • ${ev.coolingRate.valueCPerSec} °C/s`;
   } else if (ev.isThermit && ev.thermitMetrics) {
     const tm = ev.thermitMetrics;
     if (els.lblTelHeat) els.lblTelHeat.textContent = 'TEPKİME / ISI GİRDİSİ';
@@ -849,8 +870,17 @@ function renderAnalysis(ev) {
     } else if (sm.type === 'HPW') {
       html += `<li>HPW Parametreleri: <strong>%${sm.tempPctTm} T_erg (~${sm.tempC} °C) • ${sm.pressureMPa} MPa yığılma • ${sm.holdSec} sn</strong></li>`;
       html += `<li>Sıcak Yığılma: <strong>Simetrik şişkinlik ${fmt(sm.upsetCollarMm, 1)} mm</strong> • DRX + ITAB: ${fmt(ev.hazWidthMm, 2)} mm</li>`;
+    } else if (sm.type === 'USW') {
+      html += `<li>USW Parametreleri: <strong>${sm.freqKhz} kHz • Genlik %${sm.ampPct} (~${fmt(sm.amplitudeUm, 1)} µm) • ${fmt(sm.pressureMPa, 1)} MPa • ${fmt(sm.weldTimeS, 1)} sn</strong></li>`;
+      html += `<li>Termal Durum: <strong>E ≈ ${fmt(ev.heatInputKjMm, 2)} kJ/mm (~${sm.peakTempC} °C) • ITAB = 0 mm</strong> (Ergime &amp; IMC yok)</li>`;
     }
     html += `<li>Sertlik Profili: <strong>Pik ${hs.peakHV ?? '—'} HV</strong> • <strong>Min ${hs.minHV ?? '—'} HV</strong> — ${esc(hs.annotationText || '')}</li>`;
+  } else if (ev.isElectroslag && ev.eswMetrics) {
+    const em = ev.eswMetrics;
+    html += `<li>ESW Cüruf Direnci: <strong>${em.currentA} A • U ≈ ${fmt(em.voltage, 1)} V • v_dikey = ${fmt(em.climbSpeedMmS, 1)} mm/s</strong></li>`;
+    html += `<li>Cüruf Banyosu: <strong>${em.slagDepthMm} mm derinlik • ~${em.slagTempC} °C</strong> • E = <strong>${fmt(ev.heatInputKjMm, 2)} kJ/mm</strong></li>`;
+    html += `<li>Döküm &amp; CGHAZ: <strong>Geniş ITAB ${fmt(ev.hazWidthMm, 1)} mm</strong> • Soğuma: ${esc(ev.coolingRate.class)} (${fmt(ev.coolingRate.valueCPerSec, 1)} °C/s)</li>`;
+    html += `<li>Sertlik: AM ${hs.baseHV ?? '—'} HV • Pik ${hs.peakHV ?? '—'} HV • Min ${hs.minHV ?? '—'} HV — ${esc(hs.annotationText || '')}</li>`;
   } else if (ev.isThermit && ev.thermitMetrics) {
     const tm = ev.thermitMetrics;
     html += `<li>Tepkime: <strong>Fe₂O₃ + 2Al → 2Fe + Al₂O₃ + Isı (~${tm.reactionTempC} °C)</strong> • E = <strong>${fmt(ev.heatInputKjMm, 2)} kJ/mm</strong></li>`;
@@ -918,7 +948,7 @@ function buildRefALabel(ev) {
   const pwhtTag = ev.params.pwht && ev.params.pwht !== 'NONE'
     ? ` • ${PWHT_OPTIONS[ev.params.pwht]?.shortName || ev.params.pwht}`
     : '';
-  if (ev.isSolidState) {
+  if (ev.isSolidState || ev.isElectroslag) {
     return `Ref A: ${methTag} • ${matShort}${pwhtTag}`;
   }
   const preheatTag = ev.params.preheat > 0 ? `${ev.params.preheat}°C` : '0°C';
@@ -1038,6 +1068,10 @@ function renderThermalLegendMeta(ev) {
   if (!els.thermalLegendMeta) return;
   if (ev.params?.method === 'CW') {
     els.thermalLegendMeta.textContent = `Oda Sıc. • E ≈ 0 (ITAB Yok)`;
+  } else if (ev.params?.method === 'USW') {
+    els.thermalLegendMeta.textContent = `Ultrasonik ~${sc.tMax} °C • ITAB Yok`;
+  } else if (ev.params?.method === 'ESW') {
+    els.thermalLegendMeta.textContent = `Cüruf ~${sc.tMax} °C • h=${ev.params.preheat} mm`;
   } else if (ev.params?.method === 'TW') {
     els.thermalLegendMeta.textContent = `Termit ~${sc.tMax} °C • T_ön: ${ev.params.preheat} °C`;
   } else if (ev.isSolidState) {
@@ -1416,6 +1450,8 @@ function loadDetectiveCase(index) {
       energyPart = `Huzme≈${fmt(sp.current * 0.025, 2)} kW`;
     } else if (sp.method === 'RSW') {
       energyPart = `I≈${fmt(sp.current * 0.06, 1)} kA`;
+    } else if (sp.method === 'ESW') {
+      energyPart = `I=${sp.current} A, v_dikey=${sp.speed} mm/s`;
     } else if (meth?.solidState && meth.controls) {
       energyPart = `${meth.controls.current.label}=${sp.current} ${meth.controls.current.unit}`;
     }

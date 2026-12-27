@@ -530,8 +530,8 @@ export const PWHT_OPTIONS = {
   },
   TEMPER_650: {
     id: 'TEMPER_650',
-    name: 'Menevişleme / Gerilim Giderme (600–700 °C)',
-    shortName: 'Menevişleme (600–700 °C)',
+    name: 'Menevişleme / Normalizasyon / Gerilim Giderme (Çelik PWHT)',
+    shortName: 'Menevişleme / Normalizasyon',
     tempC: 650,
     description: 'Yüksek C_eş çeliklerde kırılgan martenziti temperleyip ITAB pik sertliğini düşürür ve tokluğu artırır; Ti-6Al-4V\'de α\' gevrekliğini giderir. AISI 430 iri tanelerini inceltemez; AISI 304/2205\'te karbür/σ fazı riski taşır.'
   },
@@ -1201,6 +1201,87 @@ export const METHODS = {
     automation: 'Düşük (Saha / Elektriksiz Demiryolu Ray & Ağır Profil)',
     description:
       'Fe₂O₃ + 2Al → 2Fe + Al₂O₃ + Isı (~2600–2750 °C) ekzotermik tepkimesiyle üretilen sıvı çeliğin refrakter kum kalıba dökülmesiyle yapılır. Elektrik gerektirmez; yüksek ısı girdisi ve yavaş soğuma nedeniyle kaba döküm dendritleri ve geniş ITAB oluşur, ray çeliğinde ön ısıtma zorunludur.'
+  },
+  USW: {
+    id: 'USW',
+    code: 'USW',
+    name: 'Ultrasonik Kaynak (USW — 20–40 kHz Katı Hal Bindirme)',
+    shortName: 'USW (Ultrasonik)',
+    family: 'Katı Hal Kaynağı — Yüksek Frekanslı Akustik Titreşim (T < T_erg)',
+    solidState: true,
+    hideArcControls: true,
+    visualType: 'solid_state',
+    torchStyle: 'usw',
+    powerDensityWcm2: 1.8e3,
+    powerDensityLabel: '20–40 kHz Sonotrod Titreşimi • T ≈ 130–280 °C (ITAB Yok)',
+    thermalEfficiency: 0.90,
+    nominalVoltage: 0,
+    aspectRatio: 0.2,
+    isKeyholeCapable: false,
+    isNugget: false,
+    hazFactor: 0,
+    hasSlag: false,
+    usesPolarity: false,
+    usesShielding: false,
+    usesSlider3: true,
+    consumableElectrode: false,
+    allowedPolarities: [],
+    defaultPolarity: 'DCEN',
+    allowedShielding: ['NONE'],
+    defaultShielding: 'NONE',
+    currentRange: { min: 15, max: 100, default: 68, step: 5 },
+    speedRange: { min: 0.4, max: 6.0, default: 2.2, step: 0.2 },
+    preheatRange: { min: 0.1, max: 2.4, default: 0.7, step: 0.1 },
+    controls: {
+      current: { label: 'Titreşim Gücü / Genliği (20–40 kHz)', unit: '%', decimals: 0 },
+      speed: { label: 'Sıkıştırma Basıncı (Statik Kuvvet)', unit: 'MPa', decimals: 1 },
+      preheat: { label: 'Kaynak Süresi (t_usw)', unit: 'sn', decimals: 1 },
+      banner: 'Katı Hal Modu (20–40 kHz Akustik Titreşim, T << T_erg) — Düşük statik sıkıştırma basıncı altında yüksek frekanslı yatay sonotrod titreşimi oksit filmini kırıp ergime, ITAB ve kırılgan intermetalik (IMC) olmadan ince folyo/batarya bağını kurar.'
+    },
+    automation: 'Çok Yüksek (Otomatik Batarya Tırnağı / İnce Folyo Presi)',
+    description:
+      'İnce sünek metal folyolar ve heterojen batarya bağlantıları (ör. Al–Cu) için 20–40 kHz yüksek frekanslı yatay sonotrod titreşimi ve düşük statik sıkıştırma basıncıyla ergimesiz, ITAB\'sız (E çok düşük) katı hal bindirme bağı kurar.'
+  },
+  ESW: {
+    id: 'ESW',
+    code: 'ESW',
+    name: 'Elektrocuruf Kaynağı (ESW — Dikey Tek Paso Cüruf Dirençli Ergitme)',
+    shortName: 'ESW (Elektrocuruf)',
+    family: 'Cüruf Dirençli Ergitme Kaynağı — Dikey Tek Paso (40–150 mm)',
+    solidState: false,
+    hideArcControls: true,
+    customRig: true,
+    visualType: 'electroslag',
+    torchStyle: 'esw',
+    powerDensityWcm2: 1.5e3,
+    powerDensityLabel: 'Joule Cüruf Direnci (~1700–1950 °C • Dikey Tek Paso)',
+    thermalEfficiency: 0.88,
+    nominalVoltage: 42,
+    aspectRatio: 1.6,
+    isKeyholeCapable: false,
+    isNugget: false,
+    hazFactor: 2.9,
+    hasSlag: true,
+    usesPolarity: false,
+    usesShielding: false,
+    usesSlider3: true,
+    consumableElectrode: true,
+    allowedPolarities: [],
+    defaultPolarity: 'DCEP',
+    allowedShielding: ['GRANULAR_FLUX'],
+    defaultShielding: 'GRANULAR_FLUX',
+    currentRange: { min: 260, max: 920, default: 560, step: 20 },
+    speedRange: { min: 0.2, max: 1.8, default: 0.7, step: 0.1 },
+    preheatRange: { min: 20, max: 85, default: 45, step: 5 },
+    controls: {
+      current: { label: 'Kaynak Akımı (I_esw)', unit: 'A', decimals: 0 },
+      speed: { label: 'Dikey Yükselme Hızı (v_dikey)', unit: 'mm/s', decimals: 1 },
+      preheat: { label: 'Cüruf Banyosu Derinliği (h_cüruf)', unit: 'mm', decimals: 0 },
+      banner: 'Cüruf Dirençli Ergitme Modu (Dikey Tek Paso, 40–150 mm) — Başlangıç arkı söndükten sonra ergimiş iletken cürufun Joule elektrik direnciyle ısınır; su soğutmalı bakır pabuçlar havuzu tutar. Çok yüksek ısı girdisi nedeniyle kaba ITAB tokluğu için PWHT önerilir.'
+    },
+    automation: 'Çok Yüksek (Mekanize Dikey Kalın Levha Sistemi)',
+    description:
+      'Çok kalın çelik levhaların (40–150 mm) dikey tek pasoda birleştirilmesi için kullanılır. Başlangıç arkı söndükten sonra ergimiş iletken cürufun elektrik direnciyle ısınır; su soğutmalı bakır pabuçlar havuzu tutar. Çok yüksek ısı girdisi ve yavaş soğuma kaba sütunsal dendritler ve dev taneli ITAB (CGHAZ) doğurur; darbe tokluğu için PWHT gerekir.'
   }
 };
 
@@ -2791,6 +2872,147 @@ function evaluateSolidStateWeld(params, method, material) {
     };
   }
 
+  // --------------------------------------------------------------------------
+  // 7) USW — ULTRASONİK KAYNAK (20–40 kHz Katı Hal Bindirme, ITAB Yok)
+  // --------------------------------------------------------------------------
+  else if (method.id === 'USW') {
+    const ampPct = clamp(cur, 15, 100);
+    const pressureMPa = clamp(spd, 0.4, 6.0);
+    const weldTimeS = clamp(p3, 0.1, 2.4);
+
+    const freqKhz = 20;
+    const amplitudeUm = round(8 + (ampPct / 100) * 42, 1);
+    const peakTempC = Math.round(
+      clamp(
+        85 + (ampPct / 100) * 110 + (pressureMPa / 4.0) * 45 + weldTimeS * 32,
+        120,
+        Math.min(285, Math.max(135, material.meltingPointC * 0.45))
+      )
+    );
+    heatInputKjMm = round(clamp(0.02 + (ampPct / 100) * (pressureMPa / 3.0) * weldTimeS * 0.055, 0.02, 0.14), 2);
+    depthMm = round(clamp(thickness * 0.95, 0.3, 3.0), 2);
+    widthMm = round(clamp(3.2 + (pressureMPa / 3.0) * 1.4, 3.0, 6.5), 2);
+    hazWidthMm = 0;
+    coolingValue = 55;
+    coolingClass = 'Anlık (Ergime Altı Sürtünme)';
+    coolingCode = 'very_fast';
+    distortionLevel = 'Yok (ITAB = 0 mm, E Çok Düşük)';
+    profileShape = 'usw_lap';
+
+    if (
+      material.id === 'TUNGSTEN_COPPER' ||
+      (['HIGH_CE_STEEL', 'DUPLEX_SS_2205'].includes(material.id) && thickness > 3.5)
+    ) {
+      addDefect(
+        'lack_of_fusion',
+        'USW Kalın/Refrakter Kesit Sınırı — Yalnızca İnce Folyo/Tırnak',
+        'critical',
+        `${material.shortName} (${thickness} mm) ultrasonik titreşim enerjisini arayüze iletmek için aşırı kalın veya refrakterdir. USW yalnızca ince sünek folyo/batarya bağlantıları (Al, Cu, ince sac) için uygundur.`
+      );
+    }
+
+    if (ampPct < 50 || pressureMPa < 1.4 || weldTimeS < 0.35) {
+      const severe = ampPct < 38 || pressureMPa < 1.0 || weldTimeS < 0.22;
+      addDefect(
+        'kissing_bond',
+        'Zayıf Arayüz Bağı / Eksik Kaynak (Düşük Genlik/Basınç veya Yüzey Oksit Filmi)',
+        severe ? 'critical' : 'warning',
+        `Titreşim genliği (%${Math.round(ampPct)}, ~${amplitudeUm} µm), sıkıştırma basıncı (${round(pressureMPa, 1)} MPa) veya kaynak süresi (${round(weldTimeS, 1)} sn) yetersiz: Yüzey oksit filmi tam parçalanamadı ve güçlü metal-metal bağ kurulamadı.`
+      );
+      if (ampPct < 42 || weldTimeS < 0.25) {
+        addDefect(
+          'oxide_defect',
+          'Dağılmamış Arayüz Oksit / Kirlilik Filmi',
+          severe ? 'critical' : 'warning',
+          'Yetersiz akustik sürtünme enerjisi nedeniyle ince oksit tabakası arayüzde kopuk/sürekli bariyer halinde kaldı.'
+        );
+      }
+    }
+
+    if (ampPct > 82 || pressureMPa > 3.6 || weldTimeS > 1.5 || ampPct * pressureMPa > 245) {
+      const severe = ampPct > 90 || pressureMPa > 4.4 || weldTimeS > 1.9;
+      addDefect(
+        'usw_foil_tear',
+        'Folyo Yırtılması / Sonotrod İz Hasarı (Aşırı Genlik veya Basınç)',
+        severe ? 'critical' : 'warning',
+        `Aşırı ultrasonik genlik (%${Math.round(ampPct)}), yüksek sıkıştırma basıncı (${round(pressureMPa, 1)} MPa) veya uzun süre (${round(weldTimeS, 1)} sn) ince folyo/batarya tırnağında ezilme, sonotrod diş izi hasarı ve kenar yırtılması oluşturdu.`
+      );
+    }
+
+    const ifaceHalfMm = 0.35;
+    const bandEndMm = 0.95;
+    const maxSide = 3.2;
+    zonesOut = {
+      mode: 'usw',
+      isBilateral: true,
+      fzEndMm: ifaceHalfMm,
+      fzLeftMm: -ifaceHalfMm,
+      fzRightMm: ifaceHalfMm,
+      hazLeftMm: -bandEndMm,
+      hazRightMm: bandEndMm,
+      hazEndMm: bandEndMm,
+      maxDistanceMm: maxSide,
+      minDistanceMm: -maxSide,
+      hazLeftWidthMm: 0,
+      hazRightWidthMm: 0,
+      leftZoneName: material.isDissimilar ? (material.leftLabel || 'ALT ŞERİT (Cu)') : 'ALT FOLYO / ŞERİT',
+      rightZoneName: material.isDissimilar ? (material.rightLabel || 'ÜST ŞERİT (Al)') : 'ÜST FOLYO / ŞERİT'
+    };
+
+    const hasWeakBond = defectCodes.has('kissing_bond');
+    const hasFoilTear = defectCodes.has('usw_foil_tear');
+    const acousticPeak = round(clamp(14 + (ampPct / 100) * 10, 14, 24), 1);
+    const samples = 72;
+    for (let i = 0; i <= samples; i++) {
+      const x = round(-maxSide + (2 * maxSide * i) / samples, 2);
+      const ax = Math.abs(x);
+      const sideBase = material.isAsymmetric ? (x < 0 ? leftBaseHV : rightBaseHV) : baseHV;
+      let hv = sideBase;
+      let zone = 'BM';
+      let subzone = 'Ana Metal (ITAB Yok — T << T_erg)';
+
+      if (ax <= ifaceHalfMm) {
+        zone = 'IFACE';
+        subzone = hasWeakBond
+          ? 'USW Arayüzü (Zayıf Bağ / Oksit Filmi!)'
+          : hasFoilTear
+          ? 'USW Arayüzü (Folyo Ezilme / Yırtılma!)'
+          : 'USW Mikro-Dalgalı Arayüz (Akustik Pekleşme)';
+        if (hasWeakBond) {
+          hv = sideBase - 22 * (1 - ax / ifaceHalfMm);
+        } else {
+          hv = sideBase + acousticPeak * Math.exp(-Math.pow(ax / 0.25, 2));
+        }
+      } else if (ax <= bandEndMm) {
+        zone = 'TMAZ';
+        subzone = 'Akustik Yüzey Teması Bandı (ITAB Yok)';
+        const t = clamp((ax - ifaceHalfMm) / (bandEndMm - ifaceHalfMm), 0, 1);
+        hv = hasWeakBond ? sideBase : sideBase + acousticPeak * 0.35 * (1 - t);
+      }
+
+      hv = round(clamp(hv, 40, 520), 1);
+      hardnessProfile.push({ distanceMm: x, hardnessHV: hv, zone, subzone });
+    }
+
+    behaviorLabel = hasWeakBond
+      ? 'USW Zayıf Arayüz Bağı (Eksik Kaynak • ITAB Yok)'
+      : hasFoilTear
+      ? 'USW Folyo Yırtılması / Sonotrod İz Hasarı'
+      : 'USW Katı Hal Bindirme (Ergime, ITAB & IMC Yok)';
+    hazTintHex = hasWeakBond || hasFoilTear ? '#ef4444' : '#22d3ee';
+    solidStateMetrics = {
+      type: 'USW',
+      freqKhz,
+      ampPct: Math.round(ampPct),
+      amplitudeUm,
+      pressureMPa: round(pressureMPa, 1),
+      weldTimeS: round(weldTimeS, 1),
+      peakTempC,
+      hasWeakBond,
+      hasFoilTear
+    };
+  }
+
   // Sertlik profili özet istatistikleri
   let peakHV = -Infinity;
   let minHV = Infinity;
@@ -2841,6 +3063,12 @@ function evaluateSolidStateWeld(params, method, material) {
       : defectCodes.has('grain_growth')
       ? `Kaba Tane / Yanma (>0,85 T_erg): ${minHV} HV`
       : `DRX İnce Eşeksenli Bağ (${solidStateMetrics.tempC}°C): ${peakHV} HV`;
+  } else if (method.id === 'USW') {
+    annotationText = defectCodes.has('kissing_bond')
+      ? `Zayıf Arayüz Bağı / Eksik Kaynak (USW)`
+      : defectCodes.has('usw_foil_tear')
+      ? `Folyo Yırtılması / Sonotrod İz Hasarı`
+      : `USW Bağ (~${solidStateMetrics.peakTempC}°C, ITAB = 0 mm): ${peakHV} HV`;
   }
 
   const pwhtRes = applyPwhtToEvaluation({
@@ -2880,6 +3108,8 @@ function evaluateSolidStateWeld(params, method, material) {
     summaryText += `Oda sıcaklığı (E ≈ 0, ITAB yok), %${solidStateMetrics.deformationPct} ezilme, ${solidStateMetrics.pressureMPa} MPa pres, %${solidStateMetrics.cleanlinessPct} yüzey temizliği → çapak ${solidStateMetrics.flashMm} mm. `;
   } else if (method.id === 'HPW') {
     summaryText += `%${solidStateMetrics.tempPctTm} T_erg (~${solidStateMetrics.tempC}°C), ${solidStateMetrics.pressureMPa} MPa yığılma, ${solidStateMetrics.holdSec} sn → simetrik şişkinlik ${solidStateMetrics.upsetCollarMm} mm. `;
+  } else if (method.id === 'USW') {
+    summaryText += `${solidStateMetrics.freqKhz} kHz, genlik %${solidStateMetrics.ampPct} (~${solidStateMetrics.amplitudeUm} µm), baskı ${solidStateMetrics.pressureMPa} MPa, süre ${solidStateMetrics.weldTimeS} sn → T_pik ≈ ${solidStateMetrics.peakTempC}°C (E = ${heatInputKjMm} kJ/mm, ITAB = 0 mm). `;
   }
   summaryText +=
     status === 'pass'
@@ -3313,6 +3543,312 @@ function evaluateThermitWeld(params, method, material) {
   };
 }
 
+// ----------------------------------------------------------------------------
+// ELEKTROCURUF KAYNAĞI (ESW — Dikey Tek Paso, Cüruf Dirençli Ergitme)
+// ----------------------------------------------------------------------------
+function evaluateElectroslagWeld(params, method, material) {
+  const defects = [];
+  const defectCodes = new Set();
+  const addDefect = (code, title, severity, explanation) => {
+    if (defectCodes.has(code)) {
+      const existing = defects.find((d) => d.code === code);
+      if (existing && severity === 'critical' && existing.severity !== 'critical') {
+        existing.severity = 'critical';
+        existing.explanation = explanation;
+      }
+      return;
+    }
+    defectCodes.add(code);
+    defects.push({ code, title, severity, explanation });
+  };
+
+  const pRange = method.preheatRange || { min: 20, max: 85, default: 45 };
+  const rawC = Number(params.current ?? method.currentRange.default);
+  const rawS = Number(params.speed ?? method.speedRange.default);
+  const rawP = Number(params.preheat ?? pRange.default);
+  const rawT = Number(params.thickness ?? 65);
+
+  const currentA = clamp(Number.isFinite(rawC) ? rawC : method.currentRange.default, 260, 920);
+  const climbSpeedMmS = clamp(Number.isFinite(rawS) ? rawS : method.speedRange.default, 0.2, 1.8);
+  const slagDepthMm = clamp(Number.isFinite(rawP) ? rawP : pRange.default, 20, 85);
+  const thickness = clamp(Number.isFinite(rawT) ? rawT : 65, 20, 160);
+
+  const voltage = round(clamp(34 + (currentA - 300) * 0.022 + (45 - slagDepthMm) * 0.12, 32, 54), 1);
+  const slagTempC = Math.round(clamp(1690 + (currentA - 300) * 0.36 - (slagDepthMm - 45) * 1.8, 1700, 1950));
+  const heatInputKjMm = round(clamp((0.88 * voltage * currentA) / (1000 * Math.max(0.2, climbSpeedMmS)), 9.5, 44.0), 2);
+  const hazWidthMm = round(clamp(11.5 + Math.sqrt(heatInputKjMm) * 2.0, 13.0, 26.0), 1);
+  const coolingValue = round(clamp(22 / Math.sqrt(heatInputKjMm), 2.0, 7.2), 1);
+  const coolingClass = 'Çok Yavaş (ESW Cüruf Direnci)';
+  const coolingCode = 'slow';
+
+  const baseHV = material.baseHardnessHV;
+  const isNonFerrous = [
+    'AL_2024_T6', 'TI_6AL_4V', 'BRASS_CUZN', 'STEEL_AL_CLAD',
+    'TUNGSTEN_COPPER', 'COLD_WORKED_METAL', 'ASYM_COLD_WORKED'
+  ].includes(material.id);
+
+  if (isNonFerrous) {
+    addDefect(
+      'hot_crack',
+      'ESW Malzeme Uyumsuzluğu — Çok Kalın Çelik Yöntemi',
+      'critical',
+      `Elektrocuruf kaynağı (ESW) ~${slagTempC} °C dirençli cüruf banyosuyla çok kalın yapısal çelik levhalar (40–150 mm) için tasarlanmıştır; ${material.shortName} parçaları aşırı ısınmayla eritip tahrip eder.`
+    );
+  } else if (material.id === 'DUPLEX_SS_2205') {
+    addDefect(
+      'sigma_phase',
+      'ESW Çok Yavaş Soğuma — Yoğun Kırılgan σ (Sigma) Fazı',
+      'critical',
+      'ESW aşırı yüksek ısı girdisi Dubleks 2205\'i 560–980 °C bandında uzun süre tutarak yıkıcı σ fazı çökelmesine yol açar.'
+    );
+  } else if (material.id === 'FERRITIC_SS_430') {
+    addDefect(
+      'grain_growth',
+      'ESW Aşırı Isı Girdisi — Dev Ferrit Tane Gevrekliği (İnceltilemez)',
+      'critical',
+      'Allotropik dönüşümsüz AISI 430\'da ESW ısısı PWHT ile inceltilemeyen dev ferrit taneleri ve şiddetli gevreklik üretir.'
+    );
+  } else if (material.id === 'AUSTENITIC_SS') {
+    addDefect(
+      'sensitization',
+      'ESW Çok Yavaş Soğuma — Yoğun Cr₂₃C₆ Duyarlılaşması',
+      'critical',
+      'ESW yüksek ısı girdisi AISI 304\'ü 450–850 °C duyarlılaşma aralığında çok uzun süre tutarak taneler arası korozyon doğurur.'
+    );
+  }
+
+  if (currentA < 460 || slagDepthMm > 60 || climbSpeedMmS > 1.25) {
+    const severe = currentA < 400 || slagDepthMm > 70 || climbSpeedMmS > 1.45;
+    addDefect(
+      'lack_of_fusion',
+      'Yan Duvar Birleşmeme (Lack of Fusion — Düşük Akım / Aşırı Derin Cüruf Banyosu)',
+      severe ? 'critical' : 'warning',
+      `Düşük akım (${Math.round(currentA)} A), aşırı derin cüruf banyosu (${Math.round(slagDepthMm)} mm) veya hızlı dikey ilerleme (${round(climbSpeedMmS, 1)} mm/s) nedeniyle kalın levha yan duvarları tam ergimedi.`
+    );
+  }
+
+  if (slagDepthMm < 30) {
+    addDefect(
+      'slag',
+      'Sığ Cüruf Banyosu — Ark Çakması & Cüruf Kapanımı',
+      slagDepthMm < 25 ? 'critical' : 'warning',
+      `Cüruf banyosu (${Math.round(slagDepthMm)} mm) fazla sığ: Kararlı Joule direnç rejimi bozulup açık ark çakması ve cüruf kapanımı oluştu (ideal: 35–55 mm).`
+    );
+  }
+
+  const overheatCrit = currentA > 700 || climbSpeedMmS < 0.45 || currentA / Math.max(0.2, climbSpeedMmS) > 1350;
+  if (overheatCrit) {
+    const severe = currentA > 780 || climbSpeedMmS <= 0.30 || currentA / Math.max(0.2, climbSpeedMmS) > 1650;
+    addDefect(
+      'hot_crack',
+      'Merkez Hattı Sıcak Çatlağı (Dik Form Faktörü & Kaba Sütunsal Dendrit Ayrışması)',
+      severe ? 'critical' : 'warning',
+      `Aşırı yüksek akım (${Math.round(currentA)} A) veya çok yavaş dikey hız (${round(climbSpeedMmS, 1)} mm/s) derin/dar banyo form faktörü yarattı; kaba sütunsal dendritler merkezde büzülme gerilmesiyle yırtıldı.`
+    );
+    addDefect(
+      'grain_growth',
+      'Aşırı Kaba Sütunsal Dendrit & Dev Taneli ITAB (CGHAZ)',
+      severe ? 'critical' : 'warning',
+      `Çok yüksek ısı girdisi (${heatInputKjMm} kJ/mm) ve çok yavaş soğuma (${coolingValue} °C/s) dev taneli CGHAZ oluşturarak Charpy darbe tokluğunu kritik düzeye düşürdü.`
+    );
+  }
+
+  const isSteelTarget = ['LOW_CARBON_STEEL', 'HIGH_CE_STEEL', 'DISSIMILAR_CS_304'].includes(material.id);
+  const pwhtId = params.pwht || 'NONE';
+  const pwhtRefined = isSteelTarget && pwhtId === 'TEMPER_650';
+  if (isSteelTarget && !overheatCrit && !pwhtRefined) {
+    addDefect(
+      'grain_growth',
+      'Çok Geniş Kaba Taneli ITAB (CGHAZ) & Düşük Charpy Tokluğu — PWHT Önerilir',
+      'warning',
+      `ESW dikey tek paso işlemi doğası gereği çok yüksek ısı girdisi (${heatInputKjMm} kJ/mm) ve çok geniş CGHAZ (${hazWidthMm} mm) üretir. Kaba ITAB darbe tokluğunu iyileştirmek için PWHT (Menevişleme / Normalizasyon) uygulanmalıdır.`
+    );
+  }
+
+  const fzEndMm = round(clamp(12 + (currentA / 560) * 4.5, 11.0, 22.0), 1);
+  const hazEndMm = round(fzEndMm + hazWidthMm, 1);
+  const maxSide = round(hazEndMm + 9.0, 1);
+
+  const zonesOut = {
+    mode: 'esw',
+    isBilateral: true,
+    fzEndMm,
+    fzLeftMm: -fzEndMm,
+    fzRightMm: fzEndMm,
+    hazLeftMm: -hazEndMm,
+    hazRightMm: hazEndMm,
+    hazEndMm,
+    maxDistanceMm: maxSide,
+    minDistanceMm: -maxSide,
+    hazLeftWidthMm: hazWidthMm,
+    hazRightWidthMm: hazWidthMm,
+    leftZoneName: 'SOL KALIN LEVHA',
+    rightZoneName: 'SAĞ KALIN LEVHA'
+  };
+
+  const hasLof = defectCodes.has('lack_of_fusion');
+  const hasHotCrack = defectCodes.has('hot_crack');
+  const hardnessProfile = [];
+  const samples = 84;
+  for (let i = 0; i <= samples; i++) {
+    const x = round(-maxSide + (2 * maxSide * i) / samples, 2);
+    const ax = Math.abs(x);
+    let hv = baseHV;
+    let zone = 'BM';
+    let subzone = 'Ana Metal (Kalın Yapısal Çelik Levha)';
+
+    if (ax <= fzEndMm) {
+      zone = 'FZ';
+      subzone = hasHotCrack
+        ? 'Kaba Sütunsal Döküm FZ (Merkez Sıcak Çatlağı!)'
+        : pwhtRefined
+        ? 'Menevişlenmiş / İncelmiş ESW Kaynak Metali'
+        : 'Kaba Sütunsal Döküm Dendritleri (ESW FZ)';
+      const t = ax / Math.max(1, fzEndMm);
+      hv = baseHV + (material.id === 'HIGH_CE_STEEL' ? 68 : 34) * (1 - 0.14 * t * t);
+      if (hasHotCrack && ax < 2.2) hv -= 26;
+      if (hasLof && ax > fzEndMm - 2.6) hv -= 28;
+    } else if (ax <= hazEndMm) {
+      zone = 'HAZ';
+      const u = (ax - fzEndMm) / Math.max(1, hazWidthMm);
+      subzone = u < 0.55
+        ? (pwhtRefined ? 'PWHT İle İncelmiş / Menevişlenmiş ITAB' : 'Çok Geniş Kaba Taneli ITAB (CGHAZ)')
+        : 'İnce Taneli Geçiş ITAB (FGHAZ)';
+      const hazGain = material.id === 'HIGH_CE_STEEL' ? 92 : 44;
+      hv = baseHV + hazGain * Math.pow(Math.max(0, 1 - u), 1.35);
+    }
+
+    hv = round(clamp(hv, 60, 480), 1);
+    hardnessProfile.push({ distanceMm: x, hardnessHV: hv, zone, subzone });
+  }
+
+  const pwhtRes = applyPwhtToEvaluation({
+    pwhtId,
+    material,
+    hardnessProfile,
+    baseHV,
+    leftBaseHV: baseHV,
+    rightBaseHV: baseHV,
+    defects,
+    defectCodes,
+    addDefect,
+    annotationText: pwhtRefined
+      ? `ESW + PWHT: İncelmiş / Menevişlenmiş ITAB (${hazWidthMm} mm)`
+      : `Kaba CGHAZ (${hazWidthMm} mm) • E = ${heatInputKjMm} kJ/mm`
+  });
+
+  if (pwhtRefined) {
+    pwhtRes.pwhtInfo.note =
+      'ESW sonrası uygulanan PWHT (Menevişleme / Normalizasyon) çok geniş kaba taneli ITAB (CGHAZ) yapısını incelterek Charpy darbe tokluğunu belirgin biçimde yükseltti.';
+  }
+
+  const criticalCount = defects.filter((d) => d.severity === 'critical').length;
+  const warningCount = defects.filter((d) => d.severity === 'warning').length;
+  const status = criticalCount > 0 ? 'fail' : warningCount > 0 ? 'warning' : 'pass';
+  const qualityScore = clamp(Math.round(100 - criticalCount * 32 - warningCount * 14), 0, 100);
+  const depthMm = round(thickness, 1);
+  const widthMm = round(fzEndMm * 2, 1);
+
+  let summaryText = `ESW (Elektrocuruf — Dikey Tek Paso) | ${material.shortName} (${thickness} mm): I = ${Math.round(currentA)} A, v_dikey = ${round(climbSpeedMmS, 1)} mm/s, h_cüruf = ${Math.round(slagDepthMm)} mm (T_cüruf ≈ ${slagTempC} °C, E = ${heatInputKjMm} kJ/mm, CGHAZ = ${hazWidthMm} mm). `;
+  summaryText += status === 'pass'
+    ? 'Ergimiş iletken cürufun elektrik direnciyle yan duvar birleşmeme ve merkez sıcak çatlağı olmadan tek pasoda birleşti; PWHT ile ITAB darbe tokluğu iyileştirildi.'
+    : `${defects.length} adet ESW bulgusu tespit edildi: ${defects.map((d) => d.title).join('; ')}.`;
+
+  return {
+    params: {
+      method: method.id,
+      material: material.id,
+      polarity: 'NONE',
+      shielding: 'GRANULAR_FLUX',
+      consumable: null,
+      tungsten: null,
+      pwht: pwhtRes.pwhtId,
+      current: currentA,
+      speed: climbSpeedMmS,
+      preheat: slagDepthMm,
+      thickness
+    },
+    pwhtInfo: pwhtRes.pwhtInfo,
+    consumableInfo: null,
+    tungstenInfo: null,
+    isSolidState: false,
+    isThermit: false,
+    isElectroslag: true,
+    eswMetrics: {
+      currentA: Math.round(currentA),
+      voltage,
+      climbSpeedMmS: round(climbSpeedMmS, 1),
+      slagDepthMm: Math.round(slagDepthMm),
+      slagTempC,
+      pwhtRefined,
+      hasLof,
+      hasHotCrack
+    },
+    effectiveMethodLabel: 'ESW (Elektrocuruf) [Cüruf Dirençli Ergitme]',
+    heatInputKjMm,
+    voltage,
+    beamPowerKw: null,
+    rswCurrentKa: null,
+    dilutionPct: 48,
+    schaefflerZone: null,
+    coolingRate: {
+      class: coolingClass,
+      code: coolingCode,
+      valueCPerSec: coolingValue
+    },
+    penetration: {
+      depthMm,
+      widthMm,
+      aspectRatio: round(depthMm / Math.max(1, widthMm), 2),
+      isKeyhole: false,
+      isNugget: false,
+      profileShape: 'electroslag_vertical'
+    },
+    hazWidthMm,
+    distortionLevel: 'Düşük (Dikey Simetrik Tek Paso)',
+    zones: zonesOut,
+    hardnessProfile,
+    hardnessSummary: {
+      baseHV,
+      peakHV: pwhtRes.peakHV,
+      minHV: pwhtRes.minHV,
+      peakDistanceMm: pwhtRes.peakDistanceMm,
+      minDistanceMm: pwhtRes.minDistanceMm,
+      behaviorLabel: pwhtRefined
+        ? 'ESW + PWHT (Menevişlenmiş / Toklaşmış CGHAZ)'
+        : 'ESW Kaba Sütunsal Dendrit & Çok Geniş CGHAZ',
+      annotationText: pwhtRes.annotationText,
+      isBilateral: true,
+      leftBaseHV: baseHV,
+      rightBaseHV: baseHV,
+      leftLabel: 'SOL LEVHA',
+      rightLabel: 'SAĞ LEVHA',
+      leftHazWidthMm: hazWidthMm,
+      rightHazWidthMm: hazWidthMm
+    },
+    defects,
+    status,
+    qualityScore,
+    summaryText,
+    visualHints: {
+      visualType: 'electroslag',
+      torchStyle: 'esw',
+      customRig: true,
+      solidState: false,
+      flameType: null,
+      hasSlag: true,
+      showSpatter: false,
+      showZnFume: false,
+      showLaserReflection: false,
+      showCathodicCleaning: false,
+      showKeyhole: false,
+      showNugget: false,
+      beadColorHex: '#8b95a2',
+      hazTintHex: hasHotCrack || hasLof ? '#ef4444' : pwhtRefined ? '#38bdf8' : '#f97316'
+    }
+  };
+}
+
 export function evaluateWeld(params) {
   const method = METHODS[params.method] || METHODS.SMAW;
   const material = MATERIALS[params.material] || MATERIALS.HIGH_CE_STEEL;
@@ -3321,6 +3857,9 @@ export function evaluateWeld(params) {
   }
   if (method.id === 'TW') {
     return evaluateThermitWeld(params, method, material);
+  }
+  if (method.id === 'ESW') {
+    return evaluateElectroslagWeld(params, method, material);
   }
   const polarity = POLARITIES[params.polarity] || POLARITIES[method.defaultPolarity] || POLARITIES.DCEN;
   let shielding = SHIELDING[params.shielding] || SHIELDING[method.defaultShielding] || SHIELDING.ARGON;
@@ -7555,6 +8094,287 @@ export const EXAM_CASES = [
         'Demiryolu ray çeliğinde (yüksek C_eş) saha şartlarında elektriksiz Alüminotermik (TW) döküm: ≥250 °C zorunlu ray ucu ön ısıtması, %95–115 termit şarjı ve 20–30 mm kalıp aralığı ile martenzitik soğuk çatlaktan, çekme boşluğundan ve Al₂O₃ cüruf kapanımından kaçınılır.'
       );
     }
+  },
+
+  // --------------------------------------------------------------------------
+  // VAKA 24: İnce Batarya Tırnağı (Al/Cu Folyo) — Ultrasonik Kaynak (USW)
+  // --------------------------------------------------------------------------
+  {
+    id: 'case_24',
+    number: 24,
+    title: 'İnce Batarya Tırnağı (Al/Cu Folyo) Bindirme Birleştirmesinde Ultrasonik Kaynak (USW)',
+    shortTitle: 'Batarya Tırnağı (USW Ultrasonik)',
+    category: 'Katı Hal Kaynağı — 20–40 kHz Ultrasonik (ITAB Yok)',
+    difficulty: 'Orta',
+    material: 'AL_2024_T6',
+    thicknessMm: 0.8,
+    jointType: 'İnce Batarya Tırnağı Bindirme (Al/Cu — 0,8 mm)',
+    brief:
+      '0,8 mm kalınlığındaki ince sünek/heterojen batarya tırnağı (Al/Cu folyo) bindirme birleştirmesinde sıvı ergime, ITAB yumuşaması ve kırılgan intermetalik faz (IMC) oluşmadan yüksek iletkenlikli bağ kurulmalıdır. Düşük titreşim genliği veya baskı zayıf arayüz bağına, aşırı genlik/baskı ise folyo yırtılmasına ve sonotrod iz hasarına yol açar.',
+    constraints: [
+      'Malzeme sabit: İnce Alüminyum / Batarya Folyo Tırnağı (0,8 mm — ergime & ITAB yasak)',
+      'Ultrasonik Kaynak (USW) — 20–40 kHz yatay sonotrod titreşimi, ITAB = 0 mm',
+      'Titreşim genliği %50–82 ve sıkıştırma basıncı 1,4–3,6 MPa',
+      'Kaynak süresi 0,35–1,5 sn — zayıf bağ ve folyo yırtılması yok'
+    ],
+    initialParams: {
+      method: 'TIG',
+      material: 'AL_2024_T6',
+      polarity: 'AC',
+      shielding: 'ARGON',
+      consumable: 'ER4043',
+      current: 135,
+      speed: 3.0,
+      preheat: 0
+    },
+    idealParams: {
+      methods: ['USW'],
+      material: 'AL_2024_T6',
+      polarities: [],
+      shieldings: ['NONE'],
+      currentRange: [55, 78],
+      speedRange: [1.6, 3.2],
+      preheatRange: [0.5, 1.2]
+    },
+    score(params, evalResult) {
+      const rubric = [];
+      const m = evalResult.solidStateMetrics || {};
+      const crit = evalResult.defects.filter((d) => d.severity === 'critical').length;
+      const warn = evalResult.defects.filter((d) => d.severity === 'warning').length;
+
+      if (params.method === 'USW') {
+        rubric.push({
+          criterion: 'Yöntem Seçimi (USW — Ultrasonik)',
+          earned: 35,
+          max: 35,
+          status: 'ok',
+          note: 'Doğru: USW ergime, ITAB ve kırılgan IMC oluşturmadan 20–40 kHz titreşimle ince batarya tırnaklarını birleştirir.'
+        });
+      } else {
+        rubric.push({
+          criterion: 'Yöntem Seçimi (USW — Ultrasonik)',
+          earned: 0,
+          max: 35,
+          status: 'fail',
+          note: 'Hatalı: Ergitme yöntemleri ince folyoda aşırı ısınma, ITAB overaging ve kırılgan Al–Cu IMC doğurur; USW seçilmelidir.'
+        });
+      }
+
+      if (params.method === 'USW' && m.ampPct >= 50 && m.ampPct <= 82 && m.pressureMPa >= 1.4 && m.pressureMPa <= 3.6 && m.ampPct * m.pressureMPa <= 245) {
+        rubric.push({
+          criterion: 'Titreşim Genliği (%50–82) & Sıkıştırma Basıncı',
+          earned: 25,
+          max: 25,
+          status: 'ok',
+          note: `Doğru: %${m.ampPct} genlik ve ${m.pressureMPa} MPa sıkıştırma basıncı oksit filmini kırıp folyoyu yırtmadan bağ kurdu.`
+        });
+      } else if (params.method === 'USW') {
+        rubric.push({
+          criterion: 'Titreşim Genliği (%50–82) & Sıkıştırma Basıncı',
+          earned: 6,
+          max: 25,
+          status: 'partial',
+          note: `Genlik (%${m.ampPct}) veya baskı (${m.pressureMPa} MPa) ideal pencere dışında (%50–82, 1,4–3,6 MPa).`
+        });
+      } else {
+        rubric.push({
+          criterion: 'Titreşim Genliği (%50–82) & Sıkıştırma Basıncı',
+          earned: 0,
+          max: 25,
+          status: 'fail',
+          note: 'Önce USW yöntemini seçiniz.'
+        });
+      }
+
+      if (params.method === 'USW' && m.weldTimeS >= 0.35 && m.weldTimeS <= 1.5) {
+        rubric.push({
+          criterion: 'Kaynak Süresi (0,35–1,5 sn)',
+          earned: 20,
+          max: 20,
+          status: 'ok',
+          note: `Doğru: ${m.weldTimeS} sn süre yeterli atomik temas sağlayıp aşırı ısınmayı önledi (~${m.peakTempC} °C).`
+        });
+      } else if (params.method === 'USW') {
+        rubric.push({
+          criterion: 'Kaynak Süresi (0,35–1,5 sn)',
+          earned: 6,
+          max: 20,
+          status: 'partial',
+          note: `Kaynak süresi (${m.weldTimeS} sn) ideal pencere dışında (0,35–1,5 sn).`
+        });
+      } else {
+        rubric.push({
+          criterion: 'Kaynak Süresi (0,35–1,5 sn)',
+          earned: 0,
+          max: 20,
+          status: 'fail',
+          note: 'USW kaynak süresi ayarlanmadı.'
+        });
+      }
+
+      if (params.method === 'USW' && crit === 0 && warn === 0 && evalResult.hazWidthMm === 0) {
+        rubric.push({
+          criterion: 'Zayıf Bağ ve Folyo Yırtılması Olmayan ITAB\'sız Bağ',
+          earned: 20,
+          max: 20,
+          status: 'ok',
+          note: `Mükemmel: ITAB = 0 mm, E = ${evalResult.heatInputKjMm} kJ/mm, pik sertlik ${evalResult.hardnessSummary.peakHV} HV (hatasız).`
+        });
+      } else {
+        rubric.push({
+          criterion: 'Zayıf Bağ ve Folyo Yırtılması Olmayan ITAB\'sız Bağ',
+          earned: params.method === 'USW' && crit === 0 ? 10 : 0,
+          max: 20,
+          status: params.method === 'USW' && crit === 0 ? 'partial' : 'fail',
+          note: 'Zayıf arayüz bağını veya folyo yırtılması / sonotrod iz hasarını gideriniz.'
+        });
+      }
+
+      return buildScoreResult(
+        rubric,
+        'İnce Al/Cu batarya tırnaklarında Ultrasonik Kaynak (USW): 20–40 kHz yatay sonotrod titreşimi (%50–82 genlik), 1,4–3,6 MPa sıkıştırma basıncı ve 0,35–1,5 sn süreyle ergime, ITAB ve kırılgan IMC olmadan güvenilir bağ kurulur.'
+      );
+    }
+  },
+
+  // --------------------------------------------------------------------------
+  // VAKA 25: Kalın Yapısal Çelik — Elektrocuruf Kaynağı (ESW) + PWHT
+  // --------------------------------------------------------------------------
+  {
+    id: 'case_25',
+    number: 25,
+    title: 'Kalın Yapısal Çelik Levhaların Dikey Tek Paso Elektrocuruf Kaynağı (ESW) ve PWHT Tokluk İyileştirmesi',
+    shortTitle: 'Kalın Çelik Dikey (ESW + PWHT)',
+    category: 'Cüruf Dirençli Ergitme — Dikey Tek Paso (40–150 mm)',
+    difficulty: 'İleri',
+    material: 'LOW_CARBON_STEEL',
+    thicknessMm: 75,
+    jointType: 'Kalın Yapısal Çelik Dikey Tek Paso Alın (75 mm)',
+    brief:
+      '75 mm kalınlığındaki yapısal çelik levhalar dikey konumda tek pasoda birleştirilecektir. Elektrocuruf kaynağı (ESW) ile başlangıç arkı söndükten sonra ergimiş iletken cürufun elektrik direnciyle ısınan havuz su soğutmalı bakır pabuçlarla tutulur. Yan duvar birleşmeme ve merkez hattı sıcak çatlağından kaçınmalı, ayrıca çok geniş kaba taneli ITAB\'ın (CGHAZ) darbe tokluğunu yükseltmek için uygun PWHT uygulamalısınız.',
+    constraints: [
+      'Malzeme sabit: Düşük Karbonlu Yapı Çeliği (75 mm kalın dikey levha)',
+      'Elektrocuruf Kaynağı (ESW) — dikey tek paso, su soğutmalı bakır pabuçlar',
+      'Akım 460–700 A, dikey yükselme hızı 0,45–1,25 mm/s, cüruf banyosu derinliği 30–60 mm',
+      'Kaba ITAB (CGHAZ) Charpy darbe tokluğu için uygun PWHT (Menevişleme / Normalizasyon) seçimi'
+    ],
+    initialParams: {
+      method: 'ESW',
+      material: 'LOW_CARBON_STEEL',
+      polarity: 'NONE',
+      shielding: 'GRANULAR_FLUX',
+      pwht: 'NONE',
+      current: 360,
+      speed: 0.3,
+      preheat: 70
+    },
+    idealParams: {
+      methods: ['ESW'],
+      material: 'LOW_CARBON_STEEL',
+      polarities: [],
+      shieldings: ['GRANULAR_FLUX', 'NONE'],
+      pwht: 'TEMPER_650',
+      currentRange: [500, 660],
+      speedRange: [0.6, 1.0],
+      preheatRange: [35, 55]
+    },
+    score(params, evalResult) {
+      const rubric = [];
+      const m = evalResult.eswMetrics || {};
+      const crit = evalResult.defects.filter((d) => d.severity === 'critical').length;
+      const warn = evalResult.defects.filter((d) => d.severity === 'warning').length;
+
+      if (params.method === 'ESW') {
+        rubric.push({
+          criterion: 'Dikey Tek Paso Yöntemi (ESW)',
+          earned: 30,
+          max: 30,
+          status: 'ok',
+          note: 'Doğru: ESW 40–150 mm kalın levhaları iletken cüruf direnciyle dikey tek pasoda birleştirir.'
+        });
+      } else {
+        rubric.push({
+          criterion: 'Dikey Tek Paso Yöntemi (ESW)',
+          earned: 0,
+          max: 30,
+          status: 'fail',
+          note: 'Hatalı: 75 mm kalın levhanın dikey tek paso kaynağı için ESW seçilmelidir.'
+        });
+      }
+
+      const paramOk =
+        params.method === 'ESW' &&
+        m.currentA >= 460 && m.currentA <= 700 &&
+        m.climbSpeedMmS >= 0.45 && m.climbSpeedMmS <= 1.25 &&
+        m.slagDepthMm >= 30 && m.slagDepthMm <= 60 &&
+        (m.currentA / Math.max(0.2, m.climbSpeedMmS)) <= 1350;
+      if (paramOk) {
+        rubric.push({
+          criterion: 'Akım, Dikey Hız & Cüruf Banyosu Dengesi',
+          earned: 25,
+          max: 25,
+          status: 'ok',
+          note: `Doğru: ${m.currentA} A, ${m.climbSpeedMmS} mm/s ve ${m.slagDepthMm} mm cüruf derinliği kararlı direnç ergitmesi sağladı.`
+        });
+      } else if (params.method === 'ESW') {
+        rubric.push({
+          criterion: 'Akım, Dikey Hız & Cüruf Banyosu Dengesi',
+          earned: 7,
+          max: 25,
+          status: 'partial',
+          note: `Parametreler pencere dışında (${m.currentA} A, ${m.climbSpeedMmS} mm/s, ${m.slagDepthMm} mm); yan duvar birleşmeme veya sıcak çatlak riski var.`
+        });
+      } else {
+        rubric.push({
+          criterion: 'Akım, Dikey Hız & Cüruf Banyosu Dengesi',
+          earned: 0,
+          max: 25,
+          status: 'fail',
+          note: 'Önce ESW yöntemini seçiniz.'
+        });
+      }
+
+      if (params.method === 'ESW' && params.pwht === 'TEMPER_650') {
+        rubric.push({
+          criterion: 'Kaba ITAB (CGHAZ) Tokluğu İçin PWHT (Menevişleme / Normalizasyon)',
+          earned: 25,
+          max: 25,
+          status: 'ok',
+          note: 'Doğru: Menevişleme / Normalizasyon PWHT\'si ESW\'nin kaba taneli ITAB darbe tokluğunu belirgin biçimde artırdı.'
+        });
+      } else {
+        rubric.push({
+          criterion: 'Kaba ITAB (CGHAZ) Tokluğu İçin PWHT (Menevişleme / Normalizasyon)',
+          earned: 0,
+          max: 25,
+          status: 'fail',
+          note: 'Eksik/Hatalı: ESW yüksek ısı girdili kaba CGHAZ yapısını iyileştirmek için "Menevişleme / Normalizasyon" PWHT uygulanmalıdır.'
+        });
+      }
+
+      if (params.method === 'ESW' && crit === 0 && warn === 0) {
+        rubric.push({
+          criterion: 'Birleşmemesiz & Sıcak Çatlaksız Dikey Dikiş',
+          earned: 20,
+          max: 20,
+          status: 'ok',
+          note: `Mükemmel: Yan duvar birleşmeme ve merkez hattı sıcak çatlağı yok (T_cüruf ≈ ${m.slagTempC} °C, E = ${evalResult.heatInputKjMm} kJ/mm).`
+        });
+      } else {
+        rubric.push({
+          criterion: 'Birleşmemesiz & Sıcak Çatlaksız Dikey Dikiş',
+          earned: params.method === 'ESW' && crit === 0 ? 10 : 0,
+          max: 20,
+          status: params.method === 'ESW' && crit === 0 ? 'partial' : 'fail',
+          note: 'Yan duvar birleşmeme, merkez hattı sıcak çatlağı veya eksik PWHT uyarısını gideriniz.'
+        });
+      }
+
+      return buildScoreResult(
+        rubric,
+        'Çok kalın çelik levhaların (40–150 mm) Elektrocuruf (ESW) dikey tek paso kaynağında dengeli akım (460–700 A), dikey yükselme hızı (0,45–1,25 mm/s) ve cüruf banyosu derinliği (30–60 mm) ile yan duvar birleşmeme ve merkez çatlağı önlenir; kaba taneli ITAB (CGHAZ) darbe tokluğu mutlaka PWHT (Menevişleme / Normalizasyon) ile iyileştirilir.'
+      );
+    }
   }
 ];
 
@@ -7603,7 +8423,7 @@ export function getIdealParamsForCase(examCase) {
         shielding,
         consumable,
         tungsten,
-        pwht: 'NONE',
+        pwht: ip.pwht || 'NONE',
         current: snap(cLo + (cHi - cLo) * fc, m.currentRange),
         speed: snap(sLo + (sHi - sLo) * fs, m.speedRange),
         preheat: basePreheat,

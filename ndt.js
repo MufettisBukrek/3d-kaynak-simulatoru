@@ -63,8 +63,8 @@ export function buildNdtIndications(evalResult) {
     return items;
   }
 
-  // CW: Soğuk yapışma (kissing bond) RT filminde neredeyse görünmezken UT A-Scan'de keskin arayüz ekosu verir!
-  if (method === 'CW') {
+  // CW / USW: Soğuk yapışma / eksik bağ RT filminde çok düşük kontrast verirken UT A-Scan'de keskin arayüz ekosu verir!
+  if (method === 'CW' || method === 'USW') {
     for (const d of defects) {
       if (d.code === 'kissing_bond' || d.code === 'oxide_defect') {
         items.push({
@@ -78,7 +78,77 @@ export function buildNdtIndications(evalResult) {
           spanMm: 26,
           yOffsetNorm: 0,
           depthMm: thickness * 0.5,
-          echoAmp: 90
+          echoAmp: method === 'USW' ? 88 : 90
+        });
+      } else if (d.code === 'usw_foil_tear') {
+        items.push({
+          type: 'crack',
+          code: d.code,
+          title: d.title,
+          xMm: 54,
+          xStart: 38,
+          xEnd: 70,
+          spanMm: 16,
+          yOffsetNorm: 0.35,
+          depthMm: thickness * 0.25,
+          echoAmp: 78
+        });
+      }
+    }
+    return items;
+  }
+
+  // ESW: Yan duvar birleşmeme (iki kenarda net çizgisel RT + UT yüksek eko) ve merkez sıcak çatlak
+  if (method === 'ESW') {
+    for (const d of defects) {
+      if (d.code === 'lack_of_fusion') {
+        items.push({
+          type: 'root_lof',
+          code: d.code,
+          title: d.title,
+          xMm: 50,
+          xStart: 18,
+          xEnd: 82,
+          spanMm: 32,
+          yOffsetNorm: 0.72,
+          depthMm: thickness * 0.42,
+          echoAmp: 88
+        });
+        items.push({
+          type: 'root_lof',
+          code: d.code,
+          title: d.title,
+          xMm: 50,
+          xStart: 22,
+          xEnd: 78,
+          spanMm: 28,
+          yOffsetNorm: -0.72,
+          depthMm: thickness * 0.58,
+          echoAmp: 86
+        });
+      } else if (d.code === 'hot_crack') {
+        items.push({
+          type: 'crack',
+          code: d.code,
+          title: d.title,
+          xMm: 50,
+          xStart: 20,
+          xEnd: 80,
+          spanMm: 30,
+          yOffsetNorm: 0.0,
+          depthMm: thickness * 0.50,
+          echoAmp: 92
+        });
+      } else if (d.code === 'slag') {
+        items.push({
+          type: 'slag',
+          code: d.code,
+          title: d.title,
+          xMm: 46,
+          spanMm: 12,
+          yOffsetNorm: 0.18,
+          depthMm: thickness * 0.45,
+          echoAmp: 76
         });
       }
     }
@@ -538,7 +608,7 @@ function drawRadiograph(canvas, evalResult, indications, probeMm) {
       const x0 = xOf(ind.xStart);
       const x1 = xOf(ind.xEnd);
       ctx.fillStyle = 'rgba(6, 9, 13, 0.90)';
-      ctx.fillRect(x0, midY - 2.3 * dpr, x1 - x0, 4.6 * dpr);
+      ctx.fillRect(x0, y - 2.3 * dpr, x1 - x0, 4.6 * dpr);
     } else if (ind.type === 'tungsten') {
       // Tungsten yüksek yoğunluklu (radyopak) olduğundan negatif RT filminde PARLAK BEYAZ nokta olarak görünür!
       const cx = xOf(ind.xMm);
@@ -565,7 +635,13 @@ function drawRadiograph(canvas, evalResult, indications, probeMm) {
       ctx.fillStyle = 'rgba(251, 191, 36, 0.78)';
       ctx.font = `700 ${Math.round(9.2 * dpr)}px "JetBrains Mono", Consolas, monospace`;
       ctx.textAlign = 'center';
-      ctx.fillText("CW SOĞUK YAPIŞMA RT'DE GÖRÜNMEZ → UT İLE MUAYENE", xOf(50), midY - beadHalfH * 1.35);
+      ctx.fillText(
+        method === 'USW'
+          ? "USW EKSİK BAĞ RT'DE DÜŞÜK KONTRASTLI → UT İLE MUAYENE"
+          : "CW SOĞUK YAPIŞMA RT'DE GÖRÜNMEZ → UT İLE MUAYENE",
+        xOf(50),
+        midY - beadHalfH * 1.35
+      );
     } else if (ind.type === 'shrinkage') {
       const cx = xOf(ind.xMm);
       const rx = (ind.spanMm / 100) * filmW * 0.7;
@@ -650,6 +726,10 @@ function drawRadiograph(canvas, evalResult, indications, probeMm) {
       ? 'RT-NEGATİF FİLM (FRW DAİRESEL MİL ALIN YÜZEYİ)'
       : method === 'CW'
       ? 'RT-NEGATİF FİLM (CW — KISSING BOND DUYARSIZ)'
+      : method === 'USW'
+      ? 'RT-NEGATİF FİLM (USW — EKSİK BAĞ DÜŞÜK KONTRAST)'
+      : method === 'ESW'
+      ? 'RT-NEGATİF FİLM (ESW DİKEY KALIN LEVHA)'
       : method === 'HPW'
       ? 'RT-NEGATİF FİLM (HPW ALIN YIĞILMA ARAYÜZÜ)'
       : method === 'TW'

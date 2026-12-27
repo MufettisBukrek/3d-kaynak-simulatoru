@@ -26,6 +26,8 @@ export class WeldingAudioEngine {
     this._hpwPressGain = null;
     this._hpwPressed = false;
     this._twPourGain = null;
+    this._uswGain = null;
+    this._eswGain = null;
     this._evalResult = null;
   }
 
@@ -147,6 +149,10 @@ export class WeldingAudioEngine {
         this._startHpwInductionPress(ctx, voiceGain);
       } else if (method === 'TW') {
         this._startTwThermit(ctx, voiceGain);
+      } else if (method === 'USW') {
+        this._startUswUltrasonic(ctx, voiceGain);
+      } else if (method === 'ESW') {
+        this._startEswElectroslag(ctx, voiceGain);
       } else {
         this._startArcFrying(ctx, voiceGain, { method: 'SMAW', highCrackle: false });
       }
@@ -203,6 +209,16 @@ export class WeldingAudioEngine {
           const pouring = progress >= 0.24 && progress <= 0.72;
           this._twPourGain.gain.setTargetAtTime(pouring ? 0.34 : 0.06, now, 0.08);
         }
+      } else if (this.activeMethod === 'USW') {
+        if (this._uswGain) {
+          const vibrating = progress >= 0.16 && progress <= 0.88;
+          this._uswGain.gain.setTargetAtTime(vibrating ? 0.22 : 0.015, now, 0.03);
+        }
+      } else if (this.activeMethod === 'ESW') {
+        if (this._eswGain) {
+          const slagActive = progress >= 0.08 && progress <= 0.92;
+          this._eswGain.gain.setTargetAtTime(slagActive ? 0.30 : 0.14, now, 0.09);
+        }
       }
     } catch (_) { /* yoksay */ }
   }
@@ -221,6 +237,8 @@ export class WeldingAudioEngine {
     this._hpwPressGain = null;
     this._hpwPressed = false;
     this._twPourGain = null;
+    this._uswGain = null;
+    this._eswGain = null;
     this._evalResult = null;
 
     const nodes = this._nodes;
@@ -589,6 +607,86 @@ export class WeldingAudioEngine {
       if (!this.active || !this.ctx || !this._voiceGain) return;
       if (Math.random() < 0.75) this._spawnCracklePulse(ctx, out, true);
     }, 52);
+  }
+
+  /** USW: Tiz, temiz yüksek frekanslı ultrasonik vızıltı/titreşim sesi */
+  _startUswUltrasonic(ctx, out) {
+    const o1 = this._startOsc(ctx, 'sine', 2720);
+    const o2 = this._startOsc(ctx, 'triangle', 5440);
+    const gUsw = ctx.createGain();
+    gUsw.gain.value = 0.02;
+    o1.connect(gUsw);
+    o2.connect(gUsw);
+    gUsw.connect(out);
+
+    const hiss = this._loopNoise(ctx);
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 3850;
+    bp.Q.value = 3.2;
+    const gHiss = ctx.createGain();
+    gHiss.gain.value = 0.09;
+    hiss.connect(bp);
+    bp.connect(gHiss);
+    gHiss.connect(gUsw);
+
+    this._uswGain = gUsw;
+    this._nodes.push(gUsw, bp, gHiss);
+    this._triggerClick(ctx, out, 0.32, 620);
+  }
+
+  /** ESW: Derin elektrik dirençli ergimiş cüruf fokurdaması ve trafo uğultusu */
+  _startEswElectroslag(ctx, out) {
+    const hum50 = this._startOsc(ctx, 'sawtooth', 50);
+    const hum100 = this._startOsc(ctx, 'triangle', 100);
+    const lpHum = ctx.createBiquadFilter();
+    lpHum.type = 'lowpass';
+    lpHum.frequency.value = 190;
+    const gHum = ctx.createGain();
+    gHum.gain.value = 0.16;
+    hum50.connect(lpHum);
+    hum100.connect(lpHum);
+    lpHum.connect(gHum);
+    gHum.connect(out);
+
+    const bubbleNoise = this._loopNoise(ctx);
+    const lpBub = ctx.createBiquadFilter();
+    lpBub.type = 'lowpass';
+    lpBub.frequency.value = 260;
+    const gBub = ctx.createGain();
+    gBub.gain.value = 0.18;
+    bubbleNoise.connect(lpBub);
+    lpBub.connect(gBub);
+    gBub.connect(out);
+
+    this._eswGain = gBub;
+    this._nodes.push(lpHum, gHum, lpBub, gBub);
+
+    this._crackleTimer = setInterval(() => {
+      if (!this.active || !this.ctx || !this._voiceGain) return;
+      if (Math.random() < 0.65) {
+        try {
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = 'sine';
+          const f0 = 75 + Math.random() * 55;
+          osc.frequency.setValueAtTime(f0, now);
+          osc.frequency.exponentialRampToValueAtTime(f0 * 1.9, now + 0.09);
+          g.gain.setValueAtTime(0.0001, now);
+          g.gain.linearRampToValueAtTime(0.18, now + 0.015);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
+          osc.connect(g);
+          g.connect(out);
+          osc.onended = () => {
+            try { osc.disconnect(); } catch (_) { /* yoksay */ }
+            try { g.disconnect(); } catch (_) { /* yoksay */ }
+          };
+          osc.start(now);
+          osc.stop(now + 0.13);
+        } catch (_) { /* yoksay */ }
+      }
+    }, 115);
   }
 
   /** FSW / FRW: Dönen mekanik sürtünme uğultusu */

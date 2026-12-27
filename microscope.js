@@ -119,6 +119,52 @@ export function getMicrostructureInfo(evalResult, zoneKey = 'cghaz') {
         defects: { kissingBond: hasKb }
       };
     }
+    if (isSS && method === 'USW') {
+      const hasWeak = codes.has('kissing_bond') || codes.has('oxide_defect');
+      const hasTear = codes.has('usw_foil_tear');
+      return {
+        zone,
+        zoneLabel: 'Ultrasonik Bindirme Arayüzü (USW)',
+        phaseTitle: hasWeak
+          ? 'Zayıf Bağ — Ayrık Oksit Şeridi / Eksik Kaynak'
+          : hasTear
+          ? 'Aşırı Akustik Baskı — Folyo Yırtılması & Sonotrod İz Hasarı'
+          : 'ITAB\'sız İnce Plastik Deformasyonlu Mikro-Dalgalı Arayüz',
+        line1: '20–40 kHz yüksek frekanslı yatay sonotrod titreşimi yüzey oksidini kırıp ergime, ITAB ve kırılgan intermetalik (IMC) olmadan ince dalgalı katı hal bağı kurdu.',
+        line2: hasWeak
+          ? 'Düşük genlik/sıkıştırma veya kirli yüzey nedeniyle arayüzde ayrık koyu oksit şeridi ve eksik metal-metal temas kaldı.'
+          : hasTear
+          ? 'Aşırı genlik/baskı ince folyo kenarında yırtılma ve derin sonotrod diş izi hasarı oluşturdu.'
+          : 'Temiz, ergimesiz ve IMC\'siz ince ultrasonik bindirme arayüzü elde edildi.',
+        mode: 'usw_interface',
+        defects: { weakBond: hasWeak, foilTear: hasTear }
+      };
+    }
+    if (method === 'ESW') {
+      const pwhtRefined = pwht === 'TEMPER_650';
+      const hasLof = codes.has('lack_of_fusion');
+      return {
+        zone,
+        zoneLabel: 'Elektrocuruf Döküm Bölgesi (ESW — FZ)',
+        phaseTitle: pwhtRefined
+          ? 'PWHT İle İncelmiş / Menevişlenmiş ESW Kaynak Metali'
+          : 'Çok Kaba Sütunsal Döküm Dendritleri (ESW)',
+        line1: pwhtRefined
+          ? 'Kaynak sonrası PWHT (Menevişleme / Normalizasyon) çok kaba sütunsal ESW döküm tanelerini incelterek tokluğu yükseltti.'
+          : 'İletken cürufun çok yüksek ısı girdisi (~1800 °C) ve yavaş soğuma kaba sütunsal döküm dendritleri oluşturdu.',
+        line2: hasHotCrack
+          ? 'Dik form faktörü nedeniyle merkez hattında keskin katılaşma (sıcak) çatlağı oluştu!'
+          : hasLof
+          ? 'Düşük akım / derin cüruf banyosu nedeniyle kalın levha kenarında yan duvar birleşmeme çizgisi kaldı.'
+          : hasSlagOxide
+          ? 'Sığ cüruf banyosu nedeniyle cüruf kapanımı görülmektedir.'
+          : pwhtRefined
+          ? 'Homojen ve toklaştırılmış dikey tek paso döküm yapısı sağlandı.'
+          : 'Düşük Charpy tokluğunu yükseltmek için PWHT (Menevişleme / Normalizasyon) önerilir.',
+        mode: pwhtRefined ? 'bainite_fp' : 'esw_cast_dendrites',
+        defects: { hotCrack: hasHotCrack, slag: hasSlagOxide, lof: hasLof }
+      };
+    }
     if (isSS && method === 'HPW') {
       const hasOx = codes.has('oxide_defect') || codes.has('lack_of_fusion');
       const hasCoarse = codes.has('grain_growth');
@@ -258,6 +304,35 @@ export function getMicrostructureInfo(evalResult, zoneKey = 'cghaz') {
         line1: 'CW oda sıcaklığında (E ≈ 0) gerçekleştiğinden yeniden kristalleşme, aşırı yaşlanma veya martenzit oluşumu (ITAB) görülmez.',
         line2: 'Arayüz yakınında yalnızca hafif uzamış soğuk şekillenmiş taneler bulunur.',
         mode: 'cold_worked_bm'
+      };
+    }
+    if (method === 'USW') {
+      return {
+        zone,
+        zoneLabel: 'Ultrasonik Geçiş — ITAB Yok (USW)',
+        phaseTitle: 'USW\'de Ergime Altı Akustik Titreşim Nedeniyle ITAB Oluşmaz',
+        line1: 'Ultrasonik kaynakta sıcaklık ~130–280 °C düzeyinde kaldığından ergime, overaging veya faz dönüşümlü ITAB oluşmaz.',
+        line2: 'Ana metal başlangıç tane yapısını ve elektriksel iletkenliğini tam olarak korur.',
+        mode: 'al_t6_bm'
+      };
+    }
+    if (method === 'ESW') {
+      const pwhtRefined = pwht === 'TEMPER_650';
+      const hasLof = codes.has('lack_of_fusion');
+      return {
+        zone,
+        zoneLabel: pwhtRefined ? 'ESW İncelmiş / Menevişlenmiş ITAB (PWHT)' : 'ESW Dev Taneli ITAB (CGHAZ)',
+        phaseTitle: pwhtRefined
+          ? 'PWHT Sonrası İncelmiş / Menevişlenmiş Ferrit-Perlit Yapı'
+          : 'Dev Taneli Kaba Widmanstätten CGHAZ (Düşük Tokluk)',
+        line1: pwhtRefined
+          ? 'ESW sonrası uygulanan PWHT (Menevişleme / Normalizasyon) çok geniş dev taneli CGHAZ yapısını inceltti.'
+          : 'Çok yüksek ısı girdisi (10–40+ kJ/mm) ve yavaş soğuma ESW füzyon sınırında dev taneli kırılgan CGHAZ oluşturdu.',
+        line2: pwhtRefined
+          ? 'Charpy darbe enerjisi belirgin biçimde yükselerek güvenli mühendislik sınırının üzerine çıktı.'
+          : 'Ham durumda Charpy darbe tokluğu düşüktür (< 27 J); PWHT uygulanması zorunludur.',
+        mode: pwhtRefined ? 'bainite_fp' : 'ferritic_coarse',
+        defects: { veryCoarse: !pwhtRefined, coldCrack: hasLof }
       };
     }
     if (method === 'TW') {
@@ -489,6 +564,33 @@ export function getMicrostructureInfo(evalResult, zoneKey = 'cghaz') {
         line1: 'Soğuk basınç kaynağında sıcaklık yalnızca ~35–50 °C düzeyindedir; mikroyapısal ısıl dönüşüm yoktur.',
         line2: 'Ana metal başlangıç dayanımını ve tane yapısını tam olarak korur.',
         mode: 'cold_worked_bm'
+      };
+    }
+    if (method === 'USW') {
+      return {
+        zone,
+        zoneLabel: 'ITAB Yok — Etkilenmemiş Folyo (USW)',
+        phaseTitle: 'USW\'de Ergime Altı Akustik Titreşim Nedeniyle ITAB Oluşmaz',
+        line1: 'Ultrasonik kaynakta aşırı ısınma ve overaging oluşmadığı için tane yapısı bozulmaz.',
+        line2: 'Ana metal mekanik dayanımını ve yüzey özelliklerini korur.',
+        mode: 'al_t6_bm'
+      };
+    }
+    if (method === 'ESW') {
+      const pwhtRefined = pwht === 'TEMPER_650';
+      return {
+        zone,
+        zoneLabel: pwhtRefined ? 'ESW İncelmiş Geçiş ITAB (PWHT)' : 'ESW Geniş Geçiş ITAB (FGHAZ)',
+        phaseTitle: pwhtRefined
+          ? 'Menevişlenmiş İnce Eşeksenli Ferrit-Perlit Yapı'
+          : 'Yavaş Soğumuş Geniş ESW Geçiş ITAB Bandı',
+        line1: pwhtRefined
+          ? 'PWHT (Menevişleme / Normalizasyon) ESW geçiş bölgesindeki tane yapısını ve tokluğu homojenleştirdi.'
+          : 'ESW\'nin yüksek ısı girdisi geçiş ITAB bandını standart ark kaynaklarına kıyasla belirgin şekilde genişletti.',
+        line2: pwhtRefined
+          ? 'İnce taneli homojen yapı çatlak ilerleme direncini artırır.'
+          : 'Geniş ITAB tokluğu için PWHT uygulanması önerilir.',
+        mode: pwhtRefined ? 'fine_fp' : 'bainite_fp'
       };
     }
     if (mat === 'AUSTENITIC_SS') {
@@ -785,6 +887,12 @@ function drawMicrostructureCanvas(canvas, info, evalResult, mag = 200) {
       break;
     case 'cw_interface':
       drawCwInterface(ctx, S, rnd, scaleFactor, info.defects || {});
+      break;
+    case 'usw_interface':
+      drawUswInterface(ctx, S, rnd, scaleFactor, info.defects || {});
+      break;
+    case 'esw_cast_dendrites':
+      drawEswCastDendrites(ctx, S, rnd, scaleFactor, info.defects || {});
       break;
     case 'hpw_interface':
       drawHpwInterface(ctx, S, rnd, scaleFactor, info.defects || {});
@@ -1522,6 +1630,77 @@ function drawTwCastDendrites(ctx, S, rnd, scaleFactor, defects) {
     ctx.strokeStyle = '#38bdf8';
     ctx.lineWidth = 2;
     ctx.stroke();
+  }
+}
+
+function drawUswInterface(ctx, S, rnd, scaleFactor, defects) {
+  // Üst Al folyo + Alt Cu şerit ince plastik deformasyonlu mikro-dalgalı bindirme arayüzü (ITAB yok)
+  ctx.fillStyle = '#d3dde8';
+  ctx.fillRect(0, 0, S, S * 0.5);
+  ctx.fillStyle = '#c8804c';
+  ctx.fillRect(0, S * 0.5, S, S * 0.5);
+
+  const rows = Math.max(10, Math.round(16 / scaleFactor));
+  const rowH = S / rows;
+  for (let r = 0; r < rows; r++) {
+    const isTop = r < rows / 2;
+    const isBand = Math.abs(r - rows / 2) <= 1.2;
+    ctx.strokeStyle = isTop ? 'rgba(51, 65, 85, 0.35)' : 'rgba(92, 42, 16, 0.38)';
+    ctx.lineWidth = isBand ? 1.4 : 0.9;
+    let x = -12;
+    while (x < S + 12) {
+      const w = (isBand ? 54 : 38) * scaleFactor + rnd() * 24;
+      ctx.strokeRect(x, r * rowH, w, rowH);
+      x += w;
+    }
+  }
+
+  // Mikro-dalgalı akustik bindirme sınırı
+  ctx.beginPath();
+  for (let x = 0; x <= S; x += 6) {
+    const y = S * 0.5 + Math.sin((x / S) * Math.PI * 14) * (defects.weakBond ? 1.5 : 5.5) * scaleFactor;
+    if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.strokeStyle = defects.weakBond ? '#ef4444' : '#0ea5e9';
+  ctx.lineWidth = defects.weakBond ? 3.5 : 2.2;
+  ctx.stroke();
+
+  if (defects.weakBond) {
+    ctx.fillStyle = '#090d16';
+    for (let i = 0; i < 6; i++) {
+      ctx.fillRect(S * (0.06 + i * 0.16), S * 0.5 - 3.2 * scaleFactor, S * 0.11, 6.4 * scaleFactor);
+    }
+  }
+  if (defects.foilTear) {
+    ctx.strokeStyle = '#ef4444';
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.moveTo(S * 0.38, S * 0.08);
+    ctx.lineTo(S * 0.44, S * 0.24);
+    ctx.lineTo(S * 0.40, S * 0.44);
+    ctx.stroke();
+  }
+}
+
+function drawEswCastDendrites(ctx, S, rnd, scaleFactor, defects) {
+  // Çok kaba sütunsal döküm dendritleri + opsiyonel merkez sıcak çatlak / yan duvar birleşmeme çizgisi
+  drawDendrites(ctx, S, rnd, scaleFactor * 1.55, {
+    hotCrack: Boolean(defects.hotCrack),
+    porosity: false,
+    slagOxide: Boolean(defects.slag)
+  }, 'LOW_CARBON_STEEL');
+
+  if (defects.lof) {
+    for (const sx of [S * 0.14, S * 0.86]) {
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(sx - 4 * scaleFactor, 0, 8 * scaleFactor, S);
+      ctx.strokeStyle = '#22d3ee';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(sx - 4.5 * scaleFactor, 0); ctx.lineTo(sx - 4.5 * scaleFactor, S);
+      ctx.moveTo(sx + 4.5 * scaleFactor, 0); ctx.lineTo(sx + 4.5 * scaleFactor, S);
+      ctx.stroke();
+    }
   }
 }
 
