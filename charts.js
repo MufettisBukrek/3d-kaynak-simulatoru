@@ -100,7 +100,11 @@ export function drawHardnessChart(canvas, evaluationResult, refA = null) {
   ctx.fillStyle = '#0c121b';
   ctx.fillRect(0, 0, width, height);
 
+  canvas.__lastEval = evaluationResult || null;
+  canvas.__lastRefA = refA || null;
+
   if (!evaluationResult || !Array.isArray(evaluationResult.hardnessProfile) || evaluationResult.hardnessProfile.length < 2) {
+    canvas.__chartMeta = null;
     ctx.fillStyle = '#6c7f99';
     ctx.font = '12px "Segoe UI", system-ui, sans-serif';
     ctx.textAlign = 'center';
@@ -740,4 +744,219 @@ export function drawHardnessChart(canvas, evaluationResult, refA = null) {
     ctx.textBaseline = yBase > pad.top + 16 ? 'bottom' : 'top';
     ctx.fillText(`Baz: ${summary.baseHV} HV`, xEnd - 4, yBase + (yBase > pad.top + 16 ? -2 : 2));
   }
+
+  // Etkileşim metriklerini kaydet (hover / click senkronu için)
+  canvas.__chartMeta = {
+    pad,
+    plotW,
+    plotH,
+    xMin,
+    xMax,
+    xSpan,
+    yMin,
+    yMax,
+    ySpan,
+    width,
+    height,
+    isBilateral,
+    zones,
+    evaluationResult
+  };
+
+  // --------------------------------------------------------------------------
+  // 8. CANLI İMLEÇ DİKEY OKUMA ÇİZGİSİ VE (mm, HV, alt bölge) ETİKETİ
+  // --------------------------------------------------------------------------
+  if (Number.isFinite(canvas.__hoverMm)) {
+    const sample = sampleProfileAtMm(evaluationResult, canvas.__hoverMm);
+    if (sample) {
+      const hx = xScale(sample.mm);
+      const hy = yScale(sample.hv);
+
+      ctx.save();
+      ctx.setLineDash([3, 3]);
+      ctx.strokeStyle = 'rgba(34, 211, 238, 0.88)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(hx, pad.top);
+      ctx.lineTo(hx, pad.top + plotH);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(34, 211, 238, 0.28)';
+      ctx.lineWidth = 1.0;
+      ctx.beginPath();
+      ctx.moveTo(pad.left, hy);
+      ctx.lineTo(hx, hy);
+      ctx.stroke();
+
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.arc(hx, hy, 7.5, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(34, 211, 238, 0.24)';
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(hx, hy, 4.0, 0, Math.PI * 2);
+      ctx.fillStyle = '#0c121b';
+      ctx.strokeStyle = '#22d3ee';
+      ctx.lineWidth = 2.2;
+      ctx.fill();
+      ctx.stroke();
+
+      const mmTxt = `${sample.mm > 0 && isBilateral ? '+' : ''}${sample.mm.toFixed(2)} mm`;
+      const line1 = `${mmTxt}  •  ${sample.hv.toFixed(1)} HV`;
+      const line2 = `${sample.subzone || sample.zone} (🔬 Tıkla)`;
+
+      ctx.font = '700 10px "JetBrains Mono", Consolas, monospace';
+      const w1 = ctx.measureText(line1).width;
+      ctx.font = '600 9.4px "Segoe UI", system-ui, sans-serif';
+      const w2 = ctx.measureText(line2).width;
+
+      const tipW = Math.min(Math.max(w1, w2) + 16, plotW - 10);
+      const tipH = 34;
+      let tipX = hx + 11;
+      if (tipX + tipW > xEnd - 4) tipX = hx - tipW - 11;
+      tipX = Math.max(pad.left + 4, Math.min(tipX, xEnd - tipW - 4));
+
+      let tipY = pad.top + 5;
+      if (Math.abs(hy - (tipY + tipH / 2)) < 22 && hy < pad.top + plotH * 0.55) {
+        tipY = Math.min(pad.top + plotH - tipH - 5, hy + 12);
+      }
+
+      drawRoundedRect(ctx, tipX, tipY, tipW, tipH, 5);
+      ctx.fillStyle = 'rgba(9, 15, 24, 0.94)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(34, 211, 238, 0.85)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
+      ctx.font = '700 10px "JetBrains Mono", Consolas, monospace';
+      ctx.fillStyle = '#22d3ee';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText(line1, tipX + 8, tipY + 4, tipW - 14);
+
+      ctx.font = '600 9.4px "Segoe UI", system-ui, sans-serif';
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillText(line2, tipX + 8, tipY + 18, tipW - 14);
+      ctx.restore();
+    }
+  }
+}
+
+/**
+ * Verilen mesafe (mm) için sertlik profilinden enterpolasyonlu (mm, hv, zone, subzone)
+ * ve karşılık gelen Sanal Mikroskop bölge anahtarını ('fz' | 'cghaz' | 'fghaz' | 'bm') döndürür.
+ */
+export function sampleProfileAtMm(evaluationResult, rawMm) {
+  if (!evaluationResult || !Array.isArray(evaluationResult.hardnessProfile) || evaluationResult.hardnessProfile.length < 2) {
+    return null;
+  }
+  const prof = evaluationResult.hardnessProfile;
+  const zones = evaluationResult.zones || {};
+  const minMm = prof[0].distanceMm;
+  const maxMm = prof[prof.length - 1].distanceMm;
+  const mm = Math.max(minMm, Math.min(maxMm, Number(rawMm) || 0));
+
+  let p0 = prof[0];
+  let p1 = prof[prof.length - 1];
+  for (let i = 0; i < prof.length - 1; i++) {
+    if (mm >= prof[i].distanceMm - 1e-6 && mm <= prof[i + 1].distanceMm + 1e-6) {
+      p0 = prof[i];
+      p1 = prof[i + 1];
+      break;
+    }
+  }
+  const span = Math.max(1e-6, p1.distanceMm - p0.distanceMm);
+  const f = Math.max(0, Math.min(1, (mm - p0.distanceMm) / span));
+  const hv = p0.hardnessHV + (p1.hardnessHV - p0.hardnessHV) * f;
+  const near = f < 0.5 ? p0 : p1;
+  const zone = near.zone || 'BM';
+  const subzone = near.subzone || zone;
+
+  let microscopeZone = 'cghaz';
+  if (zone === 'FZ' || zone === 'NZ' || zone === 'INTERFACE') {
+    microscopeZone = 'fz';
+  } else if (zone === 'TMAZ') {
+    microscopeZone = 'cghaz';
+  } else if (zone === 'BM') {
+    microscopeZone = 'bm';
+  } else if (zone === 'HAZ') {
+    const absMm = Math.abs(mm);
+    let t = 0.35;
+    if (zones.mode === 'fsw') {
+      const inner = Math.abs(mm < 0 ? (zones.tmazLeftMm ?? -3) : (zones.tmazRightMm ?? 3));
+      const outer = Math.abs(mm < 0 ? (zones.hazLeftMm ?? -6) : (zones.hazRightMm ?? 6));
+      t = (absMm - inner) / Math.max(0.2, outer - inner);
+    } else if (zones.isBilateral) {
+      const inner = Math.abs(mm < 0 ? (zones.fzLeftMm ?? -2) : (zones.fzRightMm ?? 2));
+      const outer = Math.abs(mm < 0 ? (zones.hazLeftMm ?? -6) : (zones.hazRightMm ?? 6));
+      t = (absMm - inner) / Math.max(0.2, outer - inner);
+    } else {
+      const inner = Number(zones.fzEndMm) || 2;
+      const outer = Number(zones.hazEndMm) || 6;
+      t = (mm - inner) / Math.max(0.2, outer - inner);
+    }
+    microscopeZone = t < 0.52 ? 'cghaz' : 'fghaz';
+  }
+
+  return {
+    mm,
+    hv,
+    zone,
+    subzone,
+    microscopeZone
+  };
+}
+
+/**
+ * 2B Sertlik Grafiği fare gezdirme (hover) ve tıklama (click -> mikroskop) olaylarını bağlar.
+ */
+export function bindHardnessChartInteractions(canvas, { onHover, onLeave, onClick } = {}) {
+  if (!canvas || canvas.__interactionsBound) return;
+  canvas.__interactionsBound = true;
+  canvas.style.cursor = 'crosshair';
+
+  const resolveSampleFromEvent = (e) => {
+    const meta = canvas.__chartMeta;
+    if (!meta || !meta.evaluationResult) return null;
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    const relX = e.clientX - rect.left;
+    const relY = e.clientY - rect.top;
+    const { pad, plotW, plotH, xMin, xSpan, evaluationResult } = meta;
+    if (relX < pad.left - 6 || relX > pad.left + plotW + 6 || relY < pad.top - 14 || relY > pad.top + plotH + 14) {
+      return null;
+    }
+    const frac = Math.max(0, Math.min(1, (relX - pad.left) / Math.max(1, plotW)));
+    const mm = xMin + frac * xSpan;
+    return sampleProfileAtMm(evaluationResult, mm);
+  };
+
+  canvas.addEventListener('pointermove', (e) => {
+    const sample = resolveSampleFromEvent(e);
+    if (!sample) {
+      if (canvas.__hoverMm != null) {
+        canvas.__hoverMm = null;
+        if (canvas.__lastEval) drawHardnessChart(canvas, canvas.__lastEval, canvas.__lastRefA);
+        onLeave?.();
+      }
+      return;
+    }
+    canvas.__hoverMm = sample.mm;
+    if (canvas.__lastEval) drawHardnessChart(canvas, canvas.__lastEval, canvas.__lastRefA);
+    onHover?.(sample);
+  });
+
+  canvas.addEventListener('pointerleave', () => {
+    if (canvas.__hoverMm != null) {
+      canvas.__hoverMm = null;
+      if (canvas.__lastEval) drawHardnessChart(canvas, canvas.__lastEval, canvas.__lastRefA);
+    }
+    onLeave?.();
+  });
+
+  canvas.addEventListener('click', (e) => {
+    const sample = resolveSampleFromEvent(e);
+    if (sample) onClick?.(sample);
+  });
 }

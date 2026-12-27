@@ -324,7 +324,73 @@ export const CONSUMABLES = {
       'Kolay cüruf kalkması ve pürüzsüz dikiş görünümü verir; ancak kaynak metalinde daha yüksek O₂/H₂ tuttuğundan yüksek C_eş çeliklerde tokluk kaybı ve çatlak riski taşır.'
   },
 
-  // --- İlave Tel / Dolgu Metali (MIG/MAG, TIG, FCAW) ---
+  // --- FCAW (Özlü Tel — Tüp İçinde Flaks Özlü Sürekli Tel) ---
+  E71T_8: {
+    id: 'E71T_8',
+    name: 'E71T-8 / E71T-5 (Bazik Düşük H₂ Özlü Tel — Yapı & YK Çelik)',
+    shortName: 'E71T-8 Bazik (Özlü)',
+    kind: 'filler_wire',
+    fcawCored: true,
+    fluxType: 'basic',
+    hydrogenLevel: 'very_low',
+    wireFamily: 'carbon_steel',
+    wireColorHex: '#a89f91',
+    compatibleMaterials: ['HIGH_CE_STEEL', 'LOW_CARBON_STEEL'],
+    description:
+      'İçi bazik CaF₂/CaCO₃ flaks özlü düşük hidrojenli tüp teldir; kendinden veya gaz korumalı FCAW şantiye kaynağında yüksek C_eş ve kalın yapı çeliklerinde soğuk çatlağı sınırlar.'
+  },
+  E71T_1: {
+    id: 'E71T_1',
+    name: 'E71T-1 (Rutil Gaz Korumalı Özlü Tel — Yapı Çeliği)',
+    shortName: 'E71T-1 Rutil (Özlü)',
+    kind: 'filler_wire',
+    fcawCored: true,
+    fluxType: 'rutile',
+    hydrogenLevel: 'medium',
+    wireFamily: 'carbon_steel',
+    wireColorHex: '#b8946e',
+    compatibleMaterials: ['LOW_CARBON_STEEL', 'HIGH_CE_STEEL'],
+    description:
+      'Rutil flaks özlü yüksek biriktirme hızlı tüp teldir (Ar+CO₂ / CO₂ ile); genel yapı çeliklerinde pürüzsüz dikiş verir, yüksek C_eş çeliklerde ise düşük H₂\'li E71T-8 bazik özlü tel tercih edilir.'
+  },
+  E308LT_1: {
+    id: 'E308LT_1',
+    name: 'E308LT1-1 (Östenitik Paslanmaz Özlü Tel — 19Cr-9Ni)',
+    shortName: 'E308LT-1 (Özlü)',
+    kind: 'filler_wire',
+    fcawCored: true,
+    wireFamily: 'austenitic_ss',
+    wireColorHex: '#cfd8e2',
+    compatibleMaterials: ['AUSTENITIC_SS', 'FERRITIC_SS_430'],
+    description:
+      'Düşük karbonlu östenitik paslanmaz özlü tel; AISI 304 birleştirmelerinde Cr₂₃C₆ duyarlılaşmasını önler ancak Karbon Çeliği + 304 geçişinde seyrelme nedeniyle yetersiz kalır (E309LT-1 gerekir).'
+  },
+  E309LT_1: {
+    id: 'E309LT_1',
+    name: 'E309LT1-1 (Farklı Metal Geçiş Özlü Teli — 23Cr-13Ni)',
+    shortName: 'E309LT-1 (Özlü)',
+    kind: 'filler_wire',
+    fcawCored: true,
+    wireFamily: 'overalloyed_ss',
+    wireColorHex: '#d5dee8',
+    compatibleMaterials: ['DISSIMILAR_CS_304', 'AUSTENITIC_SS', 'FERRITIC_SS_430', 'DUPLEX_SS_2205', 'HIGH_CE_STEEL', 'LOW_CARBON_STEEL'],
+    description:
+      'Aşırı alaşımlı (23Cr–13Ni) flaks özlü geçiş teli; Karbon Çeliği + AISI 304 heterojen FCAW birleştirmesinde seyrelmeye rağmen dikişi Schaeffler–Bystram güvenli Ö + %5–10 δ-F bölgesinde tutar.'
+  },
+  E2209T_1: {
+    id: 'E2209T_1',
+    name: 'E2209T1-1 (Dubleks 2205 Paslanmaz Özlü Tel)',
+    shortName: 'E2209T-1 (Özlü)',
+    kind: 'filler_wire',
+    fcawCored: true,
+    wireFamily: 'duplex_ss',
+    wireColorHex: '#c7d2dd',
+    compatibleMaterials: ['DUPLEX_SS_2205'],
+    description:
+      '%9 Ni zenginleştirilmiş dubleks flaks özlü tel; Dubleks 2205 kaynağında %50 δ-ferrit + %50 γ-östenit dengesini korur.'
+  },
+
+  // --- İlave Tel / Dolgu Metali (MIG/MAG, TIG) ---
   ER70S_6: {
     id: 'ER70S_6',
     name: 'ER70S-6 / SG2 (Karbon Çeliği)',
@@ -454,6 +520,31 @@ export const TUNGSTEN_ELECTRODES = {
   }
 };
 
+export const PWHT_OPTIONS = {
+  NONE: {
+    id: 'NONE',
+    name: 'Yok (Kaynak Sonrası Ham Durum)',
+    shortName: 'Yok',
+    tempC: null,
+    description: 'Kaynak sonrası herhangi bir ısıl işlem uygulanmaz; soğuma sonrası oluşan ham mikroyapı ve kalıntı gerilmeler korunur.'
+  },
+  TEMPER_650: {
+    id: 'TEMPER_650',
+    name: 'Menevişleme / Gerilim Giderme (600–700 °C)',
+    shortName: 'Menevişleme (600–700 °C)',
+    tempC: 650,
+    description: 'Yüksek C_eş çeliklerde kırılgan martenziti temperleyip ITAB pik sertliğini düşürür ve tokluğu artırır; Ti-6Al-4V\'de α\' gevrekliğini giderir. AISI 430 iri tanelerini inceltemez; AISI 304/2205\'te karbür/σ fazı riski taşır.'
+  },
+  T6_REAGE: {
+    id: 'T6_REAGE',
+    name: 'Çözeltiye Alma + T6 Yeniden Yaşlandırma (Al Alaşımı)',
+    shortName: 'T6 Yeniden Yaşlandırma',
+    tempC: 495,
+    ageTempC: 190,
+    description: 'Çökelme sertleşmeli Al 2024-T6\'da kabalaşmış çökeltileri yeniden çözüp ince dağıtarak ITAB overaging yumuşama çukurunu belirgin biçimde toparlar.'
+  }
+};
+
 export function getConsumablesForMethod(methodId) {
   if (methodId === 'SMAW') {
     return [CONSUMABLES.E7018_BASIC, CONSUMABLES.E6013_RUTILE, CONSUMABLES.E6010_CELLULOSIC];
@@ -461,7 +552,16 @@ export function getConsumablesForMethod(methodId) {
   if (methodId === 'SAW') {
     return [CONSUMABLES.SAW_BASIC, CONSUMABLES.SAW_RUTILE];
   }
-  if (methodId === 'MIG_MAG' || methodId === 'TIG' || methodId === 'FCAW') {
+  if (methodId === 'FCAW') {
+    return [
+      CONSUMABLES.E71T_8,
+      CONSUMABLES.E71T_1,
+      CONSUMABLES.E308LT_1,
+      CONSUMABLES.E309LT_1,
+      CONSUMABLES.E2209T_1
+    ];
+  }
+  if (methodId === 'MIG_MAG' || methodId === 'TIG') {
     return [
       CONSUMABLES.ER70S_6,
       CONSUMABLES.ER308L,
@@ -485,7 +585,14 @@ export function getDefaultConsumable(methodId, materialId, shieldingId) {
   if (methodId === 'SAW') {
     return 'SAW_BASIC';
   }
-  if (methodId === 'MIG_MAG' || methodId === 'TIG' || methodId === 'FCAW') {
+  if (methodId === 'FCAW') {
+    if (materialId === 'DISSIMILAR_CS_304' || materialId === 'FERRITIC_SS_430') return 'E309LT_1';
+    if (materialId === 'AUSTENITIC_SS') return 'E308LT_1';
+    if (materialId === 'DUPLEX_SS_2205') return 'E2209T_1';
+    if (materialId === 'HIGH_CE_STEEL') return shieldingId === 'RUTILE_FLUX' ? 'E71T_1' : 'E71T_8';
+    return shieldingId === 'BASIC_FLUX' ? 'E71T_8' : 'E71T_1';
+  }
+  if (methodId === 'MIG_MAG' || methodId === 'TIG') {
     const map = {
       AL_2024_T6: 'ER4043',
       STEEL_AL_CLAD: 'ER4043',
@@ -1373,6 +1480,231 @@ function round(val, digits = 2) {
   return Math.round(val * f) / f;
 }
 
+function applyPwhtToEvaluation({
+  pwhtId,
+  material,
+  hardnessProfile,
+  baseHV,
+  leftBaseHV,
+  rightBaseHV,
+  defects,
+  defectCodes,
+  addDefect,
+  annotationText
+}) {
+  const pwht = PWHT_OPTIONS[pwhtId] || PWHT_OPTIONS.NONE;
+  let peakHV = -Infinity;
+  let minHV = Infinity;
+  let peakDistanceMm = 0;
+  let minDistanceMm = 0;
+  for (const pt of hardnessProfile) {
+    if (pt.hardnessHV > peakHV) { peakHV = pt.hardnessHV; peakDistanceMm = pt.distanceMm; }
+    if (pt.hardnessHV < minHV) { minHV = pt.hardnessHV; minDistanceMm = pt.distanceMm; }
+  }
+  if (!Number.isFinite(peakHV)) peakHV = baseHV;
+  if (!Number.isFinite(minHV)) minHV = baseHV;
+
+  const asWeldedPeakHV = peakHV;
+  const asWeldedMinHV = minHV;
+  let note = '';
+  let effectType = 'none';
+
+  if (pwht.id === 'TEMPER_650') {
+    if (material.id === 'HIGH_CE_STEEL') {
+      effectType = 'tempered_martensite';
+      for (const pt of hardnessProfile) {
+        const ref = baseHV + 34;
+        if (pt.hardnessHV > ref) {
+          pt.hardnessHV = round(ref + (pt.hardnessHV - ref) * 0.36, 1);
+          if (pt.zone === 'HAZ') pt.subzone = 'Temperlenmiş Martenzit ITAB (650°C PWHT)';
+          else if (pt.zone === 'FZ') pt.subzone = 'Menevişlenmiş Kaynak Metali (650°C PWHT)';
+        }
+      }
+      // Yalnızca uyarı düzeyindeki kalıntı H2/gerilme riskini giderir; kaynak sırasında oluşmuş kritik çatlağı kapatamaz
+      for (let i = defects.length - 1; i >= 0; i--) {
+        if (defects[i].code === 'cold_crack' && defects[i].severity === 'warning') {
+          defects.splice(i, 1);
+          defectCodes.delete('cold_crack');
+        }
+      }
+      note = `600–700 °C menevişleme kırılgan iğnesel martenziti temperlenmiş martenzite (ferrit + Fe₃C) dönüştürerek pik sertliği düşürdü ve ITAB darbe tokluğunu yükseltti.`;
+    } else if (material.id === 'TI_6AL_4V') {
+      effectType = 'ti_stress_relief';
+      for (const pt of hardnessProfile) {
+        const ref = baseHV + 24;
+        if (pt.hardnessHV > ref) {
+          pt.hardnessHV = round(ref + (pt.hardnessHV - ref) * 0.45, 1);
+        }
+      }
+      note = `600–700 °C gerilim giderme tavlaması α' titanyum martenzitinin gevrekliğini azaltıp tokluğu artırdı.`;
+    } else if (material.id === 'LOW_CARBON_STEEL') {
+      effectType = 'stress_relief';
+      for (const pt of hardnessProfile) {
+        const ref = baseHV + 16;
+        if (pt.hardnessHV > ref) {
+          pt.hardnessHV = round(ref + (pt.hardnessHV - ref) * 0.58, 1);
+        }
+      }
+      note = `600–700 °C gerilim giderme tavlaması kalıntı kaynak gerilmelerini düşürdü ve sertliği hafifçe dengeledi.`;
+    } else if (material.id === 'FERRITIC_SS_430') {
+      effectType = 'ferritic_irreversible';
+      addDefect(
+        'pwht_ineffective',
+        'PWHT Etkisiz — Ferritik AISI 430 İri Taneleri İnceltilemez!',
+        'warning',
+        'Ferritik AISI 430 ergimeye kadar allotropik (α↔γ) faz dönüşümü geçirmez! Bu nedenle 600–700 °C ısıl işlem kabalaşmış iri ITAB tanelerini kesinlikle inceltemez ve gevreklik devam eder.'
+      );
+      note = `AISI 430'da allotropik dönüşüm olmadığından 600–700 °C ısıl işlem iri ITAB tanelerini inceltemedi; gevrek kırılma riski aynen sürüyor!`;
+    } else if (material.id === 'AUSTENITIC_SS') {
+      effectType = 'sensitization_hazard';
+      addDefect(
+        'sensitization',
+        '600–700 °C PWHT Tuzağı — Yoğun Cr₂₃C₆ Duyarlılaşması (AISI 304)',
+        'critical',
+        '600–700 °C tavlama AISI 304\'ü tam 450–850 °C duyarlılaşma göbeğinde tutarak tane sınırlarında yoğun Cr₂₃C₆ karbür ağı çökeltir ve taneler arası korozyona yol açar!'
+      );
+      note = `Hatalı PWHT: 600–700 °C AISI 304'te yoğun Cr₂₃C₆ çökelmesi (duyarlılaşma) yarattı!`;
+    } else if (material.id === 'DUPLEX_SS_2205') {
+      effectType = 'sigma_hazard';
+      for (const pt of hardnessProfile) {
+        if (pt.zone !== 'BM') pt.hardnessHV = round(pt.hardnessHV + 55, 1);
+      }
+      addDefect(
+        'sigma_phase',
+        '600–700 °C PWHT Tuzağı — Kırılgan σ (Sigma) Fazı Çökelmesi (2205)',
+        'critical',
+        '600–700 °C tavlama Dubleks 2205\'te 560–980 °C kırılgan intermetalik σ (sigma) fazı çökelmesini hızlandırarak darbe tokluğunu çökertir!'
+      );
+      note = `Hatalı PWHT: 600–700 °C Dubleks 2205'te kırılgan σ fazı çökeltti!`;
+    } else if (material.id === 'DISSIMILAR_CS_304') {
+      effectType = 'dissimilar_compromise';
+      for (const pt of hardnessProfile) {
+        if (pt.distanceMm <= 0 && pt.hardnessHV > 205) {
+          pt.hardnessHV = round(205 + (pt.hardnessHV - 205) * 0.48, 1);
+        }
+      }
+      addDefect(
+        'sensitization',
+        '600–700 °C PWHT — CS→304 Karbon Göçü & Cr₂₃C₆ Duyarlılaşması',
+        'warning',
+        '600–700 °C ısıl işlem karbon çeliği ITAB martenzitini yumuşatır ancak ara yüzeyde karbon göçünü ve AISI 304 tarafında Cr₂₃C₆ duyarlılaşmasını tetikler.'
+      );
+      note = `600–700 °C PWHT sol (CS) sertliğini düşürdü fakat sağ (304) tarafında Cr₂₃C₆ duyarlılaşma riski doğurdu.`;
+    } else if (material.id === 'AL_2024_T6') {
+      effectType = 'overtemp_melt';
+      addDefect(
+        'hot_crack',
+        '600–700 °C PWHT Hatası — Al 2024-T6 Ötektik Ergimesi / Yanma!',
+        'critical',
+        'Al 2024-T6 alaşımının katılaşma/ergime sınırı 502–638 °C\'dir; 600–700 °C çelik menevişleme fırını alüminyum parçada tane sınırı ergimesine ve tahribata yol açar! T6 Yeniden Yaşlandırma seçilmelidir.'
+      );
+      note = `Kritik Hata: 600–700 °C Al 2024-T6'nın ergime sınırını aştı!`;
+    } else if (material.id === 'COLD_WORKED_METAL' || material.id === 'ASYM_COLD_WORKED') {
+      effectType = 'full_anneal';
+      for (const pt of hardnessProfile) {
+        pt.hardnessHV = round(Math.min(pt.hardnessHV, 82), 1);
+      }
+      addDefect(
+        'haz_softening',
+        '600–700 °C Tavlama — Tüm Levhada Pekleşme Kaybı',
+        'warning',
+        '600–700 °C fırın tavlaması soğuk şekillendirilmiş ana metalin tamamını yeniden kristalleştirerek pekleşme dayanımını siler.'
+      );
+      note = `600–700 °C tavlama ana metal dahil tüm soğuk deformasyon sertliğini sildi.`;
+    } else {
+      effectType = 'stress_relief';
+      note = `600–700 °C gerilim giderme uygulandı.`;
+    }
+  } else if (pwht.id === 'T6_REAGE') {
+    if (material.id === 'AL_2024_T6') {
+      effectType = 't6_recovery';
+      for (const pt of hardnessProfile) {
+        if (pt.zone === 'HAZ' || pt.zone === 'TMAZ') {
+          pt.hardnessHV = round(baseHV - (baseHV - pt.hardnessHV) * 0.18, 1);
+          pt.subzone = 'T6 Yeniden Yaşlandırılmış ITAB (Çökelti Toparlanması)';
+        } else if (pt.zone === 'NZ') {
+          pt.hardnessHV = round(baseHV - (baseHV - pt.hardnessHV) * 0.22, 1);
+        } else if (pt.zone === 'FZ') {
+          pt.hardnessHV = round(Math.max(pt.hardnessHV, 114), 1);
+        }
+      }
+      for (let i = defects.length - 1; i >= 0; i--) {
+        if (defects[i].code === 'fsw_overheat') {
+          defects.splice(i, 1);
+          defectCodes.delete('fsw_overheat');
+        }
+      }
+      note = `495 °C çözeltiye alma + su verme + 190 °C yapay yaşlandırma (T6) kabalaşmış Al₂Cu çökeltilerini yeniden çözüp ince dağıtarak ITAB overaging yumuşama çukurunu belirgin biçimde toparladı.`;
+    } else if (material.id === 'FERRITIC_SS_430') {
+      effectType = 'ferritic_irreversible';
+      addDefect(
+        'pwht_ineffective',
+        'PWHT Etkisiz — Ferritik AISI 430 İri Taneleri İnceltilemez!',
+        'warning',
+        'Ferritik AISI 430\'da faz dönüşümü ve çökelme sertleşmesi olmadığı için T6 ısıl işlemi iri ITAB tanelerini inceltemez; gevreklik aynen devam eder.'
+      );
+      note = `AISI 430'da faz dönüşümü yoktur; seçilen ısıl işlem iri ITAB tanelerini inceltemez ve gevreklik sürer!`;
+    } else {
+      effectType = 'inapplicable';
+      addDefect(
+        'pwht_ineffective',
+        `T6 Yaşlandırma ${material.shortName} İçin Geçersiz`,
+        'warning',
+        `Çözeltiye alma + 190 °C T6 yaşlandırma çökelme sertleşmeli alüminyum alaşımlarına (Al 2024-T6) özgüdür; ${material.shortName} üzerinde beklenen mikroyapısal iyileşmeyi sağlamaz.`
+      );
+      note = `T6 yeniden yaşlandırma ${material.shortName} için uygun ısıl işlem değildir.`;
+    }
+  }
+
+  // Yeni pik/min hesapla
+  peakHV = -Infinity;
+  minHV = Infinity;
+  for (const pt of hardnessProfile) {
+    if (pt.hardnessHV > peakHV) { peakHV = pt.hardnessHV; peakDistanceMm = pt.distanceMm; }
+    if (pt.hardnessHV < minHV) { minHV = pt.hardnessHV; minDistanceMm = pt.distanceMm; }
+  }
+  if (!Number.isFinite(peakHV)) peakHV = baseHV;
+  if (!Number.isFinite(minHV)) minHV = baseHV;
+
+  let nextAnnotation = annotationText;
+  if (effectType === 'tempered_martensite') {
+    nextAnnotation = `650°C Menevişleme: Pik ${asWeldedPeakHV} → ${peakHV} HV (Tokluk Arttı)`;
+  } else if (effectType === 't6_recovery') {
+    nextAnnotation = `T6 Yeniden Yaşlandırma: ITAB ${asWeldedMinHV} → ${minHV} HV Toparlandı`;
+  } else if (effectType === 'ferritic_irreversible') {
+    nextAnnotation = `PWHT Etkisiz! AISI 430 İri Tane İnceltilemez (${minHV} HV • Gevrek)`;
+  } else if (effectType === 'ti_stress_relief') {
+    nextAnnotation = `650°C Tavlama: α' Piki ${asWeldedPeakHV} → ${peakHV} HV`;
+  } else if (effectType === 'sigma_hazard') {
+    nextAnnotation = `PWHT σ Fazı Tuzağı: ${peakHV} HV (Gevrek!)`;
+  } else if (effectType === 'sensitization_hazard') {
+    nextAnnotation = `PWHT Cr₂₃C₆ Duyarlılaşma Tuzağı!`;
+  }
+
+  return {
+    pwhtId: pwht.id,
+    pwhtInfo: {
+      id: pwht.id,
+      name: pwht.name,
+      shortName: pwht.shortName,
+      active: pwht.id !== 'NONE',
+      effectType,
+      asWeldedPeakHV,
+      asWeldedMinHV,
+      afterPeakHV: peakHV,
+      afterMinHV: minHV,
+      note
+    },
+    peakHV,
+    minHV,
+    peakDistanceMm,
+    minDistanceMm,
+    annotationText: nextAnnotation,
+    leftBaseHV,
+    rightBaseHV
+  };
+}
+
 // ----------------------------------------------------------------------------
 // KATI HAL KAYNAĞI FİZİK MOTORU (FSW, EXW, FRW, DFW — T < T_erg, Sıvı Havuz Yok)
 // ----------------------------------------------------------------------------
@@ -2094,6 +2426,24 @@ function evaluateSolidStateWeld(params, method, material) {
       : `Bütünleşmiş Difüzyon (%${solidStateMetrics.bondPct} Bağ)`;
   }
 
+  const pwhtRes = applyPwhtToEvaluation({
+    pwhtId: params.pwht,
+    material,
+    hardnessProfile,
+    baseHV,
+    leftBaseHV,
+    rightBaseHV,
+    defects,
+    defectCodes,
+    addDefect,
+    annotationText
+  });
+  peakHV = pwhtRes.peakHV;
+  minHV = pwhtRes.minHV;
+  peakDistanceMm = pwhtRes.peakDistanceMm;
+  minDistanceMm = pwhtRes.minDistanceMm;
+  annotationText = pwhtRes.annotationText;
+
   const criticalCount = defects.filter((d) => d.severity === 'critical').length;
   const warningCount = defects.filter((d) => d.severity === 'warning').length;
   const status = criticalCount > 0 ? 'fail' : warningCount > 0 ? 'warning' : 'pass';
@@ -2114,6 +2464,9 @@ function evaluateSolidStateWeld(params, method, material) {
     status === 'pass'
       ? `Sıvı havuz ve ark olmadan hatasız katı hal birleştirme sağlandı (${annotationText}).`
       : `${defects.length} adet katı hal proses bulgusu tespit edildi: ${defects.map((d) => d.title).join('; ')}.`;
+  if (pwhtRes.pwhtInfo.active && pwhtRes.pwhtInfo.note) {
+    summaryText += ` [PWHT: ${pwhtRes.pwhtInfo.note}]`;
+  }
 
   return {
     params: {
@@ -2123,11 +2476,13 @@ function evaluateSolidStateWeld(params, method, material) {
       shielding: method.defaultShielding || 'NONE',
       consumable: null,
       tungsten: null,
+      pwht: pwhtRes.pwhtId,
       current: cur,
       speed: spd,
       preheat: p3,
       thickness
     },
+    pwhtInfo: pwhtRes.pwhtInfo,
     consumableInfo: null,
     tungstenInfo: null,
     isSolidState: true,
@@ -2673,28 +3028,28 @@ export function evaluateWeld(params) {
     }
   }
 
-  // 9. Östenitik Paslanmaz Çelik (AISI 304) Sıcak Çatlak, Aktif Gaz, Duyarlılaşma
+  // 9. Östenitik Paslanmaz Çelik (AISI 304) Aktif Gaz, Cr₂₃C₆ Duyarlılaşma & Sıcak Çatlak Riski
   if (material.id === 'AUSTENITIC_SS') {
     if (shielding.id === 'CO2_100') {
       addDefect(
-        'hot_crack',
-        'Aktif %100 CO₂ Karbon Alımı ve Korozyon Kaybı',
+        'sensitization',
+        'Aktif %100 CO₂ Karbon Alımı & Cr₂₃C₆ Duyarlılaşması',
         'critical',
-        'Saf CO₂ paslanmaz çelik havuzuna karbon katarak Cr₂₃C₆ taneler arası korozyon ve sıcak çatlak riskini yükseltir; saf Argon tercih edilmelidir.'
+        'Saf CO₂ paslanmaz çelik havuzuna karbon katarak Cr₂₃C₆ taneler arası korozyon (duyarlılaşma) riskini şiddetle yükseltir; saf Argon tercih edilmelidir.'
       );
     }
     if (heatInputKjMm > 1.25 && method.id !== 'RSW') {
       addDefect(
-        'hot_crack',
-        'Östenitik Sıcak Çatlak (1250°C) & Cr₂₃C₆ / σ Fazı Riski',
+        'sensitization',
+        'Cr₂₃C₆ Duyarlılaşması (450–850°C) & Korozyon / σ Fazı Riski',
         heatInputKjMm > 1.85 ? 'critical' : 'warning',
-        'Yüksek ısı girdisi 1250°C tane sınırı sıvılaşmasını, yavaş soğuma ise Cr₂₃C₆ taneler arası korozyonu ve 560–980°C kırılgan σ (sigma) fazı oluşumunu tetikler (Cr_eş/Ni_eş > 1,5 dolgu ve düşük enerji şarttır).'
+        'Yüksek ısı girdisi ve yavaş soğuma parçayı 450–850°C bandında uzun süre tutarak tane sınırlarında Cr₂₃C₆ karbür çökelmesine (taneler arası korozyon) ve 560–980°C σ fazı riskine yol açar (ER308L düşük C dolgu ve düşük enerji şarttır).'
       );
     }
     if (preheat > 120) {
       addDefect(
-        'hot_crack',
-        'Östenitik Çelikte Gereksiz Ön Isıtma (σ Fazı / Duyarlılaşma)',
+        'sensitization',
+        'Östenitik Çelikte Gereksiz Ön Isıtma (Cr₂₃C₆ Duyarlılaşma / σ Fazı)',
         'warning',
         'Östenitik paslanmaz çelik martenzit oluşturmaz; ön ısıtma soğumayı yavaşlatarak Cr₂₃C₆ çökelmesini ve σ fazı riskini gereksiz yere artırır.'
       );
@@ -2789,7 +3144,7 @@ export function evaluateWeld(params) {
   if (material.id === 'DUPLEX_SS_2205') {
     if (shielding.id === 'CO2_100') {
       addDefect(
-        'hot_crack',
+        'sensitization',
         'Aktif %100 CO₂ Karbon Alımı ve Korozyon Kaybı (2205)',
         'critical',
         'Saf CO₂ dubleks paslanmaz havuzuna karbon katarak Cr₂₃C₆ çökelmesini ve korozyon hassasiyetini artırır; saf Argon veya Bazik düşük H₂\'li örtü seçilmelidir.'
@@ -2798,14 +3153,14 @@ export function evaluateWeld(params) {
     if (method.id !== 'RSW') {
       if (coolingCode === 'very_fast' || heatInputKjMm < 0.45) {
         addDefect(
-          'cold_crack',
+          'excess_ferrite',
           'Aşırı δ-Ferrit Gevrekliği (Çok Hızlı Soğuma)',
           heatInputKjMm < 0.35 || coolingValue > 75 ? 'critical' : 'warning',
           `Soğuma aşırı hızlı (${coolingValue} °C/s, E = ${heatInputKjMm} kJ/mm): δ-ferritin γ-östenite dönüşmesine zaman kalmadı (%75–85 δ-Fe). Darbe tokluğu ve korozyon direnci düştü; orta soğuma penceresi (E ≈ 0,60–1,30 kJ/mm) gerekir.`
         );
       } else if (coolingCode === 'slow' || heatInputKjMm > 1.45 || preheat > 155) {
         addDefect(
-          'hot_crack',
+          'sigma_phase',
           'Kırılgan σ (Sigma) Fazı Çökelmesi (560–980°C)',
           heatInputKjMm > 1.85 || preheat > 200 || coolingValue < 9.5 ? 'critical' : 'warning',
           `Soğuma aşırı yavaş (${coolingValue} °C/s, E = ${heatInputKjMm} kJ/mm, T_ön = ${preheat}°C): Parça 560–980°C aralığında uzun süre kalarak kırılgan intermetalik σ (sigma) fazı çökeltisi oluşturdu. Isı girdisini ve ön ısıtmayı (≤ 150°C) sınırlayın.`
@@ -2818,7 +3173,7 @@ export function evaluateWeld(params) {
   if (material.id === 'FERRITIC_SS_430') {
     if (shielding.id === 'CO2_100' || shielding.id === 'CELLULOSIC_FLUX') {
       addDefect(
-        'cold_crack',
+        'sensitization',
         'Karbon / Hidrojen Alımı — Cr₂₃C₆ & Gevreklik (AISI 430)',
         'critical',
         'Ferritik paslanmaz çelikte C ve N çözünürlüğü çok düşüktür; aktif CO₂ veya yüksek H₂\'li selülozik örtü tane sınırlarında Cr₂₃C₆/CrN korozyonu ve hidrojen gevrekliği oluşturur. Saf Argon kullanılmalıdır.'
@@ -2826,7 +3181,7 @@ export function evaluateWeld(params) {
     }
     if (method.id !== 'RSW' && (heatInputKjMm > 0.80 || hazWidthMm > 4.2)) {
       addDefect(
-        'cold_crack',
+        'grain_growth',
         'İri ITAB Tane Gevrekliği (Isıl İşlemle İnceltilemez)',
         heatInputKjMm > 1.15 || hazWidthMm > 5.8 ? 'critical' : 'warning',
         `AISI 430 allotropik dönüşüm geçirmez; yüksek ısı girdisi (${heatInputKjMm} kJ/mm, ITAB ${hazWidthMm} mm) ısıl işlemle inceltilemeyen iri ITAB taneleri ve gevrek kırılma oluşturdu (düşük E + TiN/TiC stabilizasyon şarttır).`
@@ -2834,7 +3189,7 @@ export function evaluateWeld(params) {
     }
     if (preheat > 120) {
       addDefect(
-        'cold_crack',
+        'grain_growth',
         'AISI 430\'da Aşırı Ön Isıtma — Tane Büyümesi & Gevrekleşme',
         preheat > 180 ? 'critical' : 'warning',
         `Ferritik paslanmaz çelikte yüksek ön ısıtma (${preheat}°C) ITAB tane kabalaşmasını ve Cr₂₃C₆/475°C gevrekliğini şiddetlendirir.`
@@ -2887,7 +3242,7 @@ export function evaluateWeld(params) {
 
     if (shielding.id === 'CO2_100') {
       addDefect(
-        'hot_crack',
+        'sensitization',
         '%100 CO₂ Karbon Alımı & 304 Duyarlılaşma Riski',
         'critical',
         'Farklı metal kaynağında %100 CO₂ hem nüfuziyet/seyrelmeyi yükseltir hem de 304 arayüzeyinde karbon alımıyla Cr₂₃C₆ duyarlılaşmasını tetikler.'
@@ -2903,7 +3258,7 @@ export function evaluateWeld(params) {
     }
     if (method.id !== 'RSW' && (heatInputKjMm > 1.35 || preheat > 160)) {
       addDefect(
-        'hot_crack',
+        'sensitization',
         'Karbon Göçü & AISI 304 Tarafında Cr₂₃C₆ Duyarlılaşması',
         heatInputKjMm > 1.80 || preheat > 220 ? 'critical' : 'warning',
         `Yüksek ısı girdisi (${heatInputKjMm} kJ/mm) veya yüksek ön ısıtma (${preheat}°C) karbon çeliğinden paslanmaza karbon göçünü ve 304 ITAB'ında Cr₂₃C₆ çökelmesini hızlandırır.`
@@ -2932,39 +3287,39 @@ export function evaluateWeld(params) {
         );
       }
     } else if (material.id === 'DISSIMILAR_CS_304') {
-      if (consumable.id === 'ER308L') {
+      if (wf === 'austenitic_ss') {
         fillerMartensiteBoost = 95;
-        schaefflerZone = 'Martenzit (ER308L Yetersiz Cr/Ni — Gevrek!)';
+        schaefflerZone = `Martenzit (${consumable.shortName} Yetersiz Cr/Ni — Gevrek!)`;
         addDefect(
           'cold_crack',
-          'Uyumsuz Dolgu (ER308L) — Schaeffler Martenzit & Gevreklik Riski',
+          `Uyumsuz Dolgu (${consumable.shortName}) — Schaeffler Martenzit & Gevreklik Riski`,
           'critical',
-          'Karbon Çeliği + AISI 304 birleştirmesinde ER308L yeterli Cr/Ni fazlasına sahip değildir; seyrelme bileşimi Schaeffler–Bystram diyagramında sert/kırılgan martenzit bölgesine düşürür. Aşırı alaşımlı ER309L (23Cr-13Ni) geçiş teli kullanılmalıdır!'
+          `Karbon Çeliği + AISI 304 birleştirmesinde ${consumable.shortName} yeterli Cr/Ni fazlasına sahip değildir; seyrelme bileşimi Schaeffler–Bystram diyagramında sert/kırılgan martenzit bölgesine düşürür. Aşırı alaşımlı ER309L / E309LT-1 (23Cr-13Ni) geçiş teli kullanılmalıdır!`
         );
-      } else if (consumable.id === 'ER70S_6') {
+      } else if (wf === 'carbon_steel') {
         fillerMartensiteBoost = 145;
-        schaefflerZone = 'Martenzit (SG2 Karbon Çeliği Teli — Şiddetli Gevreklik!)';
+        schaefflerZone = `Martenzit (${consumable.shortName} Karbon Çeliği Teli — Şiddetli Gevreklik!)`;
         addDefect(
           'cold_crack',
-          'Uyumsuz Dolgu (ER70S-6 / SG2) — Şiddetli Martenzit & Korozyon Kaybı',
+          `Uyumsuz Dolgu (${consumable.shortName}) — Şiddetli Martenzit & Korozyon Kaybı`,
           'critical',
-          'Karbon çeliği teli (SG2) AISI 304 paslanmaz tarafında Cr/Ni oranını hızla seyreltip kırılgan martenzitik çatlama ve paslanmazlık kaybı yaratır; ER309L geçiş teli şarttır!'
+          'Karbon çeliği teli AISI 304 paslanmaz tarafında Cr/Ni oranını hızla seyreltip kırılgan martenzitik çatlama ve paslanmazlık kaybı yaratır; ER309L / E309LT-1 geçiş teli şarttır!'
         );
-      } else if (consumable.id !== 'ER309L') {
+      } else if (wf !== 'overalloyed_ss') {
         addDefect(
           'hot_crack',
           `Uyumsuz Dolgu (${consumable.shortName}) — Farklı Metal Gevrekliği`,
           'critical',
-          `${consumable.name} teli Karbon Çeliği + AISI 304 birleştirmesinde kırılgan intermetalik fazlar ve çatlak oluşturur; ER309L seçilmelidir.`
+          `${consumable.name} teli Karbon Çeliği + AISI 304 birleştirmesinde kırılgan intermetalik fazlar ve çatlak oluşturur; ER309L / E309LT-1 seçilmelidir.`
         );
       }
     } else if (material.id === 'AUSTENITIC_SS') {
-      if (consumable.id === 'ER70S_6') {
+      if (wf === 'carbon_steel') {
         addDefect(
           'cold_crack',
-          'Uyumsuz Dolgu (ER70S-6 / SG2) — AISI 304 Martenzit & Korozyon Kaybı',
+          `Uyumsuz Dolgu (${consumable.shortName}) — AISI 304 Martenzit & Korozyon Kaybı`,
           'critical',
-          'Östenitik AISI 304\'te karbon çeliği teli kullanılması havuzda Cr/Ni düşüşüne, kırılgan martenzit oluşumuna ve korozyon direncinin kaybına yol açar; ER308L (veya ER309L) seçilmelidir.'
+          'Östenitik AISI 304\'te karbon çeliği teli kullanılması havuzda Cr/Ni düşüşüne, kırılgan martenzit oluşumuna ve korozyon direncinin kaybına yol açar; ER308L / E308LT-1 (veya ER309L) seçilmelidir.'
         );
       } else if (wf !== 'austenitic_ss' && wf !== 'overalloyed_ss' && wf !== 'duplex_ss') {
         addDefect(
@@ -2975,19 +3330,19 @@ export function evaluateWeld(params) {
         );
       }
     } else if (material.id === 'DUPLEX_SS_2205') {
-      if (consumable.id === 'ER70S_6') {
+      if (wf === 'carbon_steel') {
         addDefect(
           'cold_crack',
-          'Uyumsuz Dolgu (ER70S-6 / SG2) — Dubleks 2205 Faz Dengesi Çöküşü',
+          `Uyumsuz Dolgu (${consumable.shortName}) — Dubleks 2205 Faz Dengesi Çöküşü`,
           'critical',
-          'Dubleks 2205\'te karbon çeliği teli %50 δ + %50 γ faz dengesini ve korozyon direncini bozar; Ni zengin ER2209 (veya ER309L) seçilmelidir.'
+          'Dubleks 2205\'te karbon çeliği teli %50 δ + %50 γ faz dengesini ve korozyon direncini bozar; Ni zengin ER2209 / E2209T-1 seçilmelidir.'
         );
-      } else if (consumable.id === 'ER308L') {
+      } else if (wf === 'austenitic_ss') {
         addDefect(
-          'cold_crack',
-          'Düşük Alaşımlı Dolgu (ER308L) — Dubleks 2205 Dayanım/Korozyon Kaybı',
+          'excess_ferrite',
+          `Düşük Alaşımlı Dolgu (${consumable.shortName}) — Dubleks 2205 Dayanım/Korozyon Kaybı`,
           'warning',
-          'ER308L, Dubleks 2205 için yetersiz Cr/Mo/N içerir; Ni zenginleştirilmiş ER2209 dolgu teli tercih edilmelidir.'
+          `${consumable.shortName}, Dubleks 2205 için yetersiz Cr/Mo/N içerir; Ni zenginleştirilmiş ER2209 / E2209T-1 dolgu teli tercih edilmelidir.`
         );
       } else if (wf !== 'duplex_ss' && wf !== 'overalloyed_ss') {
         addDefect(
@@ -2998,12 +3353,12 @@ export function evaluateWeld(params) {
         );
       }
     } else if (material.id === 'FERRITIC_SS_430') {
-      if (consumable.id === 'ER70S_6') {
+      if (wf === 'carbon_steel') {
         addDefect(
-          'cold_crack',
-          'Karbon Çeliği Teli (SG2) — AISI 430 Korozyon & Süneklik Kaybı',
+          'sensitization',
+          `Karbon Çeliği Teli (${consumable.shortName}) — AISI 430 Korozyon & Süneklik Kaybı`,
           'warning',
-          'Ferritik AISI 430 kaynağında sünekliği artırmak ve korozyon direncini korumak için östenitik ER309L veya ER308L dolgu teli tercih edilmelidir.'
+          'Ferritik AISI 430 paslanmaz kaynağında alaşımsız karbon çeliği teli dikişte Cr oranını %12 altına düşürerek paslanmazlığı ve sünekliği yok eder; östenitik ER309L veya ER308L dolgu teli seçilmelidir.'
         );
       } else if (wf !== 'austenitic_ss' && wf !== 'overalloyed_ss' && wf !== 'duplex_ss') {
         addDefect(
@@ -3019,21 +3374,28 @@ export function evaluateWeld(params) {
           'hot_crack',
           `Uyumsuz Dolgu (${consumable.shortName}) — Çelikte Kırılgan İntermetalik Çatlak`,
           'critical',
-          `Çelik kaynağında ${consumable.shortName} kullanılması kırılgan Fe–Al / Fe–Ti intermetalik bileşikleri ve anında sıcak çatlak oluşturur; ER70S-6 / SG2 seçilmelidir.`
+          `Çelik kaynağında ${consumable.shortName} kullanılması kırılgan Fe–Al / Fe–Ti intermetalik bileşikleri ve anında sıcak çatlak oluşturur; ER70S-6 / E71T-8 seçilmelidir.`
         );
-      } else if (consumable.id === 'ER308L') {
+      } else if (wf === 'austenitic_ss') {
         addDefect(
           'cold_crack',
-          'ER308L Dolgu — Karbon Çeliğinde Seyrelme Martenziti Riski',
+          `${consumable.shortName} Dolgu — Karbon Çeliğinde Seyrelme Martenziti Riski`,
           'warning',
-          'Karbon çeliğinde ER308L seyrelmeyle kırılgan martenzitik bant oluşturabilir; standart birleştirmede ER70S-6 / SG2 (veya geçiş için ER309L) kullanılmalıdır.'
+          'Karbon çeliğinde 308L tipi tel seyrelmeyle kırılgan martenzitik bant oluşturabilir; standart birleştirmede ER70S-6 / E71T-8 (veya geçiş için ER309L) kullanılmalıdır.'
         );
       } else if (wf === 'copper') {
         addDefect(
           'hot_crack',
           'Bakır Esaslı Tel — Çelikte Tane Sınırı Sıvı Metal Gevrekliği',
           'warning',
-          'Yapısal karbon çeliği ergitme kaynağında bakır esaslı tel yerine ER70S-6 / SG2 seçilmelidir.'
+          'Yapısal karbon çeliği ergitme kaynağında bakır esaslı tel yerine ER70S-6 / E71T-8 seçilmelidir.'
+        );
+      } else if (material.id === 'HIGH_CE_STEEL' && consumable.id === 'E71T_1') {
+        addDefect(
+          'cold_crack',
+          'Rutil Özlü Tel (E71T-1) — Yüksek C_eş Çelikte Hidrojen Riski',
+          preheat < 195 ? 'critical' : 'warning',
+          'Rutil özlü tel (E71T-1) orta düzeyde H₂ bırakır; yüksek C_eş çeliklerde düşük hidrojenli E71T-8 Bazik özlü tel ve ≥ 215 °C ön ısıtma tercih edilmelidir.'
         );
       }
     } else if (material.id === 'TI_6AL_4V') {
@@ -3058,9 +3420,9 @@ export function evaluateWeld(params) {
       if (wf === 'carbon_steel' || wf === 'austenitic_ss' || wf === 'overalloyed_ss' || wf === 'duplex_ss' || wf === 'titanium') {
         addDefect(
           'hot_crack',
-          `Uyumsuz Dolgu (${consumable.shortName}) — Demir Dışı Pekleşmiş Metalde Gevreklik`,
-          'warning',
-          `Soğuk şekillendirilmiş demir dışı (Cu-Ni / Al-5xxx) alaşımda ${consumable.shortName} yerine ERCuSi-A, ER5356 veya ER4043 seçilmelidir.`
+          `Uyumsuz Dolgu (${consumable.shortName}) — Demir Dışı Pekleşmiş Metalde İntermetalik Gevreklik`,
+          'critical',
+          `Soğuk şekillendirilmiş demir dışı (Cu-Ni / Al-5xxx) alaşımda ${consumable.shortName} kullanılması kırılgan intermetalik bileşikler ve çatlak oluşturur; ERCuSi-A, ER5356 veya ER4043 seçilmelidir.`
         );
       }
     }
@@ -3506,6 +3868,25 @@ export function evaluateWeld(params) {
     annotationText = `W–Cu Ergitme Uyumsuzluğu (Vakumlu DFW Gerekir!)`;
   }
 
+  // --- E2) Kaynak Sonrası Isıl İşlem (PWHT) Etkisi ---
+  const pwhtRes = applyPwhtToEvaluation({
+    pwhtId: params.pwht,
+    material,
+    hardnessProfile,
+    baseHV,
+    leftBaseHV: material.leftBaseHV ?? baseHV,
+    rightBaseHV: material.rightBaseHV ?? baseHV,
+    defects,
+    defectCodes,
+    addDefect,
+    annotationText
+  });
+  peakHV = pwhtRes.peakHV;
+  minHV = pwhtRes.minHV;
+  peakDistanceMm = pwhtRes.peakDistanceMm;
+  minDistanceMm = pwhtRes.minDistanceMm;
+  annotationText = pwhtRes.annotationText;
+
   // --- F) Genel Durum, Çarpılma & Kalite Puanı ---
   const criticalCount = defects.filter((d) => d.severity === 'critical').length;
   const warningCount = defects.filter((d) => d.severity === 'warning').length;
@@ -3536,6 +3917,9 @@ export function evaluateWeld(params) {
     summaryText += `Metalurjik açıdan kararlı ve hatasız birleştirme elde edildi (${annotationText}).`;
   } else {
     summaryText += `${defects.length} adet kritik/uyarı bulgusu tespit edildi: ${defects.map((d) => d.title).join('; ')}.`;
+  }
+  if (pwhtRes.pwhtInfo.active && pwhtRes.pwhtInfo.note) {
+    summaryText += ` [PWHT: ${pwhtRes.pwhtInfo.note}]`;
   }
 
   // 3B Sahne Görsel İpuçları (scene3d.js için)
@@ -3605,11 +3989,13 @@ export function evaluateWeld(params) {
       shielding: shielding.id,
       consumable: consumableId,
       tungsten: tungstenResolved ? tungstenResolved.selectedId : null,
+      pwht: pwhtRes.pwhtId,
       current,
       speed,
       preheat,
       thickness
     },
+    pwhtInfo: pwhtRes.pwhtInfo,
     consumableInfo: consumable
       ? {
           id: consumable.id,
@@ -3773,14 +4159,26 @@ export const EXAM_CASES = [
       } else {
         rubric.push({ criterion: 'Koruyucu Gaz (%100 Ar)', earned: 0, max: 20, status: 'fail', note: 'Hatalı: Aktif CO₂/O₂ gazları veya flaks reaktif alüminyumu kirletir; saf Argon gereklidir.' });
       }
-      // 4. Isı Girdisi, Overaging & Hata Kontrolü (20p)
+      // 4. Isı Girdisi, Dolgu (ER4043), Overaging & Hata Kontrolü (20p)
       const crit = evalResult.defects.filter((d) => d.severity === 'critical').length;
-      if (crit === 0 && evalResult.heatInputKjMm <= 0.90 && params.preheat <= 30) {
-        rubric.push({ criterion: 'ITAB Overaging & Hata Kontrolü', earned: 20, max: 20, status: 'ok', note: `Mükemmel: ${evalResult.heatInputKjMm} kJ/mm ile dar overaging bandı ve hatasız dikiş.` });
+      const warn = evalResult.defects.filter((d) => d.severity === 'warning').length;
+      const usesFiller = ['MIG_MAG', 'TIG', 'FCAW'].includes(params.method);
+      const badAlFiller = usesFiller && evalResult.params.consumable && evalResult.params.consumable !== 'ER4043';
+      if (badAlFiller) {
+        const cName = CONSUMABLES[evalResult.params.consumable]?.shortName || evalResult.params.consumable;
+        rubric.push({
+          criterion: 'Dolgu Teli (ER4043), Overaging & Hata Kontrolü',
+          earned: crit === 0 ? 5 : 0,
+          max: 20,
+          status: 'fail',
+          note: `Uyumsuz Dolgu (${cName}): Geniş katılaşma aralıklı Al 2024-T6'da ER5356 / yabancı tel ötektik besleme sağlayamaz ve sıcak çatlak riski doğurur; mutlaka ER4043 (%5 Si) seçilmelidir.`
+        });
+      } else if (crit === 0 && warn === 0 && evalResult.heatInputKjMm <= 0.90 && params.preheat <= 30) {
+        rubric.push({ criterion: 'Dolgu Teli (ER4043), Overaging & Hata Kontrolü', earned: 20, max: 20, status: 'ok', note: `Mükemmel: ER4043 ötektik dolgu ve ${evalResult.heatInputKjMm} kJ/mm ile dar overaging bandı ve hatasız dikiş.` });
       } else if (crit === 0) {
-        rubric.push({ criterion: 'ITAB Overaging & Hata Kontrolü', earned: 10, max: 20, status: 'partial', note: `Kritik hata yok fakat ısı girdisi (${evalResult.heatInputKjMm} kJ/mm) veya ön ısıtma (${params.preheat}°C) overaging yumuşamasını büyütüyor.` });
+        rubric.push({ criterion: 'Dolgu Teli (ER4043), Overaging & Hata Kontrolü', earned: 10, max: 20, status: 'partial', note: `Kritik hata yok fakat ısı girdisi (${evalResult.heatInputKjMm} kJ/mm), ön ısıtma (${params.preheat}°C) veya uyarı bulgusu overaging/kaliteyi zayıflatıyor.` });
       } else {
-        rubric.push({ criterion: 'ITAB Overaging & Hata Kontrolü', earned: 0, max: 20, status: 'fail', note: `${crit} kritik kaynak hatası oluştu (gözenek/oksit/sıcak çatlak).` });
+        rubric.push({ criterion: 'Dolgu Teli (ER4043), Overaging & Hata Kontrolü', earned: 0, max: 20, status: 'fail', note: `${crit} kritik kaynak hatası oluştu (gözenek/oksit/sıcak çatlak).` });
       }
       return buildScoreResult(
         rubric,
@@ -4144,8 +4542,11 @@ export const EXAM_CASES = [
         rubric.push({ criterion: 'Hassas Yöntem (TIG / PAW)', earned: 0, max: 30, status: 'fail', note: 'Hatalı: SMAW cüruf üretir ve ince boruyu deler; MAG aktif gazları korozyon direncini bozar.' });
       }
 
-      if (params.polarity === 'DCEN') {
-        rubric.push({ criterion: 'Düz Kutuplama (DCEN — İnce W Elektrot)', earned: 25, max: 25, status: 'ok', note: 'Doğru: DCEN %70 ısıyı iş parçasına odaklayıp ince çaplı tungsten elektrot kullanımına izin verir.' });
+      const thickTungsten = params.method === 'TIG' && evalResult.tungstenInfo?.effectiveId === 'W_40';
+      if (params.polarity === 'DCEN' && !thickTungsten) {
+        rubric.push({ criterion: 'Düz Kutuplama (DCEN — İnce W Elektrot)', earned: 25, max: 25, status: 'ok', note: 'Doğru: DCEN %70 ısıyı iş parçasına odaklayıp ince/sivri tungsten elektrot ile kararlı ark sağlar.' });
+      } else if (params.polarity === 'DCEN' && thickTungsten) {
+        rubric.push({ criterion: 'Düz Kutuplama (DCEN — İnce W Elektrot)', earned: 10, max: 25, status: 'partial', note: 'Eksik: DCEN kutuplama doğru ancak 4,0–6,4 mm kalın/künt tungsten seçildiği için ark geziniyor; 1,6–2,4 mm ince sivri tungsten (veya Otomatik) seçilmelidir.' });
       } else {
         rubric.push({ criterion: 'Düz Kutuplama (DCEN — İnce W Elektrot)', earned: 0, max: 25, status: 'fail', note: 'Hatalı: DCEP\'de ince tungsten elektrot %70 ısıyla eriyip kırılgan W kalıntısı yapar.' });
       }
@@ -4156,20 +4557,26 @@ export const EXAM_CASES = [
         rubric.push({ criterion: 'Soygaz Koruması (%100 Ar)', earned: 0, max: 20, status: 'fail', note: 'Hatalı: TIG/PAW yalnızca inert soygaz (Ar/He) ile çalışır.' });
       }
 
-      const lowEnergy = evalResult.heatInputKjMm <= 0.55 && params.preheat <= 30 && evalResult.defects.filter((d) => d.severity === 'critical').length === 0;
+      const crit = evalResult.defects.filter((d) => d.severity === 'critical').length;
+      const warn = evalResult.defects.filter((d) => d.severity === 'warning').length;
+      const usesFiller = ['TIG', 'MIG_MAG', 'FCAW'].includes(params.method);
+      const badSsFiller = usesFiller && evalResult.params.consumable && !['ER308L', 'ER309L', 'E308LT_1', 'E309LT_1'].includes(evalResult.params.consumable);
+      const lowEnergy = evalResult.heatInputKjMm <= 0.55 && params.preheat <= 30 && crit === 0 && warn === 0 && !badSsFiller;
       rubric.push({
-        criterion: 'Düşük Isı Girdisi (Sıcak Çatlak / Cr₂₃C₆ Önleme)',
-        earned: lowEnergy ? 25 : 8,
+        criterion: 'Düşük Isı Girdisi & Dolgu (Cr₂₃C₆ Önleme)',
+        earned: badSsFiller ? (crit === 0 ? 6 : 0) : lowEnergy ? 25 : (crit === 0 && evalResult.heatInputKjMm <= 0.55 && params.preheat <= 30 ? 14 : 8),
         max: 25,
-        status: lowEnergy ? 'ok' : 'partial',
-        note: lowEnergy
-          ? `Mükemmel: ${evalResult.heatInputKjMm} kJ/mm ve ön ısıtmasız hızlı soğuma ile Cr₂₃C₆ ve σ fazı engellendi (dolgu olarak 316L seçilir).`
-          : `Isı girdisi (${evalResult.heatInputKjMm} kJ/mm) veya ön ısıtma (${params.preheat}°C) östenitik P.Ç. için fazla yüksek.`
+        status: badSsFiller ? 'fail' : lowEnergy ? 'ok' : 'partial',
+        note: badSsFiller
+          ? `Uyumsuz Dolgu (${CONSUMABLES[evalResult.params.consumable]?.shortName || evalResult.params.consumable}): AISI 304 hijyenik boruda düşük karbonlu östenitik ER308L (veya ER309L) dolgu teli kullanılmalıdır.`
+          : lowEnergy
+          ? `Mükemmel: ${evalResult.heatInputKjMm} kJ/mm, ön ısıtmasız hızlı soğuma ve ER308L dolgu ile Cr₂₃C₆ duyarlılaşması ve σ fazı engellendi.`
+          : `Isı girdisi (${evalResult.heatInputKjMm} kJ/mm), ön ısıtma (${params.preheat}°C) veya uyarı bulgusu östenitik P.Ç. için iyileştirilmeli.`
       });
 
       return buildScoreResult(
         rubric,
-        '1,5 mm AISI 304 boruda TIG/PAW + DCEN (ince W elektrot!) + %100 Ar + düşük ısı girdisi (ön ısıtmasız) sıcak çatlak, Cr₂₃C₆ taneler arası korozyon ve σ fazını engeller (dolgu: Cr_eş/Ni_eş > 1,5 sağlayan 316L).'
+        '1,5 mm AISI 304 boruda TIG/PAW + DCEN (1,6 mm ince sivri W elektrot!) + %100 Ar + düşük ısı girdisi (ön ısıtmasız) sıcak çatlak, Cr₂₃C₆ taneler arası korozyon ve σ fazını engeller (dolgu: düşük karbonlu östenitik ER308L).'
       );
     }
   },
@@ -4241,12 +4648,20 @@ export const EXAM_CASES = [
       }
 
       const crit = evalResult.defects.filter((d) => d.severity === 'critical').length;
+      const warn = evalResult.defects.filter((d) => d.severity === 'warning').length;
+      const badCwFiller = ['TIG', 'MIG_MAG', 'FCAW'].includes(params.method) && evalResult.params.consumable && !['ERCU_SI', 'ER5356', 'ER4043'].includes(evalResult.params.consumable);
       rubric.push({
-        criterion: 'Hatasız Birleştirme',
-        earned: crit === 0 ? 15 : 0,
+        criterion: 'Hatasız Birleştirme & Uyumlu Sarf',
+        earned: crit === 0 && warn === 0 && !badCwFiller ? 15 : crit === 0 && !badCwFiller ? 7 : 0,
         max: 15,
-        status: crit === 0 ? 'ok' : 'fail',
-        note: crit === 0 ? 'Kritik kusursuz kaynak elde edildi.' : `${crit} kritik hata mevcut.`
+        status: crit === 0 && warn === 0 && !badCwFiller ? 'ok' : crit === 0 && !badCwFiller ? 'partial' : 'fail',
+        note: badCwFiller
+          ? `Uyumsuz Dolgu (${CONSUMABLES[evalResult.params.consumable]?.shortName || evalResult.params.consumable}): Demir dışı pekleşmiş alaşımda ERCuSi-A / ER5356 / ER4043 kullanılmalıdır.`
+          : crit === 0 && warn === 0
+          ? 'Kritik veya uyarı kusuru olmadan temiz kaynak elde edildi.'
+          : crit === 0
+          ? `${warn} adet proses/tungsten uyarısı mevcut.`
+          : `${crit} kritik hata mevcut.`
       });
 
       return buildScoreResult(
@@ -5050,13 +5465,21 @@ export const EXAM_CASES = [
         });
       }
 
-      // 4. Hatasız birleştirme (15p)
+      // 4. Hatasız birleştirme & sarf uyumu (15p)
+      const warn = evalResult.defects.filter((d) => d.severity === 'warning').length;
+      const badAsymFiller = ['TIG', 'MIG_MAG', 'FCAW'].includes(params.method) && evalResult.params.consumable && !['ERCU_SI', 'ER5356', 'ER4043'].includes(evalResult.params.consumable);
       rubric.push({
-        criterion: 'Hatasız Birleştirme',
-        earned: crit === 0 ? 15 : 0,
+        criterion: 'Hatasız Birleştirme & Uyumlu Sarf',
+        earned: crit === 0 && warn === 0 && !badAsymFiller ? 15 : crit === 0 && !badAsymFiller ? 7 : 0,
         max: 15,
-        status: crit === 0 ? 'ok' : 'fail',
-        note: crit === 0 ? 'Kritik kaynak kusuru oluşmadan temiz dikiş sağlandı.' : `${crit} kritik kusur tespit edildi.`
+        status: crit === 0 && warn === 0 && !badAsymFiller ? 'ok' : crit === 0 && !badAsymFiller ? 'partial' : 'fail',
+        note: badAsymFiller
+          ? `Uyumsuz Dolgu (${CONSUMABLES[evalResult.params.consumable]?.shortName || evalResult.params.consumable}): Demir dışı asimetrik levhada ERCuSi-A / ER5356 / ER4043 seçilmelidir.`
+          : crit === 0 && warn === 0
+          ? 'Kritik veya uyarı kusuru oluşmadan temiz dikiş sağlandı.'
+          : crit === 0
+          ? `${warn} adet proses/tungsten uyarısı mevcut.`
+          : `${crit} kritik kusur tespit edildi.`
       });
 
       return buildScoreResult(
@@ -5327,23 +5750,35 @@ export const EXAM_CASES = [
         });
       }
 
-      // 4. Yöntem & hatasız nüfuziyet (20p)
+      // 4. Yöntem, dolgu uyumu & hatasız nüfuziyet (20p)
+      const warn = evalResult.defects.filter((d) => d.severity === 'warning').length;
       const goodMethod = ['TIG', 'PAW', 'LBW', 'EBW', 'MIG_MAG'].includes(params.method);
-      if (goodMethod && crit === 0 && evalResult.penetration.depthMm >= 1.5) {
+      const usesFiller = ['TIG', 'MIG_MAG', 'FCAW'].includes(params.method);
+      const bad430Filler = usesFiller && evalResult.params.consumable && !['ER309L', 'ER308L', 'E309LT_1', 'E308LT_1'].includes(evalResult.params.consumable);
+      if (bad430Filler) {
+        const cName = CONSUMABLES[evalResult.params.consumable]?.shortName || evalResult.params.consumable;
         rubric.push({
-          criterion: 'Düşük Enerjili Proses & Hatasız Nüfuziyet',
+          criterion: 'Düşük Enerjili Proses, Dolgu & Hatasız Nüfuziyet',
+          earned: 4,
+          max: 20,
+          status: 'fail',
+          note: `Uyumsuz Dolgu (${cName}): Ferritik AISI 430 paslanmaz eşanjörde karbon çeliği veya yabancı tel Cr oranını seyreltip korozyon direncini ve sünekliği yok eder; östenitik ER309L veya ER308L seçilmelidir!`
+        });
+      } else if (goodMethod && crit === 0 && warn === 0 && evalResult.penetration.depthMm >= 1.5) {
+        rubric.push({
+          criterion: 'Düşük Enerjili Proses, Dolgu & Hatasız Nüfuziyet',
           earned: 20,
           max: 20,
           status: 'ok',
-          note: `Başarılı: ${evalResult.effectiveMethodLabel} ile ${evalResult.penetration.depthMm} mm nüfuziyet ve kritik hatasız dikiş (dolgu: östenitik P.Ç. + TiN/TiC stabilizasyon).`
+          note: `Başarılı: ${evalResult.effectiveMethodLabel} ile ${evalResult.penetration.depthMm} mm nüfuziyet ve hatasız dikiş (dolgu: östenitik ER309L/ER308L + TiN/TiC stabilizasyon).`
         });
       } else {
         rubric.push({
-          criterion: 'Düşük Enerjili Proses & Hatasız Nüfuziyet',
-          earned: crit === 0 ? 10 : 0,
+          criterion: 'Düşük Enerjili Proses, Dolgu & Hatasız Nüfuziyet',
+          earned: crit === 0 ? 11 : 0,
           max: 20,
           status: crit === 0 ? 'partial' : 'fail',
-          note: crit > 0 ? `${crit} kritik kusur tespit edildi.` : 'Yöntem veya nüfuziyet derinliğini optimize edin.'
+          note: crit > 0 ? `${crit} kritik kusur tespit edildi.` : 'Uyarı bulgularını (tungsten/enerji) veya nüfuziyet derinliğini optimize edin.'
         });
       }
 
@@ -5948,6 +6383,72 @@ export const EXAM_CASES = [
   }
 ];
 
+/**
+ * Verilen sınav vakası (EXAM_CASES elemanı) için kaydırıcı adımlarına yuvarlanmış,
+ * 100/100 (AA) ve 0 hata veren somut ideal parametre nesnesini üretir.
+ */
+export function getIdealParamsForCase(examCase) {
+  if (!examCase || !examCase.idealParams) return null;
+  const ip = examCase.idealParams;
+  const methodId = ip.methods[0];
+  const m = METHODS[methodId] || METHODS.SMAW;
+  const polarity = (ip.polarities && ip.polarities[0]) || m.defaultPolarity || 'DCEN';
+  const shielding = (ip.shieldings && ip.shieldings[0]) || m.defaultShielding || 'ARGON';
+  const consumable = m.solidState
+    ? null
+    : (ip.consumables && ip.consumables[0]) || getDefaultConsumable(methodId, examCase.material, shielding);
+  const tungsten = methodId === 'TIG' ? (ip.tungsten || 'AUTO') : null;
+  const thickness = Number(examCase.thicknessMm) || 6;
+
+  const snap = (val, range) => {
+    if (!range) return val;
+    const step = range.step || 1;
+    const clamped = clamp(val, range.min, range.max);
+    return round(range.min + Math.round((clamped - range.min) / step) * step, 2);
+  };
+
+  const pRange = m.preheatRange || { min: 0, max: 400, step: 10 };
+  const cLo = ip.currentRange ? ip.currentRange[0] : m.currentRange.min;
+  const cHi = ip.currentRange ? ip.currentRange[1] : m.currentRange.max;
+  const sLo = ip.speedRange ? ip.speedRange[0] : m.speedRange.min;
+  const sHi = ip.speedRange ? ip.speedRange[1] : m.speedRange.max;
+  const pLo = ip.preheatRange ? ip.preheatRange[0] : 0;
+  const pHi = ip.preheatRange ? ip.preheatRange[1] : 0;
+  const basePreheat = pLo === 0 && pHi <= 35 ? 0 : snap((pLo + pHi) / 2, pRange);
+
+  let bestParams = null;
+  let bestRank = -1;
+  const fracs = [0.5, 0.35, 0.65, 0.22, 0.78];
+  for (const fc of fracs) {
+    for (const fs of fracs) {
+      const cand = {
+        method: methodId,
+        material: examCase.material,
+        polarity,
+        shielding,
+        consumable,
+        tungsten,
+        pwht: 'NONE',
+        current: snap(cLo + (cHi - cLo) * fc, m.currentRange),
+        speed: snap(sLo + (sHi - sLo) * fs, m.speedRange),
+        preheat: basePreheat,
+        thickness
+      };
+      const ev = evaluateWeld(cand);
+      const sc = examCase.score(cand, ev);
+      const rank = sc.totalScore * 10 - ev.defects.length * 3;
+      if (rank > bestRank) {
+        bestRank = rank;
+        bestParams = cand;
+      }
+      if (sc.totalScore === 100 && ev.defects.length === 0) {
+        return cand;
+      }
+    }
+  }
+  return bestParams;
+}
+
 // ============================================================================
 // 7. ARIZA DEDEKTİFİ (ADLİ METALURJİ / TERSİNE MÜHENDİSLİK — 8 VAKA)
 // ============================================================================
@@ -6108,7 +6609,7 @@ export const DETECTIVE_CASES = [
     specimenParams: {
       method: 'OAW',
       material: 'BRASS_CUZN',
-      polarity: 'DCEN',
+      polarity: 'NONE',
       shielding: 'REDUCING_FLAME',
       current: 130,
       speed: 2.5,
@@ -6216,7 +6717,7 @@ export const DETECTIVE_CASES = [
     specimenParams: {
       method: 'OAW',
       material: 'COLD_WORKED_METAL',
-      polarity: 'DCEN',
+      polarity: 'NONE',
       shielding: 'NEUTRAL_FLAME',
       current: 140,
       speed: 2.0,

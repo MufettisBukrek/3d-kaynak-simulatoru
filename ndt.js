@@ -33,13 +33,60 @@ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 export function buildNdtIndications(evalResult) {
   if (!evalResult) return [];
   const defects = evalResult.defects || [];
+  const method = evalResult.params?.method || 'SMAW';
   const thickness = Math.max(1.5, Number(evalResult.params?.thickness) || 6);
   const seed = hashStr(JSON.stringify(evalResult.params || {}) + '|' + defects.map((d) => d.code).join(','));
   const rnd = mulberry32(seed);
   const items = [];
 
+  // RSW: Hatalar yalnızca 5 dairesel punta noktasında (15, 32.5, 50, 67.5, 85 mm) konumlanır
+  if (method === 'RSW') {
+    const spots = [50, 32.5, 67.5, 15, 85];
+    for (const d of defects) {
+      const code = d.code;
+      if (!['lack_of_fusion', 'oxide_defect', 'undercut', 'porosity', 'hot_crack', 'cold_crack'].includes(code)) continue;
+      for (const sx of spots) {
+        items.push({
+          type: code === 'oxide_defect' ? 'slag' : code === 'undercut' ? 'undercut' : code === 'porosity' ? 'porosity' : code.includes('crack') ? 'crack' : 'root_lof',
+          code,
+          title: d.title,
+          xMm: sx,
+          xStart: sx - 3.6,
+          xEnd: sx + 3.6,
+          spanMm: 4.2,
+          yOffsetNorm: 0,
+          depthMm: thickness * 0.5,
+          echoAmp: code === 'undercut' ? 62 : 80
+        });
+      }
+    }
+    return items;
+  }
+
+  // FRW: Dairesel mil alın yüzeyinde (merkez 50 mm, çap taraması ~26..74 mm) konumlanır
+  if (method === 'FRW') {
+    for (const d of defects) {
+      if (d.code === 'frw_cold_bond' || d.code === 'frw_unsuitable') {
+        items.push({
+          type: 'root_lof',
+          code: d.code,
+          title: d.title,
+          xMm: 50,
+          xStart: 30,
+          xEnd: 70,
+          spanMm: 20,
+          yOffsetNorm: 0,
+          depthMm: thickness * 0.5,
+          echoAmp: 84
+        });
+      }
+    }
+    return items;
+  }
+
   for (const d of defects) {
     const code = d.code;
+    // Boşluksuz mikroyapısal/korozyon bulguları (sensitization, sigma_phase, excess_ferrite, grain_growth, haz_softening, pwht_ineffective) RT/UT sinyali üretmez
     if (code === 'porosity' || code === 'zn_vaporization' || code === 'dfw_microvoids') {
       const clusters = code === 'zn_vaporization' ? 4 : 3;
       for (let i = 0; i < clusters; i++) {
@@ -205,25 +252,137 @@ function drawRadiograph(canvas, evalResult, indications, probeMm) {
   const xOf = (mm) => padX + (clamp(mm, 0, 100) / 100) * filmW;
   const midY = H * 0.52;
   const beadHalfH = H * 0.16;
+  const method = evalResult?.params?.method || 'SMAW';
+  const defectCodes = new Set((evalResult?.defects || []).map((d) => d.code));
 
-  // Dikiş takviyesi (kalınlık daha fazla -> X-ışını daha çok soğurulur -> negatif filmde DAHA AÇIK GRİ!)
-  const weldGrad = ctx.createLinearGradient(0, midY - beadHalfH * 1.25, 0, midY + beadHalfH * 1.25);
-  weldGrad.addColorStop(0, 'rgba(180, 194, 206, 0.0)');
-  weldGrad.addColorStop(0.18, 'rgba(185, 198, 210, 0.34)');
-  weldGrad.addColorStop(0.5, 'rgba(214, 224, 232, 0.58)');
-  weldGrad.addColorStop(0.82, 'rgba(185, 198, 210, 0.34)');
-  weldGrad.addColorStop(1, 'rgba(180, 194, 206, 0.0)');
-  ctx.fillStyle = weldGrad;
-  ctx.fillRect(padX, midY - beadHalfH * 1.25, filmW, beadHalfH * 2.5);
+  if (method === 'RSW') {
+    // RSW Bindirme Sacı + 5 Dairesel Punta Çekirdeği (100 mm boyuna dikiş YOK!)
+    ctx.fillStyle = 'rgba(180, 194, 206, 0.14)';
+    ctx.fillRect(padX, midY - H * 0.24, filmW, H * 0.48);
+    ctx.strokeStyle = 'rgba(210, 224, 236, 0.26)';
+    ctx.lineWidth = 1.2 * dpr;
+    ctx.strokeRect(padX, midY - H * 0.24, filmW, H * 0.48);
 
-  // Hafif dikiş dalgası izi (radyografik yoğunluk salınımı)
-  ctx.strokeStyle = 'rgba(230, 238, 245, 0.12)';
-  ctx.lineWidth = 2.2 * dpr;
-  for (let mm = 2; mm <= 98; mm += 3.2) {
-    const rx = xOf(mm);
+    const spots = [15, 32.5, 50, 67.5, 85];
+    const hasLof = defectCodes.has('lack_of_fusion');
+    const hasOxide = defectCodes.has('oxide_defect');
+    const hasExpulsion = defectCodes.has('undercut');
+    const spotR = Math.min(H * 0.15, filmW * 0.055) * (hasLof ? 0.65 : 1.0);
+
+    for (const smm of spots) {
+      const sx = xOf(smm);
+      // Bakır elektrot baskı halkası
+      ctx.strokeStyle = 'rgba(226, 236, 245, 0.30)';
+      ctx.lineWidth = 1.5 * dpr;
+      ctx.beginPath();
+      ctx.arc(sx, midY, spotR * 1.28, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Punta çekirdeği (nugget) radyografik yoğunluğu
+      const ng = ctx.createRadialGradient(sx, midY, spotR * 0.1, sx, midY, spotR);
+      ng.addColorStop(0, hasLof ? 'rgba(90, 102, 114, 0.35)' : 'rgba(222, 232, 242, 0.66)');
+      ng.addColorStop(0.8, hasLof ? 'rgba(40, 48, 56, 0.30)' : 'rgba(186, 198, 210, 0.42)');
+      ng.addColorStop(1, 'rgba(180, 194, 206, 0)');
+      ctx.fillStyle = ng;
+      ctx.beginPath();
+      ctx.arc(sx, midY, spotR, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (hasLof) {
+        ctx.strokeStyle = 'rgba(5, 8, 12, 0.92)';
+        ctx.lineWidth = 2.2 * dpr;
+        ctx.beginPath();
+        ctx.arc(sx, midY, spotR * 0.72, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      if (hasOxide) {
+        ctx.fillStyle = 'rgba(8, 12, 16, 0.9)';
+        for (let k = 0; k < 4; k++) {
+          const a = (k / 4) * Math.PI * 2 + smm;
+          ctx.beginPath();
+          ctx.arc(sx + Math.cos(a) * spotR * 0.38, midY + Math.sin(a) * spotR * 0.38, 2.3 * dpr, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      if (hasExpulsion) {
+        ctx.strokeStyle = 'rgba(6, 10, 14, 0.85)';
+        ctx.lineWidth = 1.6 * dpr;
+        for (let k = 0; k < 8; k++) {
+          const a = (k / 8) * Math.PI * 2;
+          ctx.beginPath();
+          ctx.moveTo(sx + Math.cos(a) * spotR * 0.9, midY + Math.sin(a) * spotR * 0.9);
+          ctx.lineTo(sx + Math.cos(a) * spotR * 1.48, midY + Math.sin(a) * spotR * 1.48);
+          ctx.stroke();
+        }
+      }
+    }
+  } else if (method === 'FRW') {
+    // FRW Eksenel Dairesel Mil Alın Yüzeyi + Dış Simetrik Çapak (Flash) Halkası
+    const cx = xOf(50);
+    const shaftR = Math.min(H * 0.28, filmW * 0.20);
+    const flashR = shaftR * (defectCodes.has('frw_excess_flash') ? 1.36 : 1.18);
+
+    // Dış simetrik çapak (flash) halkası (kalın metal -> negatif filmde açık gri halka)
+    const fg = ctx.createRadialGradient(cx, midY, shaftR * 0.85, cx, midY, flashR);
+    fg.addColorStop(0, 'rgba(205, 218, 230, 0.45)');
+    fg.addColorStop(0.65, 'rgba(232, 240, 248, 0.65)');
+    fg.addColorStop(1, 'rgba(180, 194, 206, 0)');
+    ctx.fillStyle = fg;
     ctx.beginPath();
-    ctx.arc(rx, midY, beadHalfH * 0.85, -0.85, 0.85);
-    ctx.stroke();
+    ctx.arc(cx, midY, flashR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Dairesel mil alın kesiti
+    const sg = ctx.createRadialGradient(cx, midY, 2, cx, midY, shaftR);
+    sg.addColorStop(0, 'rgba(212, 224, 234, 0.58)');
+    sg.addColorStop(1, 'rgba(176, 190, 204, 0.44)');
+    ctx.fillStyle = sg;
+    ctx.beginPath();
+    ctx.arc(cx, midY, shaftR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Dönme akış halkaları
+    ctx.strokeStyle = 'rgba(236, 242, 248, 0.16)';
+    ctx.lineWidth = 1.3 * dpr;
+    for (let r = 0.28; r <= 0.92; r += 0.22) {
+      ctx.beginPath();
+      ctx.arc(cx, midY, shaftR * r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    if (defectCodes.has('frw_cold_bond') || defectCodes.has('frw_unsuitable')) {
+      ctx.strokeStyle = 'rgba(5, 8, 12, 0.94)';
+      ctx.lineWidth = 3.2 * dpr;
+      ctx.setLineDash([6 * dpr, 4 * dpr]);
+      ctx.beginPath();
+      ctx.arc(cx, midY, shaftR * 0.56, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(5, 8, 12, 0.90)';
+      ctx.beginPath();
+      ctx.arc(cx, midY, shaftR * 0.22, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else {
+    // Dikiş takviyesi (kalınlık daha fazla -> X-ışını daha çok soğurulur -> negatif filmde DAHA AÇIK GRİ!)
+    const weldGrad = ctx.createLinearGradient(0, midY - beadHalfH * 1.25, 0, midY + beadHalfH * 1.25);
+    weldGrad.addColorStop(0, 'rgba(180, 194, 206, 0.0)');
+    weldGrad.addColorStop(0.18, 'rgba(185, 198, 210, 0.34)');
+    weldGrad.addColorStop(0.5, 'rgba(214, 224, 232, 0.58)');
+    weldGrad.addColorStop(0.82, 'rgba(185, 198, 210, 0.34)');
+    weldGrad.addColorStop(1, 'rgba(180, 194, 206, 0.0)');
+    ctx.fillStyle = weldGrad;
+    ctx.fillRect(padX, midY - beadHalfH * 1.25, filmW, beadHalfH * 2.5);
+
+    // Hafif dikiş dalgası izi (radyografik yoğunluk salınımı)
+    ctx.strokeStyle = 'rgba(230, 238, 245, 0.12)';
+    ctx.lineWidth = 2.2 * dpr;
+    for (let mm = 2; mm <= 98; mm += 3.2) {
+      const rx = xOf(mm);
+      ctx.beginPath();
+      ctx.arc(rx, midY, beadHalfH * 0.85, -0.85, 0.85);
+      ctx.stroke();
+    }
   }
 
   // Tel IQI / penetrametre göstergesi (sol üst — ders/laboratuvar gerçekçiliği, standart kodu yok)
@@ -237,8 +396,8 @@ function drawRadiograph(canvas, evalResult, indications, probeMm) {
     ctx.stroke();
   }
 
-  // Hataları negatif filmde KOYU yoğunluk olarak çiz (boşluk/çatlak = daha az metal = daha fazla X-ışını = daha koyu!)
-  for (const ind of indications) {
+  // Hataları negatif filmde KOYU yoğunluk olarak çiz (RSW/FRW özel çizimleri yukarıda yapıldı)
+  for (const ind of (method === 'RSW' || method === 'FRW' ? [] : indications)) {
     const y = midY + ind.yOffsetNorm * beadHalfH;
 
     if (ind.type === 'porosity') {
@@ -354,9 +513,24 @@ function drawRadiograph(canvas, evalResult, indications, probeMm) {
   // Sol ve sağ kurşun film etiketleri
   ctx.textAlign = 'left';
   ctx.fillStyle = 'rgba(215, 228, 240, 0.58)';
-  ctx.fillText('RT-NEGATİF FİLM (ÜSTTEN)', padX, H - 8 * dpr);
+  const filmTag =
+    method === 'RSW'
+      ? 'RT-NEGATİF FİLM (RSW 5 PUNTA BİNDİRME)'
+      : method === 'FRW'
+      ? 'RT-NEGATİF FİLM (FRW DAİRESEL MİL ALIN YÜZEYİ)'
+      : 'RT-NEGATİF FİLM (ÜSTTEN)';
+  ctx.fillText(filmTag, padX, H - 8 * dpr);
   ctx.textAlign = 'right';
-  ctx.fillText(indications.length ? `${indications.length} SÜREKSİZLİK` : 'HOMOJEN / HATASIZ', W - padX, H - 8 * dpr);
+  const hasNonVolDefects = !indications.length && (evalResult?.defects?.length || 0) > 0;
+  ctx.fillText(
+    indications.length
+      ? `${indications.length} SÜREKSİZLİK`
+      : hasNonVolDefects
+      ? 'HACİMSEL KUSUR YOK (METALOGRAFİ)'
+      : 'HOMOJEN / HATASIZ',
+    W - padX,
+    H - 8 * dpr
+  );
 
   // Senkronize UT Prob tarama çizgisi
   const px = xOf(probeMm);
@@ -600,6 +774,9 @@ export class NDTInspector {
     this.probeMm = 50;
     this.evalResult = null;
     this.indications = [];
+    this._lastSig = null;
+    this._draggingRt = false;
+    this._activePointerId = null;
     this._bindEvents();
   }
 
@@ -611,12 +788,48 @@ export class NDTInspector {
     this.probeSlider?.addEventListener('input', () => {
       this.setProbePosition(Number(this.probeSlider.value));
     });
-    this.rtCanvas?.addEventListener('click', (e) => {
+    const moveProbeFromEvent = (e) => {
+      if (!this.rtCanvas) return;
       const rect = this.rtCanvas.getBoundingClientRect();
       const pad = rect.width * 0.06;
       const frac = clamp((e.clientX - rect.left - pad) / Math.max(1, rect.width - pad * 2), 0, 1);
       this.setProbePosition(Math.round(frac * 200) / 2);
+    };
+    const stopDrag = (e) => {
+      if (!this._draggingRt) return;
+      if (this._activePointerId != null && e?.pointerId != null && e.pointerId !== this._activePointerId) return;
+      try {
+        if (this._activePointerId != null) this.rtCanvas?.releasePointerCapture?.(this._activePointerId);
+      } catch (_) { /* yoksay */ }
+      this._draggingRt = false;
+      this._activePointerId = null;
+    };
+    this.rtCanvas?.addEventListener('click', moveProbeFromEvent);
+    this.rtCanvas?.addEventListener('pointerdown', (e) => {
+      if (!this.isOpen) return;
+      this._draggingRt = true;
+      this._activePointerId = e.pointerId ?? null;
+      try {
+        if (e.pointerId != null) this.rtCanvas.setPointerCapture?.(e.pointerId);
+      } catch (_) { /* yoksay */ }
+      if (e.cancelable) e.preventDefault();
+      moveProbeFromEvent(e);
     });
+    this.rtCanvas?.addEventListener('pointermove', (e) => {
+      if (!this._draggingRt || !this.isOpen) return;
+      if (this._activePointerId != null && e.pointerId != null && e.pointerId !== this._activePointerId) return;
+      if (e.cancelable) e.preventDefault();
+      moveProbeFromEvent(e);
+    });
+    this.rtCanvas?.addEventListener('pointerup', stopDrag);
+    this.rtCanvas?.addEventListener('pointercancel', stopDrag);
+    window.addEventListener('pointermove', (e) => {
+      if (!this._draggingRt || !this.isOpen) return;
+      if (this._activePointerId != null && e.pointerId != null && e.pointerId !== this._activePointerId) return;
+      moveProbeFromEvent(e);
+    });
+    window.addEventListener('pointerup', stopDrag);
+    window.addEventListener('pointercancel', stopDrag);
     this.jumpDefectBtn?.addEventListener('click', () => {
       if (this.indications.length) {
         this.setProbePosition(Math.round(this.indications[0].xMm * 2) / 2);
@@ -630,15 +843,23 @@ export class NDTInspector {
   updateEvaluation(evalResult) {
     this.evalResult = evalResult;
     this.indications = buildNdtIndications(evalResult);
+    const sig = JSON.stringify(evalResult?.params || {}) + '|' + this.indications.map((i) => `${i.code}@${i.xMm.toFixed(1)}`).join(',');
+    if (sig !== this._lastSig) {
+      this._lastSig = sig;
+      this.probeMm = this.indications.length ? Math.round(this.indications[0].xMm * 2) / 2 : 50;
+      if (this.probeSlider) this.probeSlider.value = String(this.probeMm);
+    }
     if (this.isOpen) this.render();
   }
 
   open() {
     this.isOpen = true;
     this.modalEl?.classList.remove('hidden');
-    // İlk açılışta varsa ilk hataya yakın konumlandır ki kullanıcı sinyali hemen görsün
-    if (this.indications.length && this.probeMm === 50) {
+    // Prob kilidi olmadan varsa ilk iç hatanın üzerine otomatik konumlan
+    if (this.indications.length) {
       this.probeMm = Math.round(this.indications[0].xMm * 2) / 2;
+    } else {
+      this.probeMm = 50;
     }
     if (this.probeSlider) this.probeSlider.value = String(this.probeMm);
     this.render();
@@ -672,6 +893,7 @@ export class NDTInspector {
     const ut = drawUtAScan(this.utCanvas, this.evalResult, this.indications, this.probeMm);
 
     if (this.utReadoutEl && ut) {
+      const nonVolDefects = !this.indications.length && (this.evalResult?.defects?.length || 0) > 0;
       if (ut.detected) {
         this.utReadoutEl.className = 'ndt-ut-readout alert';
         this.utReadoutEl.innerHTML =
@@ -679,6 +901,12 @@ export class NDTInspector {
           `Konum: <strong>${this.probeMm.toFixed(1)} mm</strong> • ` +
           `Tahmini Derinlik: <strong>${ut.detected.depthMm.toFixed(1)} mm</strong> • ` +
           `Genlik: <strong>%${Math.round(ut.detected.measuredAmp)}</strong>`;
+      } else if (nonVolDefects) {
+        this.utReadoutEl.className = 'ndt-ut-readout ok';
+        this.utReadoutEl.innerHTML =
+          `<strong>ℹ İÇ HACİMSEL SÜREKSİZLİK YOK:</strong> ${this.probeMm.toFixed(1)} mm konumunda çatlak/gözenek ekosu yok ` +
+          `(Arka Duvar: <strong>${ut.thickness.toFixed(1)} mm • %${Math.round(ut.backwallAmp)}</strong>) — ` +
+          `<em>Mikroyapısal/korozyon riski metalografi ile incelenmeli.</em>`;
       } else {
         this.utReadoutEl.className = 'ndt-ut-readout ok';
         this.utReadoutEl.innerHTML =
@@ -698,7 +926,7 @@ export class NDTInspector {
         const uniq = [...new Set(defects.map((d) => d.title))];
         this.summaryEl.innerHTML =
           `<span class="ndt-pill warn">Metalurjik Bulgu (Boşluksuz)</span>` +
-          `<span>RT/UT hacimsel boşluk göstermiyor; ancak <strong>${esc(uniq.join(' • '))}</strong> gibi mikroyapısal yumuşama/değişimler için 2B Sertlik Grafiği ve Sanal Mikroskobu inceleyin.</span>`;
+          `<span><strong>İç hacimsel süreksizlik yok — mikroyapısal/korozyon riski metalografi ile incelenmeli</strong> (${esc(uniq.join(' • '))}). 2B Sertlik Grafiği ve Sanal Mikroskobu kontrol edin.</span>`;
       } else {
         this.summaryEl.innerHTML =
           `<span class="ndt-pill ok">RT &amp; UT Temiz</span>` +

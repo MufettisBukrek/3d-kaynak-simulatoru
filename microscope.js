@@ -61,14 +61,19 @@ export function getMicrostructureInfo(evalResult, zoneKey = 'cghaz') {
   const hasColdCrack = codes.has('cold_crack');
   const hasPorosity = codes.has('porosity') || codes.has('zn_vaporization');
   const hasSlagOxide = codes.has('slag') || codes.has('oxide_defect');
+  const pwht = p.pwht || 'NONE';
   const hasSensitization =
-    mat === 'AUSTENITIC_SS' && (heat > 1.25 || preheat > 120 || p.shielding === 'CO2_100' || hasHotCrack);
+    codes.has('sensitization') ||
+    (mat === 'AUSTENITIC_SS' && (heat > 1.25 || preheat > 120 || p.shielding === 'CO2_100' || pwht === 'TEMPER_650'));
   const hasSigma =
-    mat === 'DUPLEX_SS_2205' && (coolCode === 'slow' || heat > 1.45 || preheat > 155 || hasHotCrack);
+    codes.has('sigma_phase') ||
+    (mat === 'DUPLEX_SS_2205' && (coolCode === 'slow' || heat > 1.45 || preheat > 155 || pwht === 'TEMPER_650'));
   const hasExcessFerrite =
-    mat === 'DUPLEX_SS_2205' && (coolCode === 'very_fast' || heat < 0.45 || hasColdCrack);
+    codes.has('excess_ferrite') ||
+    (mat === 'DUPLEX_SS_2205' && (coolCode === 'very_fast' || heat < 0.45));
+  const isTemperedMartensite = mat === 'HIGH_CE_STEEL' && pwht === 'TEMPER_650';
   const isMartensitic =
-    mat === 'HIGH_CE_STEEL' && (coolCode === 'very_fast' || coolCode === 'fast' || peakHV >= 330 || hasColdCrack);
+    mat === 'HIGH_CE_STEEL' && !isTemperedMartensite && (coolCode === 'very_fast' || coolCode === 'fast' || peakHV >= 330 || hasColdCrack);
 
   // --- 1) KAYNAK METALİ / NZ ---
   if (zone === 'fz') {
@@ -104,14 +109,63 @@ export function getMicrostructureInfo(evalResult, zoneKey = 'cghaz') {
       const hasVoids = codes.has('dfw_microvoids');
       return {
         zone,
-        zoneLabel: 'Atomik Difüzyon Ara Yüzeyi (DFW)',
-        phaseTitle: hasVoids ? 'Eksik Kapanmış Difüzyon Hattı (Mikro Boşluklu)' : 'Bütünleşmiş Atomik Yayınma Sınırı',
-        line1: 'Vakum altında ergime sıcaklığı altında atomik yayınma ile temas sınırı boyunca taneler birleşti.',
+        zoneLabel: mat === 'TUNGSTEN_COPPER' ? 'Atomik Difüzyon Ara Yüzeyi (W–Cu DFW)' : 'Atomik Difüzyon Ara Yüzeyi (DFW)',
+        phaseTitle: hasVoids ? 'Eksik Kapanmış W–Cu Difüzyon Hattı (Mikro Boşluklu)' : 'Bütünleşmiş W–Cu Atomik Yayınma Sınırı',
+        line1: mat === 'TUNGSTEN_COPPER'
+          ? 'Üstte kızıl-turuncu Bakır (Cu) ve altta gri refrakter Tungsten (W) taneleri vakumda ergimeden atomik yayınmayla bağlandı.'
+          : 'Vakum altında ergime sıcaklığı altında atomik yayınma ile temas sınırı boyunca taneler birleşti.',
         line2: hasVoids
           ? 'Düşük sıcaklık, basınç veya süre nedeniyle ara yüzey boyunca koyu mikro boşluklar açık kaldı.'
           : 'Sıvı havuz oluşmadan ara yüzeydeki pürüzler kapandı ve homojen katı hal bağı sağlandı.',
         mode: 'dfw_interface',
         defects: { microvoids: hasVoids, coarse: codes.has('dfw_grain_growth') }
+      };
+    }
+
+    // Heterojen Ergitme Özel FZ Dalları (W–Cu, Çelik+Al, Karbon Çeliği + AISI 304)
+    if (mat === 'TUNGSTEN_COPPER') {
+      return {
+        zone,
+        zoneLabel: 'Kaynak Bölgesi — W–Cu Uyumsuz Bölge',
+        phaseTitle: isSS ? 'Mekanik Şok / Takım Kırılma Hasarlı W–Cu Ara Yüzeyi' : 'Karışmayan W–Cu Faz Ayrışması & Cu Buharlaşma Boşlukları',
+        line1: isSS
+          ? 'Gevrek refrakter Tungsten mekanik sürtünme/patlama şokuna dayanamayarak ara yüzeyde mikro çatlaklar oluşturdu.'
+          : 'Tungsten (3422 °C) katı kalırken Bakır (1085 °C / kaynama 2562 °C) buharlaşıp ayrıştı; sıvı çözünürlük yoktur!',
+        line2: 'W–Cu çiftinde ergitme veya mekanik şok yerine yalnızca vakumlu Difüzyon Kaynağı (DFW) kullanılmalıdır.',
+        mode: 'w_cu_unmixed'
+      };
+    }
+    if (mat === 'STEEL_AL_CLAD') {
+      return {
+        zone,
+        zoneLabel: 'Kaynak Metali — Çelik + Alüminyum Karışım Bölgesi',
+        phaseTitle: 'Kırılgan Fe₂Al₅ / FeAl₃ İntermetalik Faz (IMC) Plakaları & Çatlak',
+        line1: 'Sıvı demir ve alüminyum karıştığında iğnesel/plakalı çok sert ve cam gibi kırılgan Fe–Al IMC bileşikleri çökeldi.',
+        line2: 'Katılaşma gerilmesi altında IMC fazı boydan boya çatladı; bu çift için katı hal Patlamalı Kaynak (EXW) şarttır.',
+        mode: 'fe_al_imc'
+      };
+    }
+    if (mat === 'DISSIMILAR_CS_304') {
+      const dil = Number(evalResult.dilutionPct) || 26;
+      const isSchMart = dil > 36 || String(evalResult.schaefflerZone || '').includes('Martenzit') || hasColdCrack;
+      if (isSchMart) {
+        return {
+          zone,
+          zoneLabel: `Kaynak Metali — CS + AISI 304 (Seyrelme %${dil})`,
+          phaseTitle: 'Schaeffler–Bystram Kırılgan Martenzitik Dikiş (M / Ö+M)',
+          line1: `Yüksek seyrelme (%${dil}) veya düşük alaşımlı dolgu havuzun Cr/Ni oranını düşürüp iğnesel martenzit oluşturdu!`,
+          line2: 'Sert ve kırılgan martenzitik kaynak metali soğuk çatlak üretir; aşırı alaşımlı ER309L (23Cr–13Ni) ve %D ≤ %30 gerekir.',
+          mode: 'martensite',
+          defects: { coldCrack: true }
+        };
+      }
+      return {
+        zone,
+        zoneLabel: `Kaynak Metali — ER309L Geçiş Dikişi (Seyrelme %${dil})`,
+        phaseTitle: 'Östenit Matris + %5–10 İskeletsel δ-Ferrit (Güvenli Bölge)',
+        line1: 'ER309L (23Cr–13Ni) geçiş dolgusu ve kontrollü seyrelme bileşimi Schaeffler güvenli Ö + %5–10 δ-F penceresinde tuttu.',
+        line2: 'Östenit matris içindeki ince δ-ferrit adacıkları hem martenzitik soğuk çatlağı hem sıcak çatlağı önledi.',
+        mode: 'austenite_delta_ferrite'
       };
     }
     if (isSS && method === 'FRW') {
@@ -162,6 +216,16 @@ export function getMicrostructureInfo(evalResult, zoneKey = 'cghaz') {
       };
     }
     if (mat === 'HIGH_CE_STEEL') {
+      if (isTemperedMartensite) {
+        return {
+          zone,
+          zoneLabel: 'İri Taneli ITAB (CGHAZ — 650 °C Menevişlenmiş)',
+          phaseTitle: 'Temperlenmiş Martenzit (Ferrit + İnce Küresel Fe₃C)',
+          line1: '600–700 °C PWHT menevişlemesi kırılgan iğnesel HMT martenziti tok temperlenmiş martenzite dönüştürdü.',
+          line2: 'ITAB sertlik piki güvenli sınıra indi ve çentik darbe tokluğu belirgin biçimde yükseldi.',
+          mode: 'bainite_fp'
+        };
+      }
       if (isMartensitic) {
         return {
           zone,
@@ -200,6 +264,16 @@ export function getMicrostructureInfo(evalResult, zoneKey = 'cghaz') {
       };
     }
     if (mat === 'AL_2024_T6') {
+      if (pwht === 'T6_REAGE') {
+        return {
+          zone,
+          zoneLabel: 'ITAB (Al 2024-T6 — T6 Yeniden Yaşlandırılmış)',
+          phaseTitle: 'Yeniden Çözündürülüp İnce Dağıtılmış Uyumlu Al₂Cu (T6)',
+          line1: 'Çözeltiye alma (495 °C) + su verme + 190 °C yaşlandırma kabalaşmış çökeltileri yeniden ince ve homojen dağıttı.',
+          line2: 'ITAB overaging yumuşama çukuru belirgin biçimde toparlanarak ana metal sertliğine yaklaştı.',
+          mode: 'al_t6_bm'
+        };
+      }
       return {
         zone,
         zoneLabel: 'ITAB Overaging Bandı (Al 2024-T6)',
@@ -232,19 +306,61 @@ export function getMicrostructureInfo(evalResult, zoneKey = 'cghaz') {
       };
     }
     if (mat === 'FERRITIC_SS_430') {
-      const veryCoarse = heat > 0.80 || preheat > 120 || hasColdCrack;
+      const veryCoarse = heat > 0.80 || preheat > 120 || codes.has('grain_growth') || hasColdCrack;
       return {
         zone,
         zoneLabel: 'İri Taneli ITAB (Ferritik AISI 430)',
         phaseTitle: veryCoarse ? 'Aşırı Kabalaşmış İri Ferrit Taneleri' : 'Kontrollü Ferrit ITAB Taneleri',
         line1: veryCoarse
           ? 'Allotropik dönüşüm olmadığı için yüksek ısı girdisi ITAB\'da dev ferrit taneleri oluşturdu.'
-          : 'Düşük ısı girdisi ferrit tane kabalaşmasını sınırlı tutarak ani gevrek kırılma riskini azalttı.',
+          : 'Düşük ısı girdisi ferrit tane kabalaşmasını sınırlı tutarak ani gevrek kırılma riskini azaltı.',
         line2: veryCoarse
-          ? 'Bu iri taneler kaynak sonrası ısıl işlemle inceltilemez; parça dikiş kenarından gevrek kırılır.'
+          ? (pwht !== 'NONE'
+              ? 'PWHT UYARISI: α↔γ faz dönüşümü olmadığından seçilen ısıl işlem bu iri taneleri İNCELTEMEDİ; gevreklik sürüyor!'
+              : 'Bu iri taneler kaynak sonrası ısıl işlemle inceltilemez; parça dikiş kenarından gevrek kırılır.')
           : 'Saf Argon ve düşük enerji ile kontrollü ITAB elde edildi.',
         mode: 'ferritic_coarse',
         defects: { veryCoarse, coldCrack: hasColdCrack }
+      };
+    }
+    if (mat === 'TUNGSTEN_COPPER') {
+      const coarse = codes.has('dfw_grain_growth');
+      return {
+        zone,
+        zoneLabel: 'W–Cu Isıl Geçiş Bölgesi (Tungsten / Bakır)',
+        phaseTitle: coarse ? 'İrileşmiş Bakır & Refrakter Tungsten Geçişi' : 'Refrakter Poligonal Tungsten (W) + İkizlenmeli Bakır (Cu)',
+        line1: 'Sol/alt bölgede 3422 °C ergimeli sert poligonal Tungsten taneleri, sağ/üst bölgede yüksek iletkenlikli Bakır taneleri.',
+        line2: coarse
+          ? 'Aşırı DFW sıcaklığı/süresi bakır tarafında tane kabalaşmasına yol açtı; %55–72 T_erg idealdir.'
+          : 'Vakumlu DFW\'de lokal ark ITAB\'ı oluşmadan temiz çift fazlı geçiş korunur.',
+        mode: 'w_cu_bimetal',
+        defects: { coarse }
+      };
+    }
+    if (mat === 'STEEL_AL_CLAD') {
+      return {
+        zone,
+        zoneLabel: isSS && method === 'EXW' ? 'EXW Şok Deformasyon Bandı (Çelik / Al)' : 'Çelik – Alüminyum ITAB Geçişi',
+        phaseTitle: isSS && method === 'EXW' ? 'Şok Pekleşmeli Çelik & Alüminyum Sınır Taneleri' : 'Çelik ITAB + Alüminyum Termal Yumuşama Bandı',
+        line1: isSS && method === 'EXW'
+          ? 'Patlamalı çarpışma sınırına komşu çok dar bantta şok dalgasıyla pekleşmiş çelik ve alüminyum taneleri.'
+          : 'Çelik (1520 °C) ve Alüminyum (660 °C) sınırında şiddetli ısıl uyumsuzluk ve Fe–Al difüzyon reaksiyonu görülür.',
+        line2: 'Ergitme yerine EXW kullanıldığında geniş ısıl ITAB oluşmadan ana metal özellikleri korunur.',
+        mode: 'fe_al_bimetal'
+      };
+    }
+    if (mat === 'DISSIMILAR_CS_304') {
+      const csSens = heat > 1.35 || preheat > 160 || codes.has('sensitization');
+      return {
+        zone,
+        zoneLabel: 'Heterojen İri ITAB (Sol: Karbon Çeliği • Sağ: AISI 304)',
+        phaseTitle: csSens ? 'CS Sertleşmiş ITAB + 304 Sınırında Karbon Göçü / Cr₂₃C₆' : 'Sol: CS Beynitik ITAB • Sağ: Temiz İkizlenmeli 304 ITAB',
+        line1: 'Sol yarıda allotropik dönüşüm geçiren karbon çeliği ITAB\'ı; sağ yarıda YMK östenitik AISI 304 ITAB\'ı bir arada görülür.',
+        line2: csSens
+          ? 'Yüksek ısı/ön ısıtma karbon çeliğinden 304 tarafına karbon göçünü ve tane sınırlarında Cr₂₃C₆ çökelmesini tetikledi!'
+          : 'Kontrollü ısı girdisiyle CS tarafında aşırı martenzit, 304 tarafında ise Cr₂₃C₆ duyarlılaşması önlendi.',
+        mode: 'cs_304_bimetal',
+        defects: { sensitization: csSens }
       };
     }
     if (mat === 'COLD_WORKED_METAL' || mat === 'ASYM_COLD_WORKED') {
@@ -309,6 +425,16 @@ export function getMicrostructureInfo(evalResult, zoneKey = 'cghaz') {
       };
     }
     if (mat === 'AL_2024_T6') {
+      if (pwht === 'T6_REAGE') {
+        return {
+          zone,
+          zoneLabel: 'İnce ITAB (Al 2024-T6 — T6 Yeniden Yaşlandırılmış)',
+          phaseTitle: 'Toparlanmış Homojen İnce T6 (Al₂Cu) Çökelti Dağılımı',
+          line1: 'T6 yeniden yaşlandırma ısıl işlemi 250–380 °C bandındaki kaba çökeltileri çözüp ince uyumlu yapıyı geri kazandırdı.',
+          line2: 'Sertlik çukuru büyük ölçüde kapandığı için çekme dayanımı belirgin biçimde yükseldi.',
+          mode: 'al_t6_bm'
+        };
+      }
       return {
         zone,
         zoneLabel: 'İnce ITAB — En Zayıf Overaging Çukuru (Al 2024-T6)',
@@ -349,9 +475,46 @@ export function getMicrostructureInfo(evalResult, zoneKey = 'cghaz') {
         zoneLabel: 'İnce ITAB (Ferritik AISI 430)',
         phaseTitle: 'Orta Düzeyde Büyümüş Ferrit Taneleri',
         line1: 'Sıcaklık düştükçe tane kabalaşması azalır ancak ana metale göre hâlâ belirgin büyüme vardır.',
-        line2: '475 °C gevrekliğinden kaçınmak için ön ısıtma ve pasolar arası sıcaklık düşük tutulmalıdır.',
+        line2: pwht !== 'NONE'
+          ? 'Allotropik dönüşüm olmadığından uygulanan PWHT tane boyutunu küçültemez.'
+          : '475 °C gevrekliğinden kaçınmak için ön ısıtma ve pasolar arası sıcaklık düşük tutulmalıdır.',
         mode: 'ferritic_coarse',
         defects: { veryCoarse: false, coldCrack: false }
+      };
+    }
+    if (mat === 'TUNGSTEN_COPPER') {
+      return {
+        zone,
+        zoneLabel: 'Dış Geçiş Bölgesi (Tungsten W / Bakır Cu)',
+        phaseTitle: 'Üniform Vakum Fırını Bölgesi (Refrakter W + Tavlı Cu)',
+        line1: 'Tungsten taneleri yüksek sıcaklıkta kararlılığını korurken bakır fazı tavlama ikizleriyle gerilimsizleşti.',
+        line2: 'W (HMK refrakter) ve Cu (YMK iletken) karşılıklı çözünürlüğü olmayan iki ayrı saf metal fazıdır.',
+        mode: 'w_cu_bimetal',
+        defects: { coarse: codes.has('dfw_grain_growth') }
+      };
+    }
+    if (mat === 'STEEL_AL_CLAD') {
+      return {
+        zone,
+        zoneLabel: 'Dış Geçiş Bölgesi (Çelik / Alüminyum)',
+        phaseTitle: 'Etkilenmemiş Çelik (F+P) & Alüminyum Geçiş Sınırı',
+        line1: 'Ara yüzeyden uzaklaştıkça alt levhada ince ferrit-perlit çelik, üst levhada eşeksenli alüminyum dokusu görülür.',
+        line2: 'Katı hal EXW prosesinde ısıl yayılma çok sınırlı kaldığı için bu bölge ana metal özelliklerini korur.',
+        mode: 'fe_al_bimetal'
+      };
+    }
+    if (mat === 'DISSIMILAR_CS_304') {
+      const csSens = heat > 1.35 || preheat > 160 || codes.has('sensitization');
+      return {
+        zone,
+        zoneLabel: 'Heterojen İnce ITAB (Sol: CS Normalize • Sağ: 304 Geçiş)',
+        phaseTitle: csSens ? 'CS İnce Ferrit-Perlit • 304 Tarafında 450–850 °C Cr₂₃C₆ Ağı' : 'CS İnce Normalize Ferrit-Perlit • 304 Temiz Östenit',
+        line1: 'Sol karbon çeliği tarafında ince eşeksenli normalize taneler, sağ AISI 304 tarafında ikizlenmeli östenit görülür.',
+        line2: csSens
+          ? 'Yavaş soğuma sağdaki 304 tane sınırlarında Cr₂₃C₆ karbür ağı oluşturarak korozyon direncini düşürdü.'
+          : 'Düşük ısı girdisiyle 304 tarafında 450–850 °C duyarlılaşma bandı hızla geçildi.',
+        mode: 'cs_304_bimetal',
+        defects: { sensitization: csSens }
       };
     }
     return {
@@ -436,6 +599,38 @@ export function getMicrostructureInfo(evalResult, zoneKey = 'cghaz') {
       line1: 'Açık renkli eşeksenli α taneleri ile tane sınırlarına yerleşmiş koyu β fazından oluşan havacılık dokusu.',
       line2: 'Yüksek özgül dayanım ve kırılma tokluğu bu ince çift fazlı mikroyapıdan gelir.',
       mode: 'ti_bm'
+    };
+  }
+  if (mat === 'TUNGSTEN_COPPER') {
+    return {
+      zone,
+      zoneLabel: 'Heterojen Ana Metal Çifti (Tungsten W / Bakır Cu)',
+      phaseTitle: 'Sol/Alt: Poligonal Refrakter Tungsten (W) • Sağ/Üst: İkizlenmeli Bakır (Cu)',
+      line1: 'Yüksek sertlikli gri sinterlenmiş Tungsten (360 HV, T_erg 3422 °C) ile kızıl-turuncu iletken Bakır (95 HV, T_erg 1085 °C).',
+      line2: 'Karşılıklı sıvı çözünürlüğü olmayan refrakter–iletken çiftidir; vakum altında katı hal DFW ile birleştirilir.',
+      mode: 'w_cu_bimetal',
+      defects: { coarse: false }
+    };
+  }
+  if (mat === 'STEEL_AL_CLAD') {
+    return {
+      zone,
+      zoneLabel: 'Heterojen Ana Metal Çifti (Çelik + Alüminyum)',
+      phaseTitle: 'Sol/Alt: Ferrit+Perlit Çelik (165 HV) • Sağ/Üst: Eşeksenli Alüminyum (110 HV)',
+      line1: 'Sol yarıda perlit adacıklı yapı çeliği, sağ yarıda açık gümüşi eşeksenli alüminyum ana metal taneleri.',
+      line2: 'Büyük ergime sıcaklığı farkı ve kırılgan Fe–Al IMC riski nedeniyle katı hal EXW geçiş levhası olarak birleştirilir.',
+      mode: 'fe_al_bimetal'
+    };
+  }
+  if (mat === 'DISSIMILAR_CS_304') {
+    return {
+      zone,
+      zoneLabel: 'Heterojen Ana Metal Çifti (Karbon Çeliği + AISI 304)',
+      phaseTitle: 'Sol: Ferrit+Perlit Karbon Çeliği (155 HV) • Sağ: İkizlenmeli Östenit 304 (175 HV)',
+      line1: 'Sol yarıda HMK ferrit + koyu perlit kolonili karbon çeliği; sağ yarıda tavlama ikizli YMK AISI 304 paslanmaz çelik.',
+      line2: 'İki farklı alaşımın güvenli birleşmesi için ER309L (23Cr–13Ni) geçiş teli ve düşük seyrelme (%D ≤ %30) şarttır.',
+      mode: 'cs_304_bimetal',
+      defects: { sensitization: false }
     };
   }
   const highPearlite = mat === 'HIGH_CE_STEEL';
@@ -547,6 +742,24 @@ function drawMicrostructureCanvas(canvas, info, evalResult, mag = 200) {
       break;
     case 'ti_bm':
       drawTiAlphaBeta(ctx, S, rnd, scaleFactor);
+      break;
+    case 'w_cu_bimetal':
+      drawWCuBimetal(ctx, S, rnd, scaleFactor, Boolean(info.defects?.coarse));
+      break;
+    case 'w_cu_unmixed':
+      drawWCuUnmixed(ctx, S, rnd, scaleFactor);
+      break;
+    case 'fe_al_bimetal':
+      drawFeAlBimetal(ctx, S, rnd, scaleFactor);
+      break;
+    case 'fe_al_imc':
+      drawFeAlImc(ctx, S, rnd, scaleFactor);
+      break;
+    case 'cs_304_bimetal':
+      drawCs304Bimetal(ctx, S, rnd, scaleFactor, Boolean(info.defects?.sensitization));
+      break;
+    case 'austenite_delta_ferrite':
+      drawAusteniteDeltaFerrite(ctx, S, rnd, scaleFactor);
       break;
     default:
       drawFerritePearlite(ctx, S, rnd, Math.round(54 / scaleFactor), info.highPearlite ? 0.55 : 0.18, false);
@@ -1184,6 +1397,172 @@ function drawTiAlphaBeta(ctx, S, rnd, scaleFactor) {
   }, '#334155', 1.3);
 }
 
+function drawBimetalTag(ctx, S, leftTag, rightTag) {
+  const fs = Math.max(11, Math.round(S * 0.046));
+  ctx.save();
+  ctx.font = `800 ${fs}px "JetBrains Mono", Consolas, monospace`;
+  ctx.textBaseline = 'middle';
+  for (const [txt, x] of [[leftTag, S * 0.23], [rightTag, S * 0.77]]) {
+    const tw = ctx.measureText(txt).width + 12;
+    ctx.fillStyle = 'rgba(10, 15, 24, 0.78)';
+    ctx.fillRect(x - tw / 2, S * 0.22 - fs * 0.7, tw, fs * 1.4);
+    ctx.fillStyle = '#e2e8f0';
+    ctx.textAlign = 'center';
+    ctx.fillText(txt, x, S * 0.22);
+  }
+  ctx.restore();
+}
+
+function drawWCuBimetal(ctx, S, rnd, scaleFactor, coarse) {
+  const pts = jitterGridPoints(S, Math.max(12, Math.round((coarse ? 22 : 48) / scaleFactor)), rnd);
+  drawVoronoiCells(ctx, S, pts, (c, p) => {
+    const isCu = p.x >= S * 0.5;
+    c.fillStyle = shadeHex(isCu ? '#c97d4b' : '#6b7684', Math.round((p.r - 0.5) * 26));
+    c.fill();
+    if (isCu && p.r > 0.3) {
+      c.clip();
+      c.save();
+      c.translate(p.x, p.y);
+      c.rotate(p.angle);
+      c.fillStyle = 'rgba(120, 53, 15, 0.24)';
+      c.fillRect(-S * 0.25, -5, S * 0.5, 4.5);
+      c.restore();
+    }
+  }, '#27303d', 1.4);
+  ctx.strokeStyle = 'rgba(248, 250, 252, 0.7)';
+  ctx.setLineDash([5, 4]);
+  ctx.lineWidth = 1.8;
+  ctx.beginPath(); ctx.moveTo(S * 0.5, 0); ctx.lineTo(S * 0.5, S); ctx.stroke();
+  ctx.setLineDash([]);
+  drawBimetalTag(ctx, S, 'W (360 HV)', 'Cu (95 HV)');
+}
+
+function drawWCuUnmixed(ctx, S, rnd, scaleFactor) {
+  ctx.fillStyle = '#b97344';
+  ctx.fillRect(0, 0, S, S);
+  // Çözünmeden katı kalmış köşeli gri Tungsten blokları
+  for (let i = 0; i < 14; i++) {
+    const cx = S * (0.12 + rnd() * 0.76);
+    const cy = S * (0.12 + rnd() * 0.76);
+    const r = (14 + rnd() * 20) * scaleFactor;
+    ctx.fillStyle = shadeHex('#646f7d', Math.round((rnd() - 0.5) * 20));
+    ctx.beginPath();
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI * 2 + rnd() * 0.3;
+      const rr = r * (0.7 + rnd() * 0.4);
+      const px = cx + Math.cos(a) * rr;
+      const py = cy + Math.sin(a) * rr;
+      if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+  }
+  // Bakır buharlaşma gözenekleri + ayrışma çatlağı
+  for (let i = 0; i < 12; i++) {
+    ctx.fillStyle = '#090d16';
+    ctx.beginPath();
+    ctx.arc(S * (0.18 + rnd() * 0.64), S * (0.18 + rnd() * 0.64), (5 + rnd() * 8) * scaleFactor, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.strokeStyle = '#ef4444';
+  ctx.lineWidth = 2.6 * scaleFactor;
+  drawZigzagLine(ctx, S * 0.48, S * 0.08, S * 0.52, S * 0.92, 14, 10 * scaleFactor, rnd);
+}
+
+function drawFeAlBimetal(ctx, S, rnd, scaleFactor) {
+  const pts = jitterGridPoints(S, Math.max(14, Math.round(48 / scaleFactor)), rnd);
+  drawVoronoiCells(ctx, S, pts, (c, p) => {
+    const isAl = p.x >= S * 0.5;
+    if (isAl) {
+      c.fillStyle = shadeHex('#d8e0e8', Math.round((p.r - 0.5) * 18));
+      c.fill();
+    } else {
+      const isPearl = p.r < 0.24;
+      c.fillStyle = isPearl ? '#64748b' : shadeHex('#bfc9d4', Math.round((p.r - 0.5) * 18));
+      c.fill();
+    }
+  }, '#334155', 1.3);
+  ctx.strokeStyle = 'rgba(34, 211, 238, 0.75)';
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(S * 0.5, 0); ctx.lineTo(S * 0.5, S); ctx.stroke();
+  drawBimetalTag(ctx, S, 'Çelik', 'Al');
+}
+
+function drawFeAlImc(ctx, S, rnd, scaleFactor) {
+  ctx.fillStyle = '#aeb8c4';
+  ctx.fillRect(0, 0, S, S);
+  // Kırılgan bloklu/iğnesel Fe2Al5 - FeAl3 intermetalik plakalar
+  for (let i = 0; i < 36; i++) {
+    const x = rnd() * S;
+    const y = rnd() * S;
+    const len = (22 + rnd() * 32) * scaleFactor;
+    const w = (3.2 + rnd() * 4.5) * scaleFactor;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate((rnd() - 0.5) * 2.4);
+    ctx.fillStyle = i % 2 === 0 ? '#3b4252' : '#5b4b66';
+    ctx.fillRect(-len / 2, -w / 2, len, w);
+    ctx.restore();
+  }
+  ctx.strokeStyle = '#dc2626';
+  ctx.lineWidth = 3.2 * scaleFactor;
+  drawZigzagLine(ctx, S * 0.18, S * 0.2, S * 0.82, S * 0.8, 15, 11 * scaleFactor, rnd);
+}
+
+function drawCs304Bimetal(ctx, S, rnd, scaleFactor, sensitization) {
+  const pts = jitterGridPoints(S, Math.max(14, Math.round(44 / scaleFactor)), rnd);
+  drawVoronoiCells(ctx, S, pts, (c, p) => {
+    const is304 = p.x >= S * 0.5;
+    if (is304) {
+      c.fillStyle = shadeHex('#d3dbe4', Math.round((p.r - 0.5) * 22));
+      c.fill();
+      if (p.r > 0.28) {
+        c.clip();
+        c.save();
+        c.translate(p.x, p.y);
+        c.rotate(p.angle);
+        c.fillStyle = 'rgba(71, 85, 105, 0.22)';
+        c.fillRect(-S * 0.25, -8, S * 0.5, 5.5);
+        c.fillRect(-S * 0.25, 3, S * 0.5, 4.5);
+        c.restore();
+      }
+    } else {
+      const isPearl = p.r < 0.28;
+      c.fillStyle = isPearl ? '#5f6f82' : shadeHex('#c8d2dc', Math.round((p.r - 0.5) * 18));
+      c.fill();
+    }
+  }, sensitization ? '#7f1d1d' : '#334155', sensitization ? 2.6 : 1.35);
+  ctx.strokeStyle = '#fb923c';
+  ctx.setLineDash([6, 4]);
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(S * 0.5, 0); ctx.lineTo(S * 0.5, S); ctx.stroke();
+  ctx.setLineDash([]);
+  drawBimetalTag(ctx, S, 'CS', 'AISI 304');
+}
+
+function drawAusteniteDeltaFerrite(ctx, S, rnd, scaleFactor) {
+  const pts = jitterGridPoints(S, Math.max(12, Math.round(34 / scaleFactor)), rnd);
+  drawVoronoiCells(ctx, S, pts, (c, p) => {
+    c.fillStyle = shadeHex('#d2dae3', Math.round((p.r - 0.5) * 20));
+    c.fill();
+    c.clip();
+    // Östenit matris içinde %5-10 vermiküler/iskeletsel δ-ferrit şeritleri
+    c.strokeStyle = 'rgba(45, 62, 80, 0.72)';
+    c.lineWidth = 2.0 * scaleFactor;
+    for (let k = 0; k < 3; k++) {
+      const sx = p.x + (rnd() - 0.5) * S * 0.16;
+      const sy = p.y + (rnd() - 0.5) * S * 0.16;
+      c.beginPath();
+      c.moveTo(sx - 10 * scaleFactor, sy - 5 * scaleFactor);
+      c.quadraticCurveTo(sx, sy + 6 * scaleFactor, sx + 11 * scaleFactor, sy - 3 * scaleFactor);
+      c.stroke();
+    }
+  }, '#475569', 1.3);
+}
+
 function shadeHex(hex, delta) {
   const n = parseInt(hex.replace('#', ''), 16);
   const r = Math.max(0, Math.min(255, ((n >> 16) & 255) + delta));
@@ -1196,7 +1575,7 @@ function shadeHex(hex, delta) {
 // SANAL METALOGRAFİ MİKROSKOBU UI KONTROLCÜSÜ
 // ============================================================================
 export class VirtualMicroscope {
-  constructor({ panelEl, canvasEl, zoneLabelEl, phaseTitleEl, captionEl, closeBtn, magBtns, zoneBtns, toolbarEl }) {
+  constructor({ panelEl, canvasEl, zoneLabelEl, phaseTitleEl, captionEl, closeBtn, magBtns, zoneBtns, toolbarEl, onStateChange }) {
     this.panelEl = panelEl;
     this.canvasEl = canvasEl;
     this.zoneLabelEl = zoneLabelEl;
@@ -1206,6 +1585,7 @@ export class VirtualMicroscope {
     this.magBtns = magBtns || [];
     this.zoneBtns = zoneBtns || [];
     this.toolbarEl = toolbarEl;
+    this.onStateChange = typeof onStateChange === 'function' ? onStateChange : null;
 
     this.isOpen = false;
     this.zone = 'cghaz';
@@ -1246,12 +1626,14 @@ export class VirtualMicroscope {
     this.panelEl?.classList.remove('hidden');
     this._syncButtons();
     this.render();
+    this.onStateChange?.(true, this.zone);
   }
 
   close() {
     this.isOpen = false;
     this.panelEl?.classList.add('hidden');
     this._syncButtons();
+    this.onStateChange?.(false, this.zone);
   }
 
   toggle(zoneKey) {

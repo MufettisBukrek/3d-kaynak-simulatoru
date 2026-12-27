@@ -3,6 +3,17 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0b0f15" />
+  <meta name="description" content="14 kaynak yöntemi, 13 malzeme ve heterojen çift, 20 sınav vakası, 8 Arıza Dedektifi, sarf malzemeler, PWHT, canlı Schaeffler–Bystram ve CCT diyagramları, sanal Çekme/Charpy testi, NDT (RT/UT), optik metalografi mikroskobu ve FLIR termal kamera içeren etkileşimli 3B kaynak simülatörü." />
+  <meta property="og:title" content="3B Kaynak Teknolojileri Laboratuvarı &amp; Sınav Vaka Simülatörü" />
+  <meta property="og:description" content="Tarayıcı tabanlı 3B kaynak ve metalurji laboratuvarı: 14 yöntem, 20 sınav vakası, 8 Arıza Dedektifi, PWHT, Schaeffler/CCT diyagramları, sanal Çekme/Charpy testi, NDT (RT/UT), mikroskop ve FLIR termal kamera." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://mufettisbukrek.github.io/3d-kaynak-simulatoru/" />
+  <meta property="og:locale" content="tr_TR" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="3B Kaynak Teknolojileri Laboratuvarı &amp; Sınav Vaka Simülatörü" />
+  <meta name="twitter:description" content="14 yöntem, 20 sınav vakası, 8 Arıza Dedektifi, Schaeffler/CCT diyagramları, PWHT, sanal Çekme/Charpy testi, NDT ve FLIR termal kamera." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%231e293b'/%3E%3Cstop offset='100%25' stop-color='%230b0f15'/%3E%3C/linearGradient%3E%3CradialGradient id='arc' cx='50%25' cy='50%25' r='50%25'%3E%3Cstop offset='0%25' stop-color='%23ffffff'/%3E%3Cstop offset='40%25' stop-color='%23fb923c'/%3E%3Cstop offset='100%25' stop-color='%23f97316' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='url(%23g)' stroke='%23f97316' stroke-width='2.5'/%3E%3Cpath d='M16 20 C16 11 48 11 48 20 L50 40 C50 49 41 55 32 56 C23 55 14 49 14 40 Z' fill='%23171f2b' stroke='%2338bdf8' stroke-width='2.2'/%3E%3Crect x='20' y='23' width='24' height='11' rx='3.5' fill='%23090d14' stroke='%2322d3ee' stroke-width='1.8'/%3E%3Ccircle cx='32' cy='28.5' r='9' fill='url(%23arc)'/%3E%3Ccircle cx='32' cy='28.5' r='3.2' fill='%23ffffff'/%3E%3Cpath d='M25 44 L39 44 M28 49 L36 49' stroke='%2364748b' stroke-width='2' stroke-linecap='round'/%3E%3Cpath d='M48 14 L53 9 M52 21 L58 19 M16 14 L11 9' stroke='%23fb923c' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E" />
   <title>3B Kaynak Teknolojileri Laboratuvarı &amp; Sınav Vaka Simülatörü</title>
   <link rel="stylesheet" href="./style.css" />
   <script type="importmap">
@@ -75,51 +86,67 @@
     <div id="workspace-grid">
       <main id="left-stage">
         <!-- 3B SAHNE ALANI & CANLI TELEMETRİ ŞERİDİ -->
-        <section id="viewport-area" aria-label="3B Kaynak Sahnesi">
-          <div id="canvas-container"></div>
+        <div id="stage-viewport-wrap">
+          <section id="viewport-area" aria-label="3B Kaynak Sahnesi">
+            <div id="canvas-container"></div>
 
-          <!-- Üst Canlı Telemetri Şeridi -->
-          <div id="telemetry-strip" aria-live="polite">
-            <div class="telemetry-metrics">
-              <div class="metric-chip">
-                <span id="lbl-tel-heat" class="metric-label">ISI GİRDİSİ (E)</span>
-                <span id="tel-heat-input" class="metric-value cyan">0.80 kJ/mm</span>
+            <!-- Üst Canlı Telemetri Şeridi -->
+            <div id="telemetry-strip" aria-live="polite">
+              <div class="telemetry-metrics">
+                <div class="metric-chip">
+                  <span id="lbl-tel-heat" class="metric-label">ISI GİRDİSİ (E)</span>
+                  <span id="tel-heat-input" class="metric-value cyan">0.80 kJ/mm</span>
+                </div>
+                <div class="metric-chip">
+                  <span id="lbl-tel-pen" class="metric-label">NÜFUZİYET (D × G)</span>
+                  <span id="tel-penetration" class="metric-value orange">3.4 × 5.8 mm</span>
+                </div>
+                <div class="metric-chip">
+                  <span id="lbl-tel-haz" class="metric-label">ITAB (HAZ) GENİŞLİĞİ</span>
+                  <span id="tel-haz-width" class="metric-value">4.2 mm</span>
+                </div>
+                <div class="metric-chip">
+                  <span id="lbl-tel-cool" class="metric-label">SOĞUMA HIZI</span>
+                  <span id="tel-cooling" class="metric-value">Orta</span>
+                </div>
               </div>
-              <div class="metric-chip">
-                <span id="lbl-tel-pen" class="metric-label">NÜFUZİYET (D × G)</span>
-                <span id="tel-penetration" class="metric-value orange">3.4 × 5.8 mm</span>
-              </div>
-              <div class="metric-chip">
-                <span id="lbl-tel-haz" class="metric-label">ITAB (HAZ) GENİŞLİĞİ</span>
-                <span id="tel-haz-width" class="metric-value">4.2 mm</span>
-              </div>
-              <div class="metric-chip">
-                <span id="lbl-tel-cool" class="metric-label">SOĞUMA HIZI</span>
-                <span id="tel-cooling" class="metric-value">Orta</span>
+
+              <div class="telemetry-status">
+                <span id="tel-status-badge" class="status-badge badge-idle">HAZIR</span>
+                <div id="tel-defect-badges" class="defect-badges"></div>
               </div>
             </div>
 
-            <div class="telemetry-status">
-              <span id="tel-status-badge" class="status-badge badge-idle">HAZIR</span>
-              <div id="tel-defect-badges" class="defect-badges"></div>
-            </div>
-          </div>
-
-          <!-- FLIR TERMAL KAMERA SICAKLIK SKALASI (Sadece Termal IR Açıkken) -->
-          <div id="thermal-legend" class="thermal-legend hidden" aria-label="FLIR Sıcaklık Skalası">
-            <div class="thermal-legend-title">FLIR IR (°C)</div>
-            <div class="thermal-legend-body">
-              <div class="thermal-colorbar"></div>
-              <div class="thermal-ticks">
-                <span>1500+</span>
-                <span>1000</span>
-                <span>600</span>
-                <span>250</span>
-                <span>25 °C</span>
+            <!-- FLIR TERMAL KAMERA SICAKLIK SKALASI (Sadece Termal IR Açıkken) -->
+            <div id="thermal-legend" class="thermal-legend hidden" aria-label="FLIR Sıcaklık Skalası">
+              <div class="thermal-legend-title">FLIR IR (°C)</div>
+              <div class="thermal-legend-body">
+                <div class="thermal-colorbar"></div>
+                <div class="thermal-ticks">
+                  <span>1500+</span>
+                  <span>1000</span>
+                  <span>600</span>
+                  <span>250</span>
+                  <span>25 °C</span>
+                </div>
               </div>
+              <div id="thermal-legend-meta" class="thermal-legend-meta">T_ön: 0 °C</div>
             </div>
-            <div id="thermal-legend-meta" class="thermal-legend-meta">T_ön: 0 °C</div>
-          </div>
+
+            <!-- Alt Sol Kaynak İlerleme HUD Şeridi -->
+            <div id="viewport-hud-bottom">
+              <div class="progress-wrap">
+                <span id="weld-phase-label">Beklemede — Parametreleri seçip kaynağı başlatın</span>
+                <div id="weld-progress-bar">
+                  <div id="weld-progress-fill" style="width: 0%;"></div>
+                </div>
+              </div>
+              <div class="viewport-hint">Sol tık: Döndür • Tekerlek: Yakınlaştır • Sağ tık: Kaydır</div>
+              <button id="btn-touch-orbit-lock" class="touch-orbit-btn" type="button" aria-pressed="false" title="Sayfa kaydırma açık (3B döndürme kilitli) — 3B döndürmek için dokunun">
+                🔒 Kaydırma
+              </button>
+            </div>
+          </section>
 
           <!-- CANLI KESİT BÖLGE / MİKROSKOP ARAÇ ÇUBUĞU -->
           <div id="microscope-toolbar" class="microscope-toolbar hidden" role="toolbar" aria-label="Kesit Metalografi Bölgeleri">
@@ -147,18 +174,7 @@
             <div id="microscope-phase-title" class="microscope-phase-title">Mikroyapı</div>
             <div id="microscope-caption" class="microscope-caption"></div>
           </div>
-
-          <!-- Alt Sol Kaynak İlerleme HUD Şeridi -->
-          <div id="viewport-hud-bottom">
-            <div class="progress-wrap">
-              <span id="weld-phase-label">Beklemede — Parametreleri seçip kaynağı başlatın</span>
-              <div id="weld-progress-bar">
-                <div id="weld-progress-fill" style="width: 0%;"></div>
-              </div>
-            </div>
-            <div class="viewport-hint">Sol tık: Döndür • Tekerlek: Yakınlaştır • Sağ tık: Kaydır</div>
-          </div>
-        </section>
+        </div>
 
         <!-- ALT KATLANABİLİR PANEL: 2B SERTLİK-MESAFE GRAFİĞİ + ANALİZ ÖZETİ -->
         <section id="bottom-drawer" aria-label="Metalurjik Analiz ve Sertlik Profili">
@@ -207,7 +223,12 @@
           <!-- SINAV VAKA KARTI (Sadece Sınav Vaka Modunda Görünür) -->
           <section id="exam-panel" class="exam-card hidden" aria-label="Sınav Vaka Kartı">
             <div class="exam-card-head">
-              <span class="exam-kicker">SINAV VAKA GÖREVİ</span>
+              <div class="exam-kicker-row">
+                <span class="exam-kicker">SINAV VAKA GÖREVİ</span>
+                <button id="btn-reset-exam-progress" class="exam-reset-btn" type="button" title="Kayıtlı sınav ve arıza dedektifi skorlarını sıfırla">
+                  ↺ İlerlemeyi Sıfırla
+                </button>
+              </div>
               <div class="exam-nav">
                 <button id="btn-prev-case" class="icon-btn" type="button" title="Önceki Vaka">◀</button>
                 <select id="select-exam-case" aria-label="Sınav Vakası Seçimi"></select>
@@ -234,6 +255,9 @@
               </div>
               <div id="exam-rubric-list" class="rubric-list"></div>
               <div id="exam-feedback-text" class="exam-feedback"></div>
+              <button id="btn-compare-ideal" class="btn-exam-compare" type="button" title="Mevcut eğrinizi Ref A, vakanın ideal çözümünü B olarak sertlik grafiğinde üst üste kıyasla">
+                ⚖ İdeal Çözümle (A/B) Kıyasla
+              </button>
             </div>
           </section>
 
@@ -262,6 +286,8 @@
               <button id="btn-det-scope" class="det-tool-btn" type="button">🔬 Mikroskop</button>
               <button id="btn-det-ndt" class="det-tool-btn" type="button">📡 NDT (RT/UT)</button>
               <button id="btn-det-thermal" class="det-tool-btn" type="button">🔥 Termal IR</button>
+              <button id="btn-det-metallurgy" class="det-tool-btn" type="button">📈 Diyagramlar</button>
+              <button id="btn-det-mechtest" class="det-tool-btn" type="button">⚙ Mekanik Test</button>
             </div>
 
             <div class="detective-stage">
@@ -367,6 +393,12 @@
               </div>
               <input id="slider-preheat" type="range" min="0" max="400" step="10" value="0" />
             </div>
+
+            <div id="group-pwht" class="form-field">
+              <label for="select-pwht">PWHT (Kaynak Sonrası Isıl İşlem)</label>
+              <select id="select-pwht"></select>
+              <span id="pwht-hint" class="field-hint"></span>
+            </div>
           </section>
         </div>
 
@@ -385,10 +417,25 @@
             <button id="btn-open-ndt" class="btn-secondary btn-tool-ndt" type="button" title="Tahribatsız Muayene: Röntgen (RT) ve Ultrasonik (UT A-Scan)">
               📡 NDT (RT / UT)
             </button>
+            <button id="btn-open-metallurgy" class="btn-secondary btn-tool-met" type="button" title="İleri Metalurji Diyagramları: Canlı Schaeffler–Bystram &amp; CCT (Δt8/5)">
+              📈 Diyagramlar
+            </button>
+            <button id="btn-open-mechtest" class="btn-secondary btn-tool-mech" type="button" title="Sanal Tahribatlı Mekanik Test İstasyonu: Çekme &amp; Charpy Darbe">
+              ⚙ Mekanik Test
+            </button>
           </div>
         </div>
       </aside>
     </div>
+
+    <!-- YALNIZCA MOBİLDE (<= 900px) EKRAN ALTINA YAPIŞIK MİNİ KAYNAK BARI -->
+    <nav id="mobile-mini-bar" class="mobile-mini-bar" aria-label="Hızlı Mobil Kaynak Araçları">
+      <button id="btn-mini-start" class="mini-bar-btn mini-bar-primary" type="button">▶ Başlat</button>
+      <button id="btn-mini-section" class="mini-bar-btn" type="button" aria-pressed="false">◫ Kesit</button>
+      <button id="btn-mini-scope" class="mini-bar-btn" type="button" aria-pressed="false">🔬 Mikroskop</button>
+      <button id="btn-mini-ndt" class="mini-bar-btn" type="button">📡 NDT</button>
+      <button id="btn-mini-diagram" class="mini-bar-btn" type="button">📈 Diyagram</button>
+    </nav>
   </div>
 
   <!-- ======================================================================
@@ -410,7 +457,7 @@
         <div class="ndt-card">
           <div class="ndt-card-head">
             <span>1. RÖNTGEN (RT) RADYOGRAFİ FİLMİ</span>
-            <span class="ndt-card-sub">Negatif X-Işını • Tıklayarak probu taşıyın</span>
+            <span class="ndt-card-sub">Negatif X-Işını • Tıklayın veya sürükleyin</span>
           </div>
           <div class="ndt-canvas-wrap">
             <canvas id="ndt-rt-canvas"></canvas>
@@ -437,6 +484,100 @@
         </div>
         <div id="ndt-ut-readout" class="ndt-ut-readout ok"></div>
       </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       İLERİ METALURJİ DİYAGRAMLARI MODALI: SCHAEFFLER–BYSTRAM & CCT (Δt_8/5)
+       ====================================================================== -->
+  <div id="metallurgy-modal" class="ndt-modal hidden" role="dialog" aria-modal="true" aria-label="İleri Metalurji Diyagramları Schaeffler ve CCT">
+    <div class="ndt-dialog met-dialog">
+      <div class="ndt-header">
+        <div class="ndt-title-wrap">
+          <span class="accent-bar"></span>
+          <h2>İLERİ KAYNAK METALURJİSİ DİYAGRAMLARI — SCHAEFFLER–BYSTRAM &amp; CCT (Δt 8/5)</h2>
+        </div>
+        <button id="btn-close-metallurgy" class="scope-close-btn" type="button" title="Diyagram Panelini Kapat">✕</button>
+      </div>
+
+      <div class="met-tabs-bar" role="tablist" aria-label="Metalurji Diyagram Sekmeleri">
+        <button class="met-tab-btn active" type="button" role="tab" aria-selected="true" data-tab="schaeffler">
+          1. Canlı Schaeffler–Bystram (%D Seyrelme &amp; Faz)
+        </button>
+        <button class="met-tab-btn" type="button" role="tab" aria-selected="false" data-tab="cct">
+          2. Mini CCT / Sürekli Soğuma (Δt 8/5) &amp; PWHT
+        </button>
+      </div>
+
+      <div id="metallurgy-summary" class="ndt-summary"></div>
+
+      <div id="met-pane-schaeffler" class="ndt-card met-pane" role="tabpanel">
+        <div class="ndt-card-head">
+          <span>CANLI SCHAEFFLER–BYSTRAM FAZ &amp; SEYRELME (%D) DİYAGRAMI</span>
+          <span class="ndt-card-sub">Ana Metal • Dolgu Teli • %D Vektörü • Güvenli Ö + %5–10 δ-Ferrit</span>
+        </div>
+        <div class="met-canvas-wrap">
+          <canvas id="met-schaeffler-canvas"></canvas>
+        </div>
+      </div>
+
+      <div id="met-pane-cct" class="ndt-card met-pane hidden" role="tabpanel">
+        <div class="ndt-card-head">
+          <span>MİNİ CCT / SÜREKLİ SOĞUMA (T – log t) &amp; PWHT ÇEVRİMİ</span>
+          <span class="ndt-card-sub">Kritik Dönüşüm Burunları • Δt 8/5 Geçiş Süresi • Kesikli PWHT Adımı</span>
+        </div>
+        <div class="met-canvas-wrap">
+          <canvas id="met-cct-canvas"></canvas>
+        </div>
+      </div>
+
+      <div id="metallurgy-readout" class="ndt-ut-readout ok"></div>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       SANAL TAHRİBATLI MEKANİK TEST İSTASYONU: ÇEKME (σ–ε) & CHARPY DARBE
+       ====================================================================== -->
+  <div id="mechtest-modal" class="ndt-modal hidden" role="dialog" aria-modal="true" aria-label="Sanal Tahribatlı Mekanik Test İstasyonu Çekme ve Charpy">
+    <div class="ndt-dialog mech-dialog">
+      <div class="ndt-header">
+        <div class="ndt-title-wrap">
+          <span class="accent-bar"></span>
+          <h2>TAHRİBATLI MEKANİK TEST İSTASYONU — SANAL ÇEKME (σ–ε) &amp; CHARPY DARBE (J)</h2>
+        </div>
+        <div class="mech-header-actions">
+          <button id="btn-run-tensile" class="btn-run-tensile" type="button">
+            ▶ Çekme Testini Başlat
+          </button>
+          <button id="btn-close-mechtest" class="scope-close-btn" type="button" title="Mekanik Test Panelini Kapat">✕</button>
+        </div>
+      </div>
+
+      <div id="mechtest-summary" class="ndt-summary"></div>
+
+      <div class="ndt-grid">
+        <div class="ndt-card">
+          <div class="ndt-card-head">
+            <span>1. SANAL ÇEKME TESTİ &amp; GERİLME–UZAMA (σ–ε) EĞRİSİ</span>
+            <span class="ndt-card-sub">Enine Kaynaklı Numune • Kopma Yeri &amp; Modu</span>
+          </div>
+          <div class="mech-canvas-wrap">
+            <canvas id="mech-tensile-canvas"></canvas>
+          </div>
+        </div>
+
+        <div class="ndt-card">
+          <div class="ndt-card-head">
+            <span>2. CHARPY V-ÇENTİK DARBE TOKLUĞU (JOULE)</span>
+            <span class="ndt-card-sub">Ana Metal vs FZ vs ITAB • 27 J Sınırı • PWHT Etkisi</span>
+          </div>
+          <div class="mech-canvas-wrap">
+            <canvas id="mech-charpy-canvas"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div id="mechtest-readout" class="ndt-ut-readout ok"></div>
     </div>
   </div>
 

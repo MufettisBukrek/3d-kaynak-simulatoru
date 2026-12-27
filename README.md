@@ -1,6 +1,6 @@
 # 3B Kaynak Teknolojileri Laboratuvarı & Sınav Vaka Simülatörü
 
-Kaynak teknolojileri ve metalurji eğitimi için tarayıcı tabanlı, etkileşimli 3B simülatör. Kurulum gerektirmeden doğrudan modern tarayıcılarda çalışır; tüm kütüphaneler (`Three.js r170` ve `OrbitControls`) yerel olarak paketlenmiştir.
+Kaynak teknolojileri, kaynak metalurjisi ve tahribatlı/tahribatsız muayene eğitimi için tarayıcı tabanlı, etkileşimli 3B mühendislik simülatörü. Kurulum gerektirmeden doğrudan modern tarayıcılarda çalışır; tüm 3B kütüphaneler (`Three.js r170` ve `OrbitControls`) yerel olarak paketlenmiştir.
 
 ## Canlı Demo
 
@@ -10,19 +10,31 @@ Kaynak teknolojileri ve metalurji eğitimi için tarayıcı tabanlı, etkileşim
 
 - **14 Kaynak Yöntemi**
   - **Ergitme ve Direnç (10):** SMAW, TIG, MIG/MAG, PAW, FCAW, SAW, EBW, LBW, OAW, RSW
-  - **Katı Hal (4):** FSW (Sürtünme Karıştırma), EXW (Patlamalı Kaynak), FRW (Döner Sürtünme), DFW (Difüzyon Kaynağı)
+  - **Katı Hal — SSW (4):** FSW (Sürtünme Karıştırma), EXW (Patlamalı Kaynak), FRW (Döner Sürtünme), DFW (Vakum Difüzyon Kaynağı)
 - **13 Malzeme & Heterojen Çift**
-  - Yüksek ve düşük karbonlu çelikler, östenitik (AISI 304), dubleks (2205) ve ferritik (AISI 430) paslanmaz çelikler, Al 2024-T6, Ti-6Al-4V, pirinç, soğuk şekillendirilmiş (simetrik ve asimetrik %30 / %45) metaller, farklı metal çiftleri (Karbon Çeliği + AISI 304, Çelik + Alüminyum geçiş levhası, W–Cu).
-- **3 Çalışma Modu**
-  - **Serbest 3B Laboratuvar:** Akım/enerji, ilerleme hızı, ön ısıtma, kutuplama ve koruyucu ortam parametreleriyle canlı deneme ortamı.
-  - **Sınav Vaka Modu (20 Vaka / 2000 Puan):** Rubrik tabanlı otomatik değerlendirme ve metalurjik geri bildirim.
-  - **Arıza Dedektifi (8 Vaka / 800 Puan):** Adli metalurji senaryolarında 2 aşamalı teşhis (kök neden + çözüm).
-- **Gelişmiş Analiz ve Muayene Araçları**
-  - **Canlı Enine Kesit & 2B Sertlik–Mesafe (ITAB/HAZ) Grafiği:** A/B referans eğrisi sabitleme, asimetrik profil ve FSW "W" sertlik eğrisi desteği.
-  - **Sanal Optik Metalografi Mikroskobu:** Kesit yüzeyine tıklayarak veya araç çubuğundan `200× / 500×` büyütmeli prosedürel mikroyapı incelemesi.
-  - **Tahribatsız Muayene (NDT):** Röntgen (RT) negatif film görünümü ve `0–100 mm` interaktif problu Ultrasonik (UT A-Scan) osiloskop.
-  - **FLIR Termal Kamera (IR) Görünümü:** `25 °C – 1500+ °C` dinamik izoterm haritası.
-  - **Prosedürel Kaynak Sesi:** Harici ses dosyası olmadan Web Audio API ile 14 yönteme özgü sentez.
+  - Yüksek ve düşük karbonlu çelikler, östenitik (AISI 304), dubleks (2205) ve ferritik (AISI 430) paslanmaz çelikler, Al 2024-T6, Ti-6Al-4V, pirinç (Cu–Zn), soğuk şekillendirilmiş (simetrik ve asimetrik %30 / %45) metaller, heterojen çiftler (Karbon Çeliği + AISI 304, Çelik + Alüminyum geçiş levhası, W–Cu).
+- **Sarf Malzemeler, Örtü/Toz Tipleri & 3B Tungsten Geometrisi**
+  - **SMAW / SAW:** Bazik (E7018), Rutil (E6013) ve Selülozik (E6010) örtüler ile Bazik/Rutil tozaltı flaksları; 3B elektrot örtü rengi, cüruf kalınlığı ve sıçrama yoğunluğu farkları.
+  - **TIG / MIG / FCAW:** Malzemeye uygun ve uyumsuz dolgu telleri (ER70S-6, ER308L, ER309L aşırı alaşımlı geçiş teli, ER4043, ERTi-5 vb.).
+  - **TIG Tungsten Seçimi:** `1,6 mm` (sivri / DCEN), `2,4 mm` (yuvarlatılmış / AC) ve `4,0–6,4 mm` (künt / DCEP) 3B uç geometrisi; hatalı DCEP + ince tungsten seçiminde canlı uç erimesi ve havuzda tungsten kalıntısı.
+- **PWHT (Kaynak Sonrası Isıl İşlem) Motoru**
+  - `600–700 °C` Gerilim Giderme / Menevişleme, `T6 Yeniden Yaşlandırma` (Al 2024-T6) ve `Tam Tavlama` seçenekleri.
+  - Gerçek metalurjik tepkiler: Yüksek karbonlu çelikte martenzit menevişleme ve tokluk artışı, Al 2024-T6 overaging toparlanması, AISI 304 duyarlılaşma (Cr₂₃C₆) uyarısı, Dubleks 2205 σ (sigma) fazı riski ve Ferritik AISI 430 allotropik dönüşümsüzlük (iri tanelerin inceltilememesi) davranışı.
+- **Canlı İleri Metalurji Diyagramları**
+  - **Schaeffler–Bystram Diyagramı:** Ana metal(ler), dolgu teli ve canlı `%D` seyrelme vektörüyle `Cr_eş` / `Ni_eş` havuz noktası, güvenli `Ö + %5–10 δ-Ferrit` penceresi ve martenzit/sıcak çatlak sınırları.
+  - **Mini CCT / Sürekli Soğuma (`Δt 8/5`) & PWHT Çevrimi:** Kritik dönüşüm burunları (Martenzit `M_s`, Beynit/Perlit, Cr₂₃C₆, σ fazı, Al₂Cu overaging) ve kesikli PWHT ısıl işlem adımı.
+- **Sanal Tahribatlı Mekanik Test İstasyonu**
+  - **Enine Çekme Testi (`σ–ε`):** Canlı çekme ve kopma animasyonu, kopma yeri (Ana Metal / ITAB / Kaynak Dikişi) ve kırılma modu (sünek / gevrek), `R_m` (MPa) ve kopma uzaması (`%ε`).
+  - **Charpy V-Çentik Darbe Testi (Joule):** Ana Metal vs FZ vs ITAB darbe enerjisi kıyaslaması, `27 J` mühendislik eşiği ve PWHT öncesi/sonrası tokluk değişimi.
+- **2B ↔ 3B İmleç Senkronu, Mikroskop, NDT ve FLIR Termal**
+  - **2B Sertlik–Mesafe (ITAB/HAZ) Grafiği ↔ 3B Kesit Probu:** Grafikte imleç gezdirdikçe 3B canlı kesit yüzeyinde eşzamanlı prob halkası kayar; tıklanan bölge doğrudan Sanal Mikroskopta açılır. A/B referans eğrisi sabitleme ve sınav ideal çözüm kıyaslaması desteklenir.
+  - **Sanal Optik Metalografi Mikroskobu (`200× / 500×`):** 3B kesit yüzeyine tıklayarak veya araç çubuğundan prosedürel mikroyapı incelemesi.
+  - **Tahribatsız Muayene (NDT):** Negatif Röntgen (RT) filmi (tıklama ve dokunmatik parmakla sürükleme destekli) + senkronize `0–100 mm` Ultrasonik (UT A-Scan) osiloskop.
+  - **FLIR Termal Kamera (IR):** `25 °C – 1500+ °C` Ironbow izoterm haritası (Rosenthal hareketli kaynak, RSW punta, FRW sürtünme düzlemi, DFW vakum fırını ve EXW tam genişlikli şok cephesi).
+  - **Prosedürel Kaynak Sesi:** Harici ses dosyası olmadan Web Audio API ile 14 yönteme özgü gerçek zamanlı ses sentezi.
+- **3 Çalışma Modu & Mobil/Dizüstü Uyumlu Arayüz**
+  - **Serbest 3B Laboratuvar**, **Sınav Vaka Modu (20 Vaka / 2000 Puan + İdeal A/B Kıyaslama)** ve **Arıza Dedektifi (8 Adli Metalurji Vakası / 800 Puan)**.
+  - Masaüstü (`1920×1080`), dizüstü (`1366×768`) ve mobil (`390×844`) ekranlara uyarlanmış HUD, yapışık Mobil Mini Kaynak Barı ve tek parmakla sayfa kaydırma için 3B döndürme/kaydırma kilidi.
 
 ## Yerel Çalıştırma
 
@@ -38,6 +50,7 @@ Ardından tarayıcıda `http://localhost:8000` adresini açın.
 
 ```text
 ├── .nojekyll
+├── LICENSE
 ├── README.md
 ├── index.html
 ├── style.css
@@ -48,7 +61,13 @@ Ardından tarayıcıda `http://localhost:8000` adresini açın.
 ├── audio.js
 ├── microscope.js
 ├── ndt.js
+├── metallurgy.js
+├── mechtest.js
 └── lib/
     ├── three.module.min.js
     └── OrbitControls.js
 ```
+
+## Lisans
+
+Bu proje [MIT Lisansı](./LICENSE) altında lisanslanmıştır.

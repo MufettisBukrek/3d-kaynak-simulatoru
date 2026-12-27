@@ -302,6 +302,11 @@ export class WeldingAudioEngine {
       src.connect(hp);
       hp.connect(g);
       g.connect(out);
+      src.onended = () => {
+        try { src.disconnect(); } catch (_) { /* yoksay */ }
+        try { hp.disconnect(); } catch (_) { /* yoksay */ }
+        try { g.disconnect(); } catch (_) { /* yoksay */ }
+      };
       src.start(now, Math.random() * 1.5, dur + 0.01);
     } catch (_) { /* yoksay */ }
   }
