@@ -351,13 +351,13 @@ if (scene) {
 function populateStaticSelects() {
   els.selMethod.innerHTML = '';
   const grpFusion = document.createElement('optgroup');
-  grpFusion.label = 'Ergitme Kaynağı Yöntemleri (10)';
   const grpSolid = document.createElement('optgroup');
-  grpSolid.label = 'Katı Hal Kaynağı Yöntemleri — SSW (4)';
   Object.values(METHODS).forEach((m) => {
     const opt = option(m.id, `${m.shortName} — ${m.code}`);
     (m.solidState ? grpSolid : grpFusion).appendChild(opt);
   });
+  grpFusion.label = `Ergitme & Direnç Kaynağı Yöntemleri (${grpFusion.children.length})`;
+  grpSolid.label = `Katı Hal Kaynağı Yöntemleri — SSW (${grpSolid.children.length})`;
   if (grpFusion.children.length) els.selMethod.appendChild(grpFusion);
   if (grpSolid.children.length) els.selMethod.appendChild(grpSolid);
 
@@ -423,10 +423,10 @@ const CONSUMABLE_LABELS = {
 
 function rebuildConsumableSelect(methodId, materialId, shieldingId, { resetToDefault = false } = {}) {
   const m = METHODS[methodId] || METHODS.SMAW;
-  const isSS = Boolean(m.solidState);
-  const list = isSS ? [] : getConsumablesForMethod(methodId);
+  const hasCustomUI = Boolean(m.solidState || m.hideArcControls);
+  const list = hasCustomUI ? [] : getConsumablesForMethod(methodId);
   const showCons = list.length > 0;
-  const showTung = !isSS && methodId === 'TIG';
+  const showTung = !hasCustomUI && methodId === 'TIG';
 
   els.groupConsumable?.classList.toggle('hidden', !showCons);
   els.groupTungsten?.classList.toggle('hidden', !showTung);
@@ -479,7 +479,9 @@ function applyMethod(methodId, { resetDefaults }) {
   const prevM = prevMethodId ? METHODS[prevMethodId] : null;
   const m = METHODS[methodId] || METHODS.SMAW;
   const isSS = Boolean(m.solidState);
-  const modeSwitched = Boolean(prevM && (Boolean(prevM.solidState) !== isSS || (isSS && prevM.id !== m.id)));
+  const hasCustomUI = Boolean(m.solidState || m.hideArcControls);
+  const prevCustomUI = Boolean(prevM && (prevM.solidState || prevM.hideArcControls));
+  const modeSwitched = Boolean(prevM && (prevCustomUI !== hasCustomUI || (hasCustomUI && prevM.id !== m.id)));
 
   rebuildMethodDependentSelects(m);
   const pRange = m.preheatRange || DEFAULT_PREHEAT_RANGE;
@@ -503,18 +505,18 @@ function applyMethod(methodId, { resetDefaults }) {
     els.selPwht.value = 'NONE';
   }
 
-  // Dinamik sağ panel: Katı hal modunda kutuplama/gaz gizlenir, kaydırıcı etiketleri uyarlanır
-  els.groupPolarity?.classList.toggle('hidden', isSS);
-  els.groupShielding?.classList.toggle('hidden', isSS);
+  // Dinamik sağ panel: Katı hal veya elektriksiz özel yöntemlerde (CW/HPW/TW) kutuplama/gaz gizlenir, kaydırıcı etiketleri uyarlanır
+  els.groupPolarity?.classList.toggle('hidden', hasCustomUI);
+  els.groupShielding?.classList.toggle('hidden', hasCustomUI);
   if (els.ssBanner) {
-    els.ssBanner.classList.toggle('hidden', !isSS);
-    els.ssBanner.textContent = isSS && m.controls?.banner ? m.controls.banner : '';
+    els.ssBanner.classList.toggle('hidden', !hasCustomUI);
+    els.ssBanner.textContent = hasCustomUI && m.controls?.banner ? m.controls.banner : '';
   }
 
-  const showSlider3 = !isSS || m.usesSlider3 !== false;
+  const showSlider3 = !hasCustomUI || m.usesSlider3 !== false;
   els.groupPreheat?.classList.toggle('hidden', !showSlider3);
 
-  if (isSS && m.controls) {
+  if (hasCustomUI && m.controls) {
     if (els.labelCurrent) els.labelCurrent.textContent = m.controls.current.label;
     if (els.labelSpeed) els.labelSpeed.textContent = m.controls.speed.label;
     if (els.unitSpeed) els.unitSpeed.textContent = m.controls.speed.unit;
@@ -533,7 +535,7 @@ function applyMethod(methodId, { resetDefaults }) {
 }
 
 function refreshPolarityField(m) {
-  const disabled = !m.usesPolarity || Boolean(m.solidState);
+  const disabled = !m.usesPolarity || Boolean(m.solidState || m.hideArcControls);
   els.groupPolarity.classList.toggle('disabled-field', disabled);
   els.selPolarity.disabled = disabled || state.welding;
 }
@@ -583,7 +585,10 @@ const LAB_THICKNESS_MM = {
   FSW: 5,
   EXW: 10,
   FRW: 24,
-  DFW: 12
+  DFW: 12,
+  CW: 4,
+  HPW: 18,
+  TW: 36
 };
 
 function readParams() {
@@ -592,7 +597,7 @@ function readParams() {
   }
   const c = state.mode === 'exam' ? currentCase() : null;
   const method = els.selMethod.value;
-  const hasCons = !METHODS[method]?.solidState && getConsumablesForMethod(method).length > 0;
+  const hasCons = !METHODS[method]?.solidState && !METHODS[method]?.hideArcControls && getConsumablesForMethod(method).length > 0;
   return {
     method,
     material: c ? c.material : els.selMaterial.value,
@@ -613,7 +618,7 @@ function readParams() {
 // ---------------------------------------------------------------------------
 function renderReadouts(p) {
   const m = METHODS[p.method];
-  if (m?.solidState && m.controls) {
+  if ((m?.solidState || m?.hideArcControls) && m.controls) {
     els.valCurrent.textContent = fmt(p.current, m.controls.current.decimals ?? 0);
     els.unitCurrent.textContent = m.controls.current.unit;
     els.valSpeed.textContent = fmt(p.speed, m.controls.speed.decimals ?? 1);
@@ -763,7 +768,35 @@ function renderTelemetry(ev, phase = 'preview') {
       els.telPen.textContent = `%${sm.bondPct} Bağ • ${sm.pressureMPa} MPa`;
       els.telHaz.textContent = `${fmt(ev.hazWidthMm, 2)} mm (Üniform)`;
       els.telCool.textContent = `Vakum • ${sm.holdMin} dk`;
+    } else if (sm.type === 'CW') {
+      if (els.lblTelHeat) els.lblTelHeat.textContent = 'ISI GİRDİSİ (DIŞ ISI YOK)';
+      if (els.lblTelPen) els.lblTelPen.textContent = 'EZİLME / PRES BASINCI';
+      if (els.lblTelHaz) els.lblTelHaz.textContent = 'ITAB (HAZ) GENİŞLİĞİ';
+      if (els.lblTelCool) els.lblTelCool.textContent = 'YÜZEY TEMİZLİĞİ';
+      els.telHeat.textContent = `E ≈ ${fmt(ev.heatInputKjMm, 2)} kJ/mm (~${sm.peakTempC} °C)`;
+      els.telPen.textContent = `%${sm.deformationPct} • ${sm.pressureMPa} MPa`;
+      els.telHaz.textContent = `0.0 mm (ITAB Yok)`;
+      els.telCool.textContent = `%${sm.cleanlinessPct} (Fırçalı)`;
+    } else if (sm.type === 'HPW') {
+      if (els.lblTelHeat) els.lblTelHeat.textContent = 'ISITMA SICAKLIĞI';
+      if (els.lblTelPen) els.lblTelPen.textContent = 'YIĞILMA / ŞİŞKİNLİK';
+      if (els.lblTelHaz) els.lblTelHaz.textContent = 'DRX + ITAB GENİŞLİĞİ';
+      if (els.lblTelCool) els.lblTelCool.textContent = 'PRES SÜRESİ';
+      els.telHeat.textContent = `%${sm.tempPctTm} T_erg (~${sm.tempC} °C)`;
+      els.telPen.textContent = `${sm.pressureMPa} MPa • ${fmt(sm.upsetCollarMm, 1)} mm`;
+      els.telHaz.textContent = `${fmt(ev.hazWidthMm, 1)} mm`;
+      els.telCool.textContent = `${sm.holdSec} sn (Katı Hal)`;
     }
+  } else if (ev.isThermit && ev.thermitMetrics) {
+    const tm = ev.thermitMetrics;
+    if (els.lblTelHeat) els.lblTelHeat.textContent = 'TEPKİME / ISI GİRDİSİ';
+    if (els.lblTelPen) els.lblTelPen.textContent = 'TERMİT ŞARJI / KALIP';
+    if (els.lblTelHaz) els.lblTelHaz.textContent = 'GENİŞ DÖKÜM ITAB';
+    if (els.lblTelCool) els.lblTelCool.textContent = 'SOĞUMA / ÖN ISITMA';
+    els.telHeat.textContent = `~${tm.reactionTempC} °C • ${fmt(ev.heatInputKjMm, 2)} kJ/mm`;
+    els.telPen.textContent = `%${tm.chargePct} • ${tm.gapMm} mm aralık`;
+    els.telHaz.textContent = `${fmt(ev.hazWidthMm, 1)} mm`;
+    els.telCool.textContent = `${ev.coolingRate.class} • ${Math.round(ev.params.preheat)} °C`;
   } else {
     if (els.lblTelHeat) els.lblTelHeat.textContent = 'ISI GİRDİSİ (E)';
     if (els.lblTelPen) els.lblTelPen.textContent = 'NÜFUZİYET (D × G)';
@@ -810,8 +843,20 @@ function renderAnalysis(ev) {
     } else if (sm.type === 'DFW') {
       html += `<li>DFW Vakum Fırını: <strong>%${sm.tempPctTm} T_erg (~${sm.tempC} °C) • ${sm.pressureMPa} MPa • ${sm.holdMin} dk</strong></li>`;
       html += `<li>Atomik Yayınma: <strong>%${sm.bondPct} ara yüzey kapanması</strong> • Geçiş bandı ${fmt(ev.hazWidthMm, 2)} mm (Lokal ITAB yok)</li>`;
+    } else if (sm.type === 'CW') {
+      html += `<li>CW Parametreleri: <strong>%${sm.deformationPct} ezilme • ${sm.pressureMPa} MPa pres • %${sm.cleanlinessPct} yüzey temizliği</strong></li>`;
+      html += `<li>Termal Durum: <strong>E ≈ ${fmt(ev.heatInputKjMm, 2)} kJ/mm (~${sm.peakTempC} °C) • ITAB = 0 mm</strong> (Soğuk çapak: ${fmt(sm.flashMm, 1)} mm)</li>`;
+    } else if (sm.type === 'HPW') {
+      html += `<li>HPW Parametreleri: <strong>%${sm.tempPctTm} T_erg (~${sm.tempC} °C) • ${sm.pressureMPa} MPa yığılma • ${sm.holdSec} sn</strong></li>`;
+      html += `<li>Sıcak Yığılma: <strong>Simetrik şişkinlik ${fmt(sm.upsetCollarMm, 1)} mm</strong> • DRX + ITAB: ${fmt(ev.hazWidthMm, 2)} mm</li>`;
     }
     html += `<li>Sertlik Profili: <strong>Pik ${hs.peakHV ?? '—'} HV</strong> • <strong>Min ${hs.minHV ?? '—'} HV</strong> — ${esc(hs.annotationText || '')}</li>`;
+  } else if (ev.isThermit && ev.thermitMetrics) {
+    const tm = ev.thermitMetrics;
+    html += `<li>Tepkime: <strong>Fe₂O₃ + 2Al → 2Fe + Al₂O₃ + Isı (~${tm.reactionTempC} °C)</strong> • E = <strong>${fmt(ev.heatInputKjMm, 2)} kJ/mm</strong></li>`;
+    html += `<li>Kalıp &amp; Şarj: <strong>%${tm.chargePct} şarj • ${tm.gapMm} mm kalıp aralığı</strong> (dolum oranı: ${tm.fillRatio}) • Ön ısıtma: <strong>${Math.round(ev.params.preheat)} °C</strong></li>`;
+    html += `<li>Geniş ITAB &amp; Soğuma: <strong>${fmt(ev.hazWidthMm, 1)} mm</strong> • ${esc(ev.coolingRate.class)} (${fmt(ev.coolingRate.valueCPerSec, 1)} °C/s)</li>`;
+    html += `<li>Sertlik: AM ${hs.baseHV ?? '—'} HV • Pik ${hs.peakHV ?? '—'} HV • Min ${hs.minHV ?? '—'} HV — ${esc(hs.annotationText || '')}</li>`;
   } else {
     const extraPower =
       m?.visualType === 'arc' && ev.voltage
@@ -977,8 +1022,8 @@ function renderThermalLegendMeta(ev) {
     els.thermalLegend.dataset.mode = sc.mode;
   }
   if (els.thermalTicks?.length === 5) {
-    const roundTick = (v) => Math.round(v / 10) * 10;
-    const span = Math.max(100, sc.tMax - sc.tAmb);
+    const span = Math.max(10, sc.tMax - sc.tAmb);
+    const roundTick = (v) => (span < 100 ? Math.round(v) : Math.round(v / 10) * 10);
     const vals = [
       `${sc.tMax} °C`,
       `${roundTick(sc.tAmb + span * 0.75)}`,
@@ -991,7 +1036,11 @@ function renderThermalLegendMeta(ev) {
     });
   }
   if (!els.thermalLegendMeta) return;
-  if (ev.isSolidState) {
+  if (ev.params?.method === 'CW') {
+    els.thermalLegendMeta.textContent = `Oda Sıc. • E ≈ 0 (ITAB Yok)`;
+  } else if (ev.params?.method === 'TW') {
+    els.thermalLegendMeta.textContent = `Termit ~${sc.tMax} °C • T_ön: ${ev.params.preheat} °C`;
+  } else if (ev.isSolidState) {
     els.thermalLegendMeta.textContent = `Katı Hal • < ${sc.tm} °C`;
   } else if (sc.keyhole) {
     els.thermalLegendMeta.textContent = `Keyhole • T_ön: ${ev.params.preheat} °C`;

@@ -175,7 +175,10 @@ export function drawHardnessChart(canvas, evaluationResult, refA = null) {
     (materialId === 'DISSIMILAR_CS_304' && (evaluationResult.dilutionPct ?? 0) > 36) ||
     (materialId === 'DUPLEX_SS_2205' && summary.peakHV >= 315) ||
     (zones.mode === 'exw' && evaluationResult.solidStateMetrics?.interfaceState === 'imc') ||
-    (zones.mode === 'dfw' && evaluationResult.solidStateMetrics?.hasGrainGrowth);
+    (zones.mode === 'dfw' && evaluationResult.solidStateMetrics?.hasGrainGrowth) ||
+    (zones.mode === 'cw' && evaluationResult.solidStateMetrics?.hasKissingBond) ||
+    (zones.mode === 'hpw' && (evaluationResult.solidStateMetrics?.hasOxide || evaluationResult.solidStateMetrics?.hasGrainGrowth)) ||
+    (zones.mode === 'tw' && summary.peakHV >= 340);
 
   // Üst Bölge Etiketi Çizici
   const drawZoneLabel = (xStart, xStop, label, color, shortLabel = null) => {
@@ -223,7 +226,7 @@ export function drawHardnessChart(canvas, evaluationResult, refA = null) {
     drawZoneLabel(xNzR, xTmazR, 'TMAZ', '#c084fc', 'TMAZ');
     drawZoneLabel(xTmazR, xHazR, 'HAZ', '#22d3ee', 'HAZ');
     drawZoneLabel(xHazR, xEnd, 'ANA METAL', '#94a3b8', 'BM');
-  } else if (zones.mode === 'exw' || zones.mode === 'frw' || zones.mode === 'dfw') {
+  } else if (zones.mode === 'exw' || zones.mode === 'frw' || zones.mode === 'dfw' || zones.mode === 'cw' || zones.mode === 'hpw' || zones.mode === 'tw') {
     const xHazL = xScale(zones.hazLeftMm);
     const xFzL = xScale(zones.fzLeftMm);
     const xFzR = xScale(zones.fzRightMm);
@@ -232,23 +235,26 @@ export function drawHardnessChart(canvas, evaluationResult, refA = null) {
     const isExw = zones.mode === 'exw';
     const isFrw = zones.mode === 'frw';
     const isDfw = zones.mode === 'dfw';
+    const isCw = zones.mode === 'cw';
+    const isHpw = zones.mode === 'hpw';
+    const isTw = zones.mode === 'tw';
 
     ctx.fillStyle = 'rgba(100, 116, 139, 0.08)';
     ctx.fillRect(pad.left, pad.top, Math.max(0, xHazL - pad.left), plotH);
 
-    ctx.fillStyle = isDfw ? 'rgba(168, 85, 247, 0.09)' : 'rgba(6, 182, 212, 0.12)';
+    ctx.fillStyle = isDfw ? 'rgba(168, 85, 247, 0.09)' : isCw ? 'rgba(56, 189, 248, 0.10)' : isTw ? 'rgba(249, 115, 22, 0.11)' : 'rgba(6, 182, 212, 0.12)';
     ctx.fillRect(xHazL, pad.top, Math.max(0, xFzL - xHazL), plotH);
 
     ctx.fillStyle = isCriticalPeak
       ? 'rgba(239, 68, 68, 0.20)'
       : isDfw
       ? 'rgba(168, 85, 247, 0.18)'
-      : isExw
+      : isExw || isCw
       ? 'rgba(34, 211, 238, 0.18)'
       : 'rgba(249, 115, 22, 0.16)';
     ctx.fillRect(xFzL, pad.top, Math.max(0, xFzR - xFzL), plotH);
 
-    ctx.fillStyle = isDfw ? 'rgba(168, 85, 247, 0.09)' : 'rgba(6, 182, 212, 0.12)';
+    ctx.fillStyle = isDfw ? 'rgba(168, 85, 247, 0.09)' : isCw ? 'rgba(56, 189, 248, 0.10)' : isTw ? 'rgba(249, 115, 22, 0.11)' : 'rgba(6, 182, 212, 0.12)';
     ctx.fillRect(xFzR, pad.top, Math.max(0, xHazR - xFzR), plotH);
 
     ctx.fillStyle = 'rgba(203, 213, 225, 0.06)';
@@ -256,13 +262,13 @@ export function drawHardnessChart(canvas, evaluationResult, refA = null) {
 
     const leftLbl = isFrw ? 'SOL MİL (BM)' : (zones.leftZoneName || 'ALT / SOL');
     const rightLbl = isFrw ? 'SAĞ MİL (BM)' : (zones.rightZoneName || 'ÜST / SAĞ');
-    const sideBandLbl = isExw ? 'DEFORM.' : isDfw ? 'GEÇİŞ' : 'DAR ITAB';
-    const centerLbl = isExw ? 'ARA YÜZEY' : isDfw ? 'DİFÜZYON' : 'TMAZ';
+    const sideBandLbl = isExw ? 'DEFORM.' : isCw ? 'PEKLEŞME (ITAB YOK)' : isDfw ? 'GEÇİŞ' : isTw ? 'GENİŞ ITAB' : isHpw ? 'DRX/ITAB' : 'DAR ITAB';
+    const centerLbl = isExw || isCw ? 'ARA YÜZEY' : isDfw ? 'DİFÜZYON' : isTw ? 'DÖKÜM FZ' : isHpw ? 'DRX / S. YIĞILMA' : 'TMAZ';
 
     drawZoneLabel(pad.left, xHazL, leftLbl, '#cbd5e1', isFrw ? 'SOL' : leftLbl.split(' ')[0]);
-    drawZoneLabel(xHazL, xFzL, sideBandLbl, isDfw ? '#c084fc' : '#22d3ee', isFrw ? 'ITAB' : sideBandLbl);
-    drawZoneLabel(xFzL, xFzR, centerLbl, isCriticalPeak ? '#f87171' : isDfw ? '#d8b4fe' : '#fbbf24', isDfw ? 'DFW' : isExw ? 'ARA' : 'TMAZ');
-    drawZoneLabel(xFzR, xHazR, sideBandLbl, isDfw ? '#c084fc' : '#22d3ee', isFrw ? 'ITAB' : sideBandLbl);
+    drawZoneLabel(pad.left === xHazL ? xHazL : xHazL, xFzL, sideBandLbl, isDfw ? '#c084fc' : isTw ? '#fb923c' : '#22d3ee', isCw ? 'PEKL.' : isTw ? 'ITAB' : isFrw ? 'ITAB' : sideBandLbl.split(' ')[0]);
+    drawZoneLabel(xFzL, xFzR, centerLbl, isCriticalPeak ? '#f87171' : isDfw ? '#d8b4fe' : '#fbbf24', isDfw ? 'DFW' : isExw || isCw ? 'ARA' : isTw ? 'FZ' : isHpw ? 'DRX' : 'TMAZ');
+    drawZoneLabel(xFzR, xHazR, sideBandLbl, isDfw ? '#c084fc' : isTw ? '#fb923c' : '#22d3ee', isCw ? 'PEKL.' : isTw ? 'ITAB' : isFrw ? 'ITAB' : sideBandLbl.split(' ')[0]);
     drawZoneLabel(xHazR, xEnd, rightLbl, '#e2e8f0', isFrw ? 'SAĞ' : rightLbl.split(' ')[0]);
   } else if (isBilateral) {
     const xHazL = xScale(zones.hazLeftMm);
@@ -496,6 +502,12 @@ export function drawHardnessChart(canvas, evaluationResult, refA = null) {
       ? !(materialId === 'AL_2024_T6' || materialId === 'COLD_WORKED_METAL' || materialId === 'ASYM_COLD_WORKED')
       : zones.mode === 'exw'
       ? evaluationResult.solidStateMetrics?.interfaceState !== 'flat'
+      : zones.mode === 'cw'
+      ? !evaluationResult.solidStateMetrics?.hasKissingBond
+      : zones.mode === 'hpw'
+      ? !(evaluationResult.solidStateMetrics?.hasOxide || evaluationResult.solidStateMetrics?.hasGrainGrowth || ['AL_2024_T6', 'COLD_WORKED_METAL', 'ASYM_COLD_WORKED', 'BRASS_CUZN'].includes(materialId))
+      : zones.mode === 'tw'
+      ? true
       : zones.mode === 'dfw'
       ? Boolean(evaluationResult.solidStateMetrics?.hasGrainGrowth)
       : zones.mode === 'frw'
@@ -718,6 +730,12 @@ export function drawHardnessChart(canvas, evaluationResult, refA = null) {
     ctx.fillText('← Alt Levha (−mm)  |  Dalgalı Ara Yüzey (0)  |  Üst Levha (+mm) →', pad.left + plotW / 2, height - 2);
   } else if (zones.mode === 'frw') {
     ctx.fillText('← Sol Mil (−mm)  |  Sürtünme Hattı (0)  |  Sağ Mil (+mm) →', pad.left + plotW / 2, height - 2);
+  } else if (zones.mode === 'cw') {
+    ctx.fillText('← Sol Parça (−mm)  |  Soğuk Pekleşme Arayüzü (ITAB Yok)  |  Sağ Parça (+mm) →', pad.left + plotW / 2, height - 2);
+  } else if (zones.mode === 'hpw') {
+    ctx.fillText('← Sol Parça (−mm)  |  Sıcak Yığılma DRX Arayüzü (0)  |  Sağ Parça (+mm) →', pad.left + plotW / 2, height - 2);
+  } else if (zones.mode === 'tw') {
+    ctx.fillText('← Sol Ray / Profil (−mm)  |  Termit Döküm FZ (0)  |  Sağ Ray / Profil (+mm) →', pad.left + plotW / 2, height - 2);
   } else if (zones.mode === 'dfw') {
     ctx.fillText('← Alt/Sol Blok (−mm)  |  Difüzyon Ara Yüzeyi (0)  |  Üst/Sağ Blok (+mm) →', pad.left + plotW / 2, height - 2);
   } else if (isBilateral) {

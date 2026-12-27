@@ -93,7 +93,8 @@ const DEFECT_COLORS = {
   tunnel_void: '#22d3ee', kissing_bond: '#f87171', fsw_overheat: '#f59e0b', excessive_flash: '#fb923c', fsw_tool_limit: '#ef4444',
   exw_weak_bond: '#fbbf24', exw_imc_pockets: '#ef4444', exw_brittle_fracture: '#ef4444',
   frw_cold_bond: '#ef4444', frw_excess_flash: '#f59e0b', frw_unsuitable: '#ef4444',
-  dfw_microvoids: '#38bdf8', dfw_grain_growth: '#ef4444', dfw_excess_deform: '#f59e0b'
+  dfw_microvoids: '#38bdf8', dfw_grain_growth: '#ef4444', dfw_excess_deform: '#f59e0b',
+  shrinkage_cavity: '#38bdf8'
 };
 
 // ---------------------------------------------------------------------------
@@ -231,7 +232,23 @@ export function computeThermalScale(ev) {
   let tMax;
   let mode;
   let keyhole = false;
-  if (isSS) {
+  if (method === 'CW') {
+    const defPct = clamp(Number(ev.solidStateMetrics?.deformationPct ?? p.current) || 65, 15, 90);
+    tMax = Math.round(clamp(36 + (defPct / 80) * 14, 35, 52));
+    mode = 'cw';
+    return { tMax, tAmb: T_AMBIENT, tBase: T_AMBIENT, mode, keyhole: false, tm };
+  } else if (method === 'HPW') {
+    const hpwC = Number(ev.solidStateMetrics?.tempC) || Math.round(tm * 0.78);
+    tMax = Math.round(clamp(hpwC, 380, 1180) / 10) * 10;
+    mode = 'hpw';
+    return { tMax, tAmb: T_AMBIENT, tBase: T_AMBIENT, mode, keyhole: false, tm };
+  } else if (method === 'TW') {
+    const twC = Number(ev.thermitMetrics?.reactionTempC) || 2680;
+    tMax = Math.round(clamp(twC, 2600, 2750) / 10) * 10;
+    mode = 'tw';
+    const preTw = Math.max(T_AMBIENT, Number(p.preheat) || 0);
+    return { tMax, tAmb: T_AMBIENT, tBase: Math.min(preTw, tMax * 0.35), mode, keyhole: false, tm };
+  } else if (isSS) {
     if (method === 'EXW') {
       tMax = clamp(tm * 0.62, 380, 1100);
       mode = 'exw';
@@ -979,6 +996,30 @@ export class WeldScene3D {
         this.sectionProbe.position.set(x, yC, 0.035);
         this._probeLine.rotation.set(0, 0, 0);
         this._probeLine.scale.set(1, R * 2.15, 1);
+      } else if (this.ssType === 'CW') {
+        const H = this._ssGeoCache?.H || 0.42;
+        const maxMm = Math.max(1, Math.abs(zones.maxDistanceMm || 5));
+        const x = clamp((mm / maxMm) * 2.8, -2.8, 2.8);
+        this.sectionProbe.rotation.set(0, 0, 0);
+        this.sectionProbe.position.set(x, 0, 0.035);
+        this._probeLine.rotation.set(0, 0, 0);
+        this._probeLine.scale.set(1, H * 1.9, 1);
+      } else if (this.ssType === 'HPW') {
+        const R = this._ssGeoCache?.R || 0.46;
+        const yC = this._ssGeoCache?.yC ?? 0.14;
+        const maxMm = Math.max(1, Math.abs(zones.maxDistanceMm || 8));
+        const x = clamp((mm / maxMm) * 2.8, -2.8, 2.8);
+        this.sectionProbe.rotation.set(0, 0, 0);
+        this.sectionProbe.position.set(x, yC, 0.035);
+        this._probeLine.rotation.set(0, 0, 0);
+        this._probeLine.scale.set(1, R * 2.2, 1);
+      } else if (this.ssType === 'TW') {
+        const maxMm = Math.max(1, Math.abs(zones.maxDistanceMm || 35));
+        const x = clamp((mm / maxMm) * 3.2, -3.2, 3.2);
+        this.sectionProbe.rotation.set(0, 0, 0);
+        this.sectionProbe.position.set(x, 0.05, 0.04);
+        this._probeLine.rotation.set(0, 0, 0);
+        this._probeLine.scale.set(1, 1.45, 1);
       }
       this.sectionProbe.visible = true;
       return;
@@ -1442,10 +1483,16 @@ export class WeldScene3D {
     if (this._thermalOn) this._updateThermalUniforms();
   }
 
+  _isCustomRig(ev) {
+    if (!ev) return false;
+    const h = ev.visualHints || {};
+    return Boolean(ev.isSolidState || h.solidState || ev.isThermit || h.customRig || ev.params?.method === 'TW');
+  }
+
   _applyConfig(ev) {
     this.ev = ev;
     const h = (this.hints = ev.visualHints || {});
-    if (ev.isSolidState || h.solidState) {
+    if (this._isCustomRig(ev)) {
       this._applySolidStateConfig(ev);
       return;
     }
@@ -2120,6 +2167,14 @@ export class WeldScene3D {
       }
       if (this.ssGroups.DFW?.userData?.upperPress) {
         this.ssGroups.DFW.userData.upperPress.visible = !this.sectionOn;
+      }
+      if (this.ssGroups.HPW?.userData?.coilGrp) {
+        this.ssGroups.HPW.userData.coilGrp.visible = !this.sectionOn && (!this.hasWeld || !!this.weld);
+      }
+      if (this.ssGroups.TW?.userData) {
+        const twu = this.ssGroups.TW.userData;
+        if (twu.crucible) twu.crucible.visible = !this.sectionOn;
+        if (twu.pourStream && this.sectionOn) twu.pourStream.visible = false;
       }
       return;
     }
@@ -2824,7 +2879,7 @@ export class WeldScene3D {
     if (!this.ev) return Promise.resolve({ cancelled: true });
     this._resetWeldVisuals();
     if (this.isSolidState) {
-      const ssDur = { FSW: 5.2, EXW: 3.4, FRW: 5.0, DFW: 4.8 }[this.ssType] || 4.8;
+      const ssDur = { FSW: 5.2, EXW: 3.4, FRW: 5.0, DFW: 4.8, CW: 4.0, HPW: 5.2, TW: 6.2 }[this.ssType] || 4.8;
       this._lastFollowX = this.torchX;
       return new Promise((resolve) => {
         this.weld = { t: 0, duration: ssDur, rsw: false, solidState: true, onProgress, resolve };
@@ -2859,8 +2914,11 @@ export class WeldScene3D {
         this.reachX = WELD_X1 + 0.02;
         this._coolT0 = this.time;
         this._coolDuration = clamp((this.coolTime || 2.4) * 2.2, 4.2, 6.8);
-        this._thEndSourceX = this.ssType === 'FRW' || this.ssType === 'DFW' ? 0 : this.torchX;
+        this._thEndSourceX = ['FRW', 'DFW', 'CW', 'HPW', 'TW'].includes(this.ssType) ? 0 : this.torchX;
         this._applySolidStateProgress(1, true);
+        if (this.ssType === 'TW') {
+          this._notifySlagState({ ready: true });
+        }
         if (this.sectionOn) this._drawSolidStateSection();
       } else {
         this._coolT0 = null;
@@ -3279,6 +3337,9 @@ export class WeldScene3D {
         if (this.ssType === 'EXW') return [new THREE.Vector3(x + 1.8, 1.35, 3.2), new THREE.Vector3(x, 0.12, 0)];
         if (this.ssType === 'FRW') return [new THREE.Vector3(1.1, 0.95, 2.5), new THREE.Vector3(0, 0.08, 0)];
         if (this.ssType === 'DFW') return [new THREE.Vector3(2.4, 1.0, 2.6), new THREE.Vector3(0, 0.0, 0)];
+        if (this.ssType === 'CW') return [new THREE.Vector3(1.2, 1.0, 2.9), new THREE.Vector3(0, 0.05, 0)];
+        if (this.ssType === 'HPW') return [new THREE.Vector3(1.2, 0.95, 2.8), new THREE.Vector3(0, 0.12, 0)];
+        if (this.ssType === 'TW') return [new THREE.Vector3(1.5, 1.55, 3.8), new THREE.Vector3(0, 0.45, 0)];
       }
       if (name === 'section') {
         const halfFov = THREE.MathUtils.degToRad(this.camera.fov / 2);
@@ -3302,6 +3363,9 @@ export class WeldScene3D {
       }
       if (this.ssType === 'DFW') return [new THREE.Vector3(5.2 * ovScale, 3.5 * ovScale, 6.2 * ovScale), new THREE.Vector3(0, 0.05, 0)];
       if (this.ssType === 'FRW') return [new THREE.Vector3(5.4 * ovScale, 3.4 * ovScale, 6.8 * ovScale), new THREE.Vector3(0, 0.05, 0)];
+      if (this.ssType === 'CW') return [new THREE.Vector3(5.0 * ovScale, 3.2 * ovScale, 6.6 * ovScale), new THREE.Vector3(0, 0.05, 0)];
+      if (this.ssType === 'HPW') return [new THREE.Vector3(5.2 * ovScale, 3.3 * ovScale, 6.8 * ovScale), new THREE.Vector3(0, 0.12, 0)];
+      if (this.ssType === 'TW') return [new THREE.Vector3(5.8 * ovScale, 4.1 * ovScale, 7.8 * ovScale), new THREE.Vector3(0, 0.38, 0)];
       return [new THREE.Vector3(5.8 * ovScale, 4.3 * ovScale, 7.1 * ovScale), new THREE.Vector3(0, -0.15, 0)];
     }
     if (name === 'arc') {
@@ -3447,6 +3511,8 @@ export class WeldScene3D {
     if (!this.isSolidState) {
       this._updateCooling(dt);
       this._updateParticles(dt);
+    } else if (this.ssType === 'TW') {
+      this._updateParticles(dt);
     }
     this._updateSlagFx(dt);
     this._updateDistortion(dt);
@@ -3495,7 +3561,14 @@ export class WeldScene3D {
   }
 
   _computeTargetDistortion() {
-    if (this._distMode === 'off' || this.sectionOn || this.isSolidState || this.layout === 'lap' || !this.ev) {
+    if (
+      this._distMode === 'off' ||
+      this.sectionOn ||
+      this.isSolidState ||
+      this.layout === 'lap' ||
+      !this.ev ||
+      ['CW', 'HPW', 'TW'].includes(this.ev.params?.method)
+    ) {
       return 0;
     }
     if (!this.weld && !this.hasWeld) return 0;
@@ -3650,11 +3723,15 @@ export class WeldScene3D {
 
   _resetSlagState() {
     if (this.slagBroken) this.slagBroken.fill(0);
+    this._twSlagChipped = false;
     this._slagReach = 0;
     this._slagWaveActive = false;
     this._slagWaveTimer = 0;
     this._hammerAnim = null;
     if (this.chipHammer) this.chipHammer.visible = false;
+    if (this.ssGroups?.TW?.userData?.twSlagCap) {
+      this.ssGroups.TW.userData.twSlagCap.visible = false;
+    }
     if (this._debris) {
       this._debris.life.fill(0);
       const zeroM = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -3674,6 +3751,21 @@ export class WeldScene3D {
 
   _syncSlagVisibility() {
     if (!this.slagSegs) return;
+    const isTw = this.isSolidState && this.ssType === 'TW';
+    if (isTw) {
+      for (let sIdx = 0; sIdx < SLAG_SEGS; sIdx++) {
+        if (this.slagSegs[sIdx]) {
+          this.slagSegs[sIdx].count = 0;
+          this.slagSegs[sIdx].visible = false;
+        }
+        if (this.slagHitboxes?.[sIdx]) this.slagHitboxes[sIdx].visible = false;
+      }
+      const cap = this.ssGroups?.TW?.userData?.twSlagCap;
+      if (cap && this.hasWeld && !this.weld) {
+        cap.visible = !this._twSlagChipped;
+      }
+      return;
+    }
     const hasSlag = !this.isSolidState && this.layout !== 'lap' && Boolean(this.hints?.hasSlag);
     const clickable = hasSlag && !this.sectionOn && this.hasWeld && !this.weld;
     const reach = this._slagReach || 0;
@@ -3711,6 +3803,9 @@ export class WeldScene3D {
   }
 
   getRemainingSlagCount() {
+    if (this.isSolidState && this.ssType === 'TW') {
+      return this._twSlagChipped ? 0 : 1;
+    }
     if (!this.slagBroken || this.isSolidState || this.layout === 'lap' || !this.hints?.hasSlag) return 0;
     let rem = 0;
     for (let i = 0; i < SLAG_SEGS; i++) if (!this.slagBroken[i]) rem++;
@@ -3718,6 +3813,9 @@ export class WeldScene3D {
   }
 
   canChipSlag() {
+    if (this.isSolidState && this.ssType === 'TW') {
+      return !this.sectionOn && !this.weld && this.hasWeld && !this._twSlagChipped;
+    }
     if (this.isSolidState || this.layout === 'lap') return false;
     if (!this.hints?.hasSlag && !SLAG_STYLES.has(this.style)) return false;
     if (!this.hints?.hasSlag) return false;
@@ -3726,6 +3824,16 @@ export class WeldScene3D {
   }
 
   getSlagStatus() {
+    if (this.isSolidState && this.ssType === 'TW') {
+      const rem = this._twSlagChipped ? 0 : 1;
+      return {
+        hasSlag: true,
+        canChip: this.canChipSlag(),
+        total: 1,
+        remaining: rem,
+        broken: rem ? 0 : 1
+      };
+    }
     const hasSlag = !this.isSolidState && this.layout !== 'lap' && Boolean(this.hints?.hasSlag);
     const remaining = hasSlag ? this.getRemainingSlagCount() : 0;
     const broken = hasSlag ? SLAG_SEGS - remaining : 0;
@@ -3738,7 +3846,25 @@ export class WeldScene3D {
     };
   }
 
+  chipTwSlag() {
+    if (!(this.isSolidState && this.ssType === 'TW' && this.canChipSlag())) return false;
+    this._twSlagChipped = true;
+    const cap = this.ssGroups?.TW?.userData?.twSlagCap;
+    if (cap) cap.visible = false;
+    this._sectionDirty = true;
+    if (this.chipHammer) {
+      this.chipHammer.position.set(0, 0.72, 0.25);
+      this.chipHammer.visible = true;
+      this._hammerAnim = { t: 0, dur: 0.28, x: 0 };
+    }
+    this._emitImpactSparks(new THREE.Vector3(0, 0.72, 0));
+    this._spawnSlagDebris(-0.55, 0.55, 0.70);
+    this._notifySlagState({ chipped: true, segmentIndex: 0, x: 0 });
+    return true;
+  }
+
   chipSlagSegment(segIdx, hitPoint = null) {
+    if (this.isSolidState && this.ssType === 'TW') return this.chipTwSlag();
     if (!this.canChipSlag()) return false;
     const idx = clamp(Math.floor(segIdx), 0, SLAG_SEGS - 1);
     if (this.slagBroken[idx]) return false;
@@ -3948,6 +4074,13 @@ export class WeldScene3D {
         -((e.clientY - rect.top) / rect.height) * 2 + 1
       );
       this._raycaster.setFromCamera(ndc, this.camera);
+      if (this.isSolidState && this.ssType === 'TW') {
+        const cap = this.ssGroups?.TW?.userData?.twSlagCap;
+        if (cap && cap.visible && this._raycaster.intersectObject(cap, false).length) {
+          this.chipTwSlag();
+        }
+        return;
+      }
       const targets = [];
       for (let i = 0; i < SLAG_SEGS; i++) {
         if (!this.slagBroken[i] && this.slagHitboxes?.[i]?.visible) {
@@ -4147,6 +4280,20 @@ export class WeldScene3D {
       const u = this.ssGroups.DFW.userData;
       [u.botBlock, u.topBlock].forEach((m) => m && out.push(m));
     }
+    if (this.ssGroups?.CW) {
+      const u = this.ssGroups.CW.userData;
+      [u.barL, u.barR, u.coldFlash].forEach((m) => m && out.push(m));
+    }
+    if (this.ssGroups?.HPW) {
+      const u = this.ssGroups.HPW.userData;
+      [u.barL, u.barR, u.upsetCollar].forEach((m) => m && out.push(m));
+    }
+    if (this.ssGroups?.TW) {
+      const u = this.ssGroups.TW.userData;
+      pushTree(u.railL);
+      pushTree(u.railR);
+      [u.castCollar, u.twSlagCap, u.pourStream, u.moldBack, u.moldFront].forEach((m) => m && out.push(m));
+    }
     return out;
   }
 
@@ -4177,7 +4324,7 @@ export class WeldScene3D {
     const spotMode = !isSS && this.layout === 'lap';
     this.thermalU.uSpotMode.value = spotMode ? 1.0 : 0.0;
     this.thermalU.uUniformMode.value = isSS && this.ssType === 'DFW' ? 1.0 : 0.0;
-    this.thermalU.uFrwMode.value = isSS && this.ssType === 'FRW' ? 1.0 : 0.0;
+    this.thermalU.uFrwMode.value = isSS && ['FRW', 'CW', 'HPW', 'TW'].includes(this.ssType) ? 1.0 : 0.0;
     this.thermalU.uExwMode.value = isSS && this.ssType === 'EXW' ? 1.0 : 0.0;
 
     let activity = 0;
@@ -4198,6 +4345,23 @@ export class WeldScene3D {
           if (hVal > maxSpot) maxSpot = hVal;
         }
         this._thLive = sc.tBase + (sc.tMax - sc.tBase) * maxSpot;
+      } else if (this.ssType === 'CW') {
+        srcX = 0;
+        const cwAct = clamp((prog - 0.15) / 0.65, 0, 1);
+        activity = 0.34 * cwAct; // Mavi/mor hafif plastik deformasyon skalası
+        this._thLive = sc.tBase + (sc.tMax - sc.tBase) * cwAct;
+      } else if (this.ssType === 'HPW') {
+        srcX = 0;
+        activity = prog < 0.78
+          ? 0.96 * easeInOut(clamp(prog / 0.45, 0, 1))
+          : 0.96 * (1 - clamp((prog - 0.78) / 0.22, 0, 1) * 0.25);
+        this._thLive = sc.tBase + (sc.tMax - sc.tBase) * activity;
+      } else if (this.ssType === 'TW') {
+        srcX = 0;
+        activity = prog < 0.62
+          ? 0.99 * easeInOut(clamp(prog / 0.22, 0, 1))
+          : 0.99 * (1 - clamp((prog - 0.62) / 0.38, 0, 1) * 0.22);
+        this._thLive = sc.tBase + (sc.tMax - sc.tBase) * activity;
       } else if (isSS && this.ssType === 'FRW') {
         srcX = 0;
         activity = prog < 0.65
@@ -4214,15 +4378,18 @@ export class WeldScene3D {
         const ramp = clamp(prog / 0.045, 0, 1);
         activity = (isSS ? 0.96 : 0.99) * ramp;
       }
-      if (!spotMode) this._thLive = sc.tBase + (sc.tMax - sc.tBase) * activity;
+      if (!spotMode && !['CW', 'HPW', 'TW'].includes(this.ssType)) {
+        this._thLive = sc.tBase + (sc.tMax - sc.tBase) * activity;
+      }
     } else if (this.hasWeld) {
       const cf = this._getPostWeldCoolFrac();
       // Beyaz -> sarı -> turuncu -> magenta/mor -> lacivert/mavi -> ortam/ön ısıtma
       const decay = cf >= 1 ? 0 : Math.exp(-3.2 * cf) * (1 - cf);
-      activity = (isSS ? 0.95 : 0.98) * decay;
+      const isCw = this.ssType === 'CW';
+      activity = isCw ? 0.34 * decay : (isSS ? 0.95 : 0.98) * decay;
       coolSpread = cf * 0.75;
       endSeam = clamp(0.75 * (1 - cf * 0.5), 0, 0.75);
-      srcX = this._thEndSourceX ?? (isSS && (this.ssType === 'FRW' || this.ssType === 'DFW') ? 0 : WELD_X1);
+      srcX = this._thEndSourceX ?? (isSS && ['FRW', 'DFW', 'CW', 'HPW', 'TW'].includes(this.ssType) ? 0 : WELD_X1);
       if (spotMode) {
         const arr = this.thermalU.uSpotHeats.value;
         let maxSpot = 0;
@@ -4235,7 +4402,7 @@ export class WeldScene3D {
         activity = maxSpot > 0.002 ? 0.98 : 0;
         this._thLive = sc.tBase + (sc.tMax - sc.tBase) * maxSpot;
       } else {
-        this._thLive = sc.tBase + (sc.tMax - sc.tBase) * activity;
+        this._thLive = isCw ? sc.tBase + (sc.tMax - sc.tBase) * decay : sc.tBase + (sc.tMax - sc.tBase) * activity;
       }
     } else {
       // Kaynak başlamadan önce (progress === 0): soğuk ortam / ön ısıtma baz tonu
@@ -4467,6 +4634,32 @@ export class WeldScene3D {
         if (dx <= tmazW + hazW * 1.15) return 'fghaz';
         return 'bm';
       }
+      if (this.ssType === 'CW') {
+        const H = gc.H || 0.42;
+        if (Math.abs(pt.x) > 3.2 || Math.abs(pt.y) > H + 0.35) return null;
+        const dx = Math.abs(pt.x);
+        if (dx <= 0.28) return 'fz';
+        if (dx <= 0.72) return 'cghaz';
+        return 'bm';
+      }
+      if (this.ssType === 'HPW') {
+        const R = gc.R || 0.46;
+        const yC = gc.yC ?? 0.14;
+        if (Math.abs(pt.x) > 3.2 || Math.abs(pt.y - yC) > R + 0.42) return null;
+        const dx = Math.abs(pt.x);
+        if (dx <= 0.26) return 'fz';
+        if (dx <= 0.68) return 'cghaz';
+        if (dx <= 1.15) return 'fghaz';
+        return 'bm';
+      }
+      if (this.ssType === 'TW') {
+        if (Math.abs(pt.x) > 3.8 || pt.y < -0.65 || pt.y > 0.95) return null;
+        const dx = Math.abs(pt.x);
+        if (dx <= (gc.gapHalf || 0.42)) return 'fz';
+        if (dx <= (gc.gapHalf || 0.42) + 0.55) return 'cghaz';
+        if (dx <= (gc.gapHalf || 0.42) + 1.05) return 'fghaz';
+        return 'bm';
+      }
     }
 
     const fz = this.fz || {};
@@ -4527,7 +4720,10 @@ export class WeldScene3D {
       FSW: this._buildFSWGroup(),
       EXW: this._buildEXWGroup(),
       FRW: this._buildFRWGroup(),
-      DFW: this._buildDFWGroup()
+      DFW: this._buildDFWGroup(),
+      CW: this._buildCWGroup(),
+      HPW: this._buildHPWGroup(),
+      TW: this._buildTWGroup()
     };
     Object.values(this.ssGroups).forEach((g) => {
       g.visible = false;
@@ -5046,14 +5242,275 @@ export class WeldScene3D {
   }
 
   // -------------------------------------------------------------------------
+  // 5) CW 3B GRUBU: Soğuk Basınç Kaynağı — Hidrolik Kalıp Çeneleri & Soğuk Çapak
+  // -------------------------------------------------------------------------
+  _buildCWGroup() {
+    const g = new THREE.Group();
+    const H = 0.42;
+    const W = 1.65;
+    const L = 2.65;
+    const yC = 0.0;
+
+    // Pres taban şasesi (kesitte kırpılır)
+    const bedMat = new THREE.MeshStandardMaterial({
+      color: 0x262f3b, metalness: 0.84, roughness: 0.46, clippingPlanes: this.clips
+    });
+    const bedH = Math.max(0.16, (-H * 0.5 - 0.25) - TABLE_Y);
+    mesh(new THREE.BoxGeometry(8.2, bedH, 3.0), bedMat, g, 0, TABLE_Y + bedH / 2, 0);
+
+    const barMatL = new THREE.MeshStandardMaterial({
+      color: 0xc2a47e, metalness: 0.88, roughness: 0.30, map: this.brushedTex,
+      clippingPlanes: this.clips, clipShadows: true
+    });
+    const barMatR = barMatL.clone();
+    barMatR.clippingPlanes = this.clips;
+
+    const jawMat = new THREE.MeshStandardMaterial({
+      color: 0x3b4452, metalness: 0.88, roughness: 0.36, clippingPlanes: this.clips
+    });
+    const cylMat = new THREE.MeshStandardMaterial({
+      color: 0xf97316, metalness: 0.35, roughness: 0.42, clippingPlanes: this.clips
+    });
+
+    const leftAssembly = new THREE.Group();
+    const rightAssembly = new THREE.Group();
+    leftAssembly.position.y = yC;
+    rightAssembly.position.y = yC;
+    g.add(leftAssembly, rightAssembly);
+
+    const barL = mesh(new THREE.BoxGeometry(L, H, W), barMatL, leftAssembly, -L / 2 - 0.26, 0, 0);
+    const barR = mesh(new THREE.BoxGeometry(L, H, W), barMatR, rightAssembly, L / 2 + 0.26, 0, 0);
+    barL.receiveShadow = barR.receiveShadow = true;
+
+    // Ağır hidrolik kalıp çeneleri + turuncu silindirler
+    for (const [ass, s] of [[leftAssembly, -1], [rightAssembly, 1]]) {
+      mesh(new THREE.BoxGeometry(0.95, 0.34, W + 0.42), jawMat, ass, s * 1.15, H / 2 + 0.17, 0);
+      mesh(new THREE.BoxGeometry(0.95, 0.34, W + 0.42), jawMat, ass, s * 1.15, -H / 2 - 0.17, 0);
+      const cyl = mesh(new THREE.CylinderGeometry(0.28, 0.28, 1.15, 22), cylMat, ass, s * 3.15, 0, 0);
+      cyl.rotation.z = Math.PI / 2;
+      const rod = mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.72, 18), this.M.steel, ass, s * 2.28, 0, 0);
+      rod.rotation.z = Math.PI / 2;
+      rod.material = new THREE.MeshStandardMaterial({ color: 0x9aa4b2, metalness: 0.92, roughness: 0.25, clippingPlanes: this.clips });
+    }
+
+    // Soğuk plastik deformasyon çapağı (ezilme sırasında merkezden yanlara taşar; kızarma yok!)
+    const flashMat = new THREE.MeshStandardMaterial({
+      color: 0xc8b290, metalness: 0.86, roughness: 0.34, clippingPlanes: this.clips
+    });
+    const coldFlash = new THREE.Mesh(new THREE.BoxGeometry(0.32, H * 1.25, W * 1.12), flashMat);
+    coldFlash.position.set(0, yC, 0);
+    coldFlash.visible = false;
+    g.add(coldFlash);
+
+    g.userData = { H, W, L, yC, barMatL, barMatR, barL, barR, leftAssembly, rightAssembly, coldFlash, flashMat };
+    return g;
+  }
+
+  // -------------------------------------------------------------------------
+  // 6) HPW 3B GRUBU: Sıcak Basınç Kaynağı — İndüksiyon Halkası + Simetrik Yığılma
+  // -------------------------------------------------------------------------
+  _buildHPWGroup() {
+    const g = new THREE.Group();
+    const R = 0.46;
+    const L = 2.85;
+    const yC = 0.14;
+
+    const bedMat = new THREE.MeshStandardMaterial({
+      color: 0x262e38, metalness: 0.82, roughness: 0.48, clippingPlanes: this.clips
+    });
+    const bedH = Math.max(0.16, (yC - R - 0.32) - TABLE_Y);
+    mesh(new THREE.BoxGeometry(8.2, bedH, 2.6), bedMat, g, 0, TABLE_Y + bedH / 2, 0);
+
+    const barMatL = new THREE.MeshStandardMaterial({
+      color: 0x6c7682, metalness: 0.88, roughness: 0.40, emissive: 0xff5a00, emissiveIntensity: 0,
+      map: this.brushedTex, clippingPlanes: this.clips, clipShadows: true
+    });
+    const barMatR = barMatL.clone();
+    barMatR.clippingPlanes = this.clips;
+
+    const leftAss = new THREE.Group();
+    const rightAss = new THREE.Group();
+    leftAss.position.y = yC;
+    rightAss.position.y = yC;
+    g.add(leftAss, rightAss);
+
+    const barL = mesh(new THREE.CylinderGeometry(R, R, L, 34), barMatL, leftAss, -L / 2 - 0.12, 0, 0);
+    barL.rotation.z = Math.PI / 2;
+    const barR = mesh(new THREE.CylinderGeometry(R, R, L, 34), barMatR, rightAss, L / 2 + 0.12, 0, 0);
+    barR.rotation.z = Math.PI / 2;
+
+    const clampMat = new THREE.MeshStandardMaterial({
+      color: 0x3b4450, metalness: 0.86, roughness: 0.40, clippingPlanes: this.clips
+    });
+    for (const [ass, s] of [[leftAss, -1], [rightAss, 1]]) {
+      mesh(new THREE.BoxGeometry(0.68, 1.25, 1.35), clampMat, ass, s * (L * 0.78), 0, 0);
+    }
+
+    // Kızaran çok sarımlı bakır indüksiyon ısıtma halkası
+    const coilMat = new THREE.MeshStandardMaterial({
+      color: 0xc87742, metalness: 0.94, roughness: 0.25, emissive: 0xff5a12, emissiveIntensity: 0,
+      clippingPlanes: this.clips
+    });
+    const coilGrp = new THREE.Group();
+    coilGrp.position.y = yC;
+    for (const cx of [-0.26, -0.09, 0.09, 0.26]) {
+      const turn = new THREE.Mesh(new THREE.TorusGeometry(R + 0.26, 0.052, 12, 36), coilMat);
+      turn.rotation.y = Math.PI / 2;
+      turn.position.x = cx;
+      coilGrp.add(turn);
+    }
+    g.add(coilGrp);
+
+    // Simetrik sıcak yığılma şişkinliği (upset collar — LatheGeometry)
+    const collarPts = [
+      new THREE.Vector2(R * 0.96, -0.44),
+      new THREE.Vector2(R + 0.10, -0.32),
+      new THREE.Vector2(R + 0.24, -0.14),
+      new THREE.Vector2(R + 0.28, 0.0),
+      new THREE.Vector2(R + 0.24, 0.14),
+      new THREE.Vector2(R + 0.10, 0.32),
+      new THREE.Vector2(R * 0.96, 0.44)
+    ];
+    const collarGeo = new THREE.LatheGeometry(collarPts, 38);
+    collarGeo.rotateZ(Math.PI / 2);
+    const collarMat = new THREE.MeshStandardMaterial({
+      color: 0x707a86, metalness: 0.86, roughness: 0.36, emissive: 0xff6200, emissiveIntensity: 0,
+      clippingPlanes: this.clips, side: THREE.DoubleSide
+    });
+    const upsetCollar = new THREE.Mesh(collarGeo, collarMat);
+    upsetCollar.position.set(0, yC, 0);
+    upsetCollar.visible = false;
+    g.add(upsetCollar);
+
+    // Arayüz kızarma halkası (ısıtma fazında parlak turuncu-sarıya döner)
+    const heatBandMat = new THREE.MeshBasicMaterial({
+      color: 0xff9a1a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, clippingPlanes: this.clips
+    });
+    const heatBand = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.015, R + 0.015, 0.42, 32), heatBandMat);
+    heatBand.rotation.z = Math.PI / 2;
+    heatBand.position.set(0, yC, 0);
+    g.add(heatBand);
+
+    g.userData = {
+      R, L, yC, barMatL, barMatR, barL, barR, leftAss, rightAss,
+      coilGrp, coilMat, upsetCollar, collarMat, heatBand, heatBandMat
+    };
+    return g;
+  }
+
+  // -------------------------------------------------------------------------
+  // 7) TW 3B GRUBU: Alüminotermik / Termit Kaynağı — Ray Profili, Kum Kalıp & Pota
+  // -------------------------------------------------------------------------
+  _buildTWGroup() {
+    const g = new THREE.Group();
+    const yBase = -0.52;
+
+    // Alt balast/destek tabanı
+    const bedMat = new THREE.MeshStandardMaterial({
+      color: 0x262c34, metalness: 0.3, roughness: 0.9, clippingPlanes: this.clips
+    });
+    const bedH = Math.max(0.16, yBase - TABLE_Y);
+    mesh(new THREE.BoxGeometry(8.8, bedH, 3.2), bedMat, g, 0, TABLE_Y + bedH / 2, 0);
+
+    // Sol ve Sağ Vignole demiryolu ray / ağır çelik profilleri
+    const railMat = new THREE.MeshStandardMaterial({
+      color: 0x5d6772, metalness: 0.88, roughness: 0.46, map: this.brushedTex,
+      clippingPlanes: this.clips, clipShadows: true
+    });
+    const buildRail = (side) => {
+      const rg = new THREE.Group();
+      const len = 3.2;
+      const cx = side * (len / 2 + 0.36);
+      // Taban (foot)
+      mesh(new THREE.BoxGeometry(len, 0.14, 0.82), railMat, rg, cx, yBase + 0.07, 0);
+      // Gövde (web)
+      mesh(new THREE.BoxGeometry(len, 0.54, 0.20), railMat, rg, cx, yBase + 0.41, 0);
+      // Başlık (head)
+      mesh(new THREE.BoxGeometry(len, 0.22, 0.48), railMat, rg, cx, yBase + 0.79, 0);
+      return rg;
+    };
+    const railL = buildRail(-1);
+    const railR = buildRail(1);
+    g.add(railL, railR);
+
+    // İki ray arasında refrakter kum kalıp (ön/arka iki yarı; Z=0 kesitinde arka yarı görünür)
+    const moldMat = new THREE.MeshStandardMaterial({
+      color: 0x9c8b70, metalness: 0.04, roughness: 0.96, clippingPlanes: this.clips
+    });
+    const moldBack = mesh(new THREE.BoxGeometry(1.18, 1.06, 0.44), moldMat, g, 0, yBase + 0.53, -0.68);
+    const moldFront = mesh(new THREE.BoxGeometry(1.18, 1.06, 0.44), moldMat, g, 0, yBase + 0.53, 0.68);
+
+    // Üstte çelik sehpalı konik refrakter termit potası (crucible)
+    const potMat = new THREE.MeshStandardMaterial({
+      color: 0x454952, metalness: 0.42, roughness: 0.78, clippingPlanes: this.clips
+    });
+    const standMat = new THREE.MeshStandardMaterial({
+      color: 0x303740, metalness: 0.85, roughness: 0.5, clippingPlanes: this.clips
+    });
+    const crucible = new THREE.Group();
+    mesh(new THREE.CylinderGeometry(0.68, 0.24, 1.02, 24), potMat, crucible, 0, 1.98, 0);
+    mesh(new THREE.CylinderGeometry(0.72, 0.72, 0.08, 24), standMat, crucible, 0, 2.50, 0);
+    // Sehpa ayakları
+    for (const sz of [-0.58, 0.58]) {
+      const leg = mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.45, 10), standMat, crucible, 0, 0.70, sz);
+      leg.rotation.x = sz > 0 ? -0.18 : 0.18;
+    }
+    // Pota içi akkor termit parlaması
+    const potGlowMat = new THREE.MeshBasicMaterial({
+      color: 0xfff3c4, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false
+    });
+    const potGlow = new THREE.Mesh(new THREE.CircleGeometry(0.58, 24), potGlowMat);
+    potGlow.rotation.x = -Math.PI / 2;
+    potGlow.position.set(0, 2.55, 0);
+    crucible.add(potGlow);
+    g.add(crucible);
+
+    // ~2700 °C sıvı çelik döküm sütunu (pota altından kalıp boşluğuna akar)
+    const pourMat = new THREE.MeshStandardMaterial({
+      color: 0xffd066, emissive: 0xff9a1a, emissiveIntensity: 3.2,
+      metalness: 0.2, roughness: 0.1, transparent: true, opacity: 0.95, clippingPlanes: this.clips
+    });
+    const pourStream = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.09, 1.15, 16), pourMat);
+    pourStream.position.set(0, 0.96, 0);
+    pourStream.visible = false;
+    g.add(pourStream);
+
+    // Döküm yakası (ray boşluğunu dolduran akkor sıvı çelik -> soğuyunca metalik döküm)
+    const collarMat = new THREE.MeshStandardMaterial({
+      color: 0x8a939e, metalness: 0.80, roughness: 0.36, emissive: 0xff5a0a, emissiveIntensity: 0,
+      clippingPlanes: this.clips
+    });
+    const castCollar = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.94, 0.90), collarMat);
+    castCollar.position.set(0, yBase + 0.47, 0);
+    castCollar.visible = false;
+    g.add(castCollar);
+
+    // Üstte biriken koyu Al₂O₃ korund cüruf şapkası (cüruf çekici ile kırılabilir!)
+    const twSlagMat = new THREE.MeshStandardMaterial({
+      color: 0x241e1b, metalness: 0.08, roughness: 0.95, clippingPlanes: this.clips
+    });
+    const twSlagCap = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.26, 0.88), twSlagMat);
+    twSlagCap.position.set(0, yBase + 1.07, 0);
+    twSlagCap.visible = false;
+    twSlagCap.userData = { origMat: twSlagMat, isTwSlag: true };
+    g.add(twSlagCap);
+
+    g.userData = {
+      yBase, railMat, railL, railR, moldBack, moldFront, crucible, potGlow, potGlowMat,
+      pourStream, pourMat, castCollar, collarMat, twSlagCap, twSlagMat
+    };
+    return g;
+  }
+
+  // -------------------------------------------------------------------------
   // Katı Hal Yapılandırma, Sıfırlama, Önizleme ve Animasyon
   // -------------------------------------------------------------------------
   _applySolidStateConfig(ev) {
     const prevType = this.ssType;
     this.isSolidState = true;
-    this.ssType = ev.params.method; // 'FSW' | 'EXW' | 'FRW' | 'DFW'
+    this.ssType = ev.params.method; // 'FSW' | 'EXW' | 'FRW' | 'DFW' | 'CW' | 'HPW' | 'TW'
     this.style = this.ssType.toLowerCase();
-    this.sectionAxis = this.ssType === 'EXW' || this.ssType === 'FRW' ? 'z' : 'x';
+    this.sectionAxis = ['EXW', 'FRW', 'CW', 'HPW', 'TW'].includes(this.ssType) ? 'z' : 'x';
     this.layout = 'solid_state';
     this._distAngle = 0;
     this._distTarget = 0;
@@ -5094,6 +5551,23 @@ export class WeldScene3D {
       u.botMat.color.setHex(botHex); u.botMat.metalness = leftLook.metalness; u.botMat.roughness = leftLook.roughness;
       u.topMat.color.setHex(topHex); u.topMat.metalness = rightLook.metalness; u.topMat.roughness = rightLook.roughness;
       this._pendingSecCanvas = { T: u.bh * 2, widthUnits: 4.6, y0: -u.bh - 0.36, y1: u.bh + 0.82, axis: 'x' };
+    } else if (this.ssType === 'CW') {
+      const u = this.ssGroups.CW.userData;
+      u.barMatL.color.setHex(leftLook.color); u.barMatL.metalness = leftLook.metalness; u.barMatL.roughness = leftLook.roughness;
+      u.barMatR.color.setHex(rightLook.color); u.barMatR.metalness = rightLook.metalness; u.barMatR.roughness = rightLook.roughness;
+      u.flashMat.color.setHex(mixHex(leftLook.color, rightLook.color, 0.5));
+      this._pendingSecCanvas = { T: u.H, widthUnits: 6.8, y0: -0.78, y1: 0.92, axis: 'z' };
+    } else if (this.ssType === 'HPW') {
+      const u = this.ssGroups.HPW.userData;
+      u.barMatL.color.setHex(leftLook.color); u.barMatL.metalness = leftLook.metalness; u.barMatL.roughness = leftLook.roughness;
+      u.barMatR.color.setHex(rightLook.color); u.barMatR.metalness = rightLook.metalness; u.barMatR.roughness = rightLook.roughness;
+      u.collarMat.color.setHex(mixHex(leftLook.color, rightLook.color, 0.5));
+      this._pendingSecCanvas = { T: u.R * 2, widthUnits: 7.0, y0: u.yC - u.R - 0.56, y1: u.yC + u.R + 0.88, axis: 'z' };
+    } else if (this.ssType === 'TW') {
+      const u = this.ssGroups.TW.userData;
+      u.railMat.color.setHex(leftLook.color); u.railMat.metalness = leftLook.metalness; u.railMat.roughness = leftLook.roughness;
+      u.collarMat.color.setHex(mixHex(leftLook.color, 0xa2acb8, 0.25));
+      this._pendingSecCanvas = { T: 1.0, widthUnits: 7.6, y0: -0.86, y1: 1.24, axis: 'z' };
     }
 
     if (this._pendingSecCanvas) {
@@ -5234,6 +5708,68 @@ export class WeldScene3D {
       u.seamBand.visible = u.seamMat.opacity > 0.03;
       this.torchX = 0;
       this.reachX = p > 0.5 ? WELD_X1 + 0.02 : WELD_X0 - 0.05;
+    } else if (this.ssType === 'CW') {
+      const u = this.ssGroups.CW.userData;
+      const approach = easeInOut(clamp(p / 0.25, 0, 1));
+      const press = easeInOut(clamp((p - 0.25) / 0.55, 0, 1));
+      const defRatio = clamp((sm.deformationPct || 65) / 80, 0.25, 1.12);
+      const offset = lerp(0.26, 0.0, approach) - press * 0.24 * defRatio;
+      u.leftAssembly.position.x = -offset;
+      u.rightAssembly.position.x = offset;
+      u.coldFlash.visible = press > 0.08;
+      if (u.coldFlash.visible) {
+        u.coldFlash.scale.set(lerp(0.2, 1.15 * defRatio, press), lerp(0.82, 1.32 + 0.2 * defRatio, press), lerp(1.0, 1.24, press));
+      }
+      this.torchX = 0;
+      this.reachX = p > 0.4 ? WELD_X1 + 0.02 : WELD_X0 - 0.05;
+    } else if (this.ssType === 'HPW') {
+      const u = this.ssGroups.HPW.userData;
+      const heatP = clamp(p / 0.48, 0, 1);
+      const pressP = easeInOut(clamp((p - 0.48) / 0.34, 0, 1));
+      const coolP = clamp((p - 0.82) / 0.18, 0, 1);
+      const slide = lerp(0.12, -0.22 * clamp((sm.upsetCollarMm || 2.8) / 3.5, 0.3, 1.4), pressP);
+      u.leftAss.position.x = -slide;
+      u.rightAss.position.x = slide;
+      const glow = cooled ? 0 : heatMul * (p < 0.48 ? easeInOut(heatP) : (1 - coolP * 0.92));
+      this._setMatEmissive(u.barMatL, 0xff6b12, glow * 1.45);
+      this._setMatEmissive(u.barMatR, 0xff6b12, glow * 1.45);
+      this._setMatEmissive(u.coilMat, 0xff5a12, glow * 2.5);
+      u.heatBandMat.opacity = glow * 0.65;
+      u.coilGrp.visible = p < 0.88 && !this.sectionOn;
+      u.upsetCollar.visible = pressP > 0.05;
+      if (u.upsetCollar.visible) {
+        const scU = clamp((sm.upsetCollarMm || 2.8) / 3.2, 0.4, 1.55);
+        u.upsetCollar.scale.set(lerp(0.35, 1.05 * scU, pressP), lerp(0.76, 1.08 + 0.18 * scU, pressP), lerp(0.76, 1.08 + 0.18 * scU, pressP));
+        this._setMatEmissive(u.collarMat, 0xff6b12, glow * 2.2);
+      }
+      this.torchX = 0;
+      this.reachX = p > 0.55 ? WELD_X1 + 0.02 : WELD_X0 - 0.05;
+    } else if (this.ssType === 'TW') {
+      const u = this.ssGroups.TW.userData;
+      const ignP = clamp(p / 0.24, 0, 1);
+      const pourP = clamp((p - 0.24) / 0.36, 0, 1);
+      const coolP = clamp((p - 0.60) / 0.40, 0, 1);
+      const glow = cooled ? 0 : (p < 0.60 ? 1.0 : (1 - coolP * 0.88));
+      u.crucible.visible = !this.sectionOn;
+      u.potGlowMat.opacity = p > 0.02 && p < 0.62 && !cooled ? 0.92 * (0.7 + Math.sin(this.time * 24) * 0.2) : 0;
+      u.pourStream.visible = !cooled && p >= 0.24 && p <= 0.60 && !this.sectionOn;
+      if (u.pourStream.visible) {
+        u.pourStream.scale.set(0.95 + Math.sin(this.time * 32) * 0.12, 1, 0.95);
+      }
+      u.castCollar.visible = p >= 0.24;
+      if (u.castCollar.visible) {
+        const fill = p < 0.24 ? 0.01 : easeInOut(pourP);
+        u.castCollar.scale.set(1, fill, 1);
+        u.castCollar.position.y = u.yBase + 0.47 * fill;
+        this._setMatEmissive(u.collarMat, 0xff7014, glow * 3.1);
+      }
+      u.twSlagCap.visible = p >= 0.58 && !this._twSlagChipped;
+      this.torchX = 0;
+      this.reachX = p > 0.38 ? WELD_X1 + 0.02 : WELD_X0 - 0.05;
+      // Ark ışığı yalnızca ateşleme/döküm sırasında akkor parlaması
+      this.arcLight.color.setHex(0xffb85c);
+      this.arcLight.position.set(0, p < 0.24 ? 2.65 : 1.05, 0.45);
+      this.arcLight.intensity = cooled ? 0 : (p < 0.24 ? 16 * ignP : p < 0.60 ? 14 : 5 * (1 - coolP));
     }
   }
 
@@ -5281,6 +5817,31 @@ export class WeldScene3D {
         : p < 0.84
         ? `DFW 2/3 — Vakumda homojen ısınma & atomik yayınma (temas hattı siliniyor • %${Math.round(p * 100)})`
         : 'DFW 3/3 — Kontrollü vakum fırını soğuması';
+    } else if (this.ssType === 'CW') {
+      label = p < 0.25
+        ? 'CW 1/3 — Temizlenmiş parçalar hidrolik kalıba yaklaşıyor (ısı yok)'
+        : p < 0.82
+        ? `CW 2/3 — Oda sıcaklığında plastik ezilme & soğuk çapak (%${Math.round(p * 100)})`
+        : 'CW 3/3 — Soğuk pekleşmiş atomik bağ tamamlandı (ITAB = 0 mm)';
+    } else if (this.ssType === 'HPW') {
+      label = p < 0.48
+        ? `HPW 1/3 — İndüksiyonla 0,70–0,85 T_erg ısıtma (%${Math.round((p / 0.48) * 100)})`
+        : p < 0.82
+        ? 'HPW 2/3 — Hidrolik pres ile simetrik sıcak yığılma (DRX)'
+        : 'HPW 3/3 — Kontrollü katı hal soğuma';
+    } else if (this.ssType === 'TW') {
+      if (p < 0.26) {
+        this._emitSparks(dt, 1.45, new THREE.Vector3(0, 2.58, 0));
+        this._emitSmoke(dt, 0.9, new THREE.Vector3(0, 2.7, 0));
+      } else if (p < 0.60) {
+        this._emitSparks(dt, 0.7, new THREE.Vector3(0, 0.78, 0));
+        this._emitSmoke(dt, 0.45, new THREE.Vector3(0, 0.92, 0));
+      }
+      label = p < 0.24
+        ? 'TW 1/3 — Termit ateşleme (Fe₂O₃ + 2Al → 2Fe + Al₂O₃, ~2700 °C)'
+        : p < 0.60
+        ? `TW 2/3 — Sıvı çelik refrakter kum kalıba dökülüyor (%${Math.round(p * 100)})`
+        : 'TW 3/3 — Üstte Al₂O₃ cüruf tabakası birikiyor & döküm soğuyor';
     }
 
     try {
@@ -5670,6 +6231,142 @@ export class WeldScene3D {
 
       this._ssGeoCache = { bd2, bh, bandH };
     }
+
+    // --- 5) CW KESİTİ (Z = 0 Boyuna Kesit — ITAB Yok, Ezilmiş Akış Çizgileri) ---
+    else if (this.ssType === 'CW') {
+      const H = 0.42;
+      const sL = 2.65;
+      const flashH = clamp(0.12 + ((sm.deformationPct || 65) / 100) * 0.28, 0.12, 0.40);
+      grp.add(makeCap([[-sL, -H / 2], [0, -H / 2], [0, H / 2], [-sL, H / 2]], metalCapMat(leftLook), 0.003, 'z', 4));
+      grp.add(makeCap([[0, -H / 2], [sL, -H / 2], [sL, H / 2], [0, H / 2]], metalCapMat(rightLook), 0.003, 'z', 4));
+      // Üst/alt soğuk plastik deformasyon çapakları
+      for (const sy of [1, -1]) {
+        grp.add(makeCap([
+          [-0.32, sy * H / 2], [-0.22, sy * (H / 2 + flashH)],
+          [0.22, sy * (H / 2 + flashH)], [0.32, sy * H / 2]
+        ], metalCapMat(leftLook, 0x38bdf8, 0.18), 0.005, 'z', 5));
+      }
+      // Merkez soğuk pekleşme bölgesi (ITAB yok — yalnızca mekanik deformasyon)
+      grp.add(makeCap([[-0.38, -H / 2], [0.38, -H / 2], [0.38, H / 2], [-0.38, H / 2]], new THREE.MeshBasicMaterial({
+        color: sm.hasKissingBond ? 0xef4444 : 0x38bdf8, transparent: true, opacity: 0.28, side: THREE.DoubleSide
+      }), 0.006, 'z', 5));
+      if (sm.hasKissingBond) {
+        const line = own(new THREE.Mesh(
+          new THREE.PlaneGeometry(0.032, H * 1.15),
+          new THREE.MeshBasicMaterial({ color: 0xef4444, side: THREE.DoubleSide, toneMapped: false })
+        ));
+        line.position.set(0, 0, 0.012);
+        line.renderOrder = 8;
+        grp.add(line);
+        this._ssDefectAnchors.kissing_bond = [0, 0];
+      }
+      this._ssGeoCache = { H, sL, flashH };
+    }
+
+    // --- 6) HPW KESİTİ (Z = 0 Boyuna Kesit — Simetrik Yığılma & Dar DRX) ---
+    else if (this.ssType === 'HPW') {
+      const R = 0.46;
+      const yC = 0.14;
+      const sL = 2.85;
+      const uH = clamp((sm.upsetCollarMm || 2.8) * 0.085, 0.10, 0.36);
+      grp.add(makeCap([[-sL, yC - R], [0, yC - R], [0, yC + R], [-sL, yC + R]], metalCapMat(leftLook), 0.003, 'z', 4));
+      grp.add(makeCap([[0, yC - R], [sL, yC - R], [sL, yC + R], [0, yC + R]], metalCapMat(rightLook), 0.003, 'z', 4));
+      for (const sy of [1, -1]) {
+        grp.add(makeCap([
+          [-0.48, yC + sy * R], [-0.26, yC + sy * (R + uH)],
+          [0.26, yC + sy * (R + uH)], [0.48, yC + sy * R]
+        ], metalCapMat(leftLook, 0xf59e0b, 0.22), 0.005, 'z', 5));
+      }
+      const drxCol = sm.hasOxide || sm.hasGrainGrowth ? 0xef4444 : 0xfbbf24;
+      grp.add(makeCap([[-0.24, yC - R], [0.24, yC - R], [0.24, yC + R], [-0.24, yC + R]], new THREE.MeshBasicMaterial({
+        color: drxCol, transparent: true, opacity: 0.38, side: THREE.DoubleSide
+      }), 0.007, 'z', 6));
+      if (sm.hasOxide) {
+        for (let k = -3; k <= 3; k++) {
+          const ox = own(new THREE.Mesh(
+            new THREE.CircleGeometry(0.032, 12),
+            new THREE.MeshBasicMaterial({ color: 0x05080f, side: THREE.DoubleSide, toneMapped: false })
+          ));
+          ox.position.set(0, yC + k * 0.11, 0.012);
+          ox.renderOrder = 8;
+          grp.add(ox);
+        }
+        this._ssDefectAnchors.oxide_defect = [0, yC + 0.11];
+      }
+      this._ssGeoCache = { R, yC, sL, uH };
+    }
+
+    // --- 7) TW KESİTİ (Z = 0 Boyuna Kesit — Ray + Geniş Döküm FZ + Geniş ITAB + Al₂O₃ Cüruf) ---
+    else if (this.ssType === 'TW') {
+      const yB = -0.52;
+      const yT = 0.38;
+      const tm = ev.thermitMetrics || {};
+      const gapHalf = clamp(((tm.gapMm || 25) / 25) * 0.42, 0.24, 0.68);
+      const hazSpan = clamp((ev.hazWidthMm || 13) * 0.068, 0.55, 1.35);
+      // Sol & Sağ Ray Kesiti
+      grp.add(makeCap([[-3.5, yB], [-gapHalf, yB], [-gapHalf, yT], [-3.5, yT]], metalCapMat(leftLook), 0.003, 'z', 4));
+      grp.add(makeCap([[gapHalf, yB], [3.5, yB], [3.5, yT], [gapHalf, yT]], metalCapMat(leftLook), 0.003, 'z', 4));
+      // Geniş ITAB bantları
+      const hazCol = parseHex(this.hints?.hazTintHex, 0xf97316);
+      const hazMat = new THREE.MeshStandardMaterial({
+        color: mixHex(leftLook.color, hazCol, 0.55), emissive: hazCol, emissiveIntensity: 0.22,
+        metalness: 0.45, roughness: 0.44, side: THREE.DoubleSide
+      });
+      grp.add(makeCap([[-(gapHalf + hazSpan), yB], [-gapHalf, yB], [-gapHalf, yT], [-(gapHalf + hazSpan), yT]], hazMat, 0.005, 'z', 5));
+      grp.add(makeCap([[gapHalf, yB], [gapHalf + hazSpan, yB], [gapHalf + hazSpan, yT], [gapHalf, yT]], hazMat.clone(), 0.005, 'z', 5));
+      // Geniş döküm FZ havuzu
+      grp.add(makeCap([[-gapHalf, yB], [gapHalf, yB], [gapHalf, yT], [-gapHalf, yT]], metalCapMat(leftLook, 0xfbbf24, 0.30), 0.007, 'z', 6));
+      // Üstte koyu Al₂O₃ korund cüruf katmanı (cüruf çekiciyle kırıldıysa çizme)
+      if (!this._twSlagChipped) {
+        grp.add(makeCap([[-gapHalf * 1.15, yT], [gapHalf * 1.15, yT], [gapHalf * 1.15, yT + 0.24], [-gapHalf * 1.15, yT + 0.24]], new THREE.MeshBasicMaterial({
+          color: 0x241e1b, side: THREE.DoubleSide
+        }), 0.008, 'z', 7));
+      }
+      // Çekme boşluğu (shrinkage cavity)
+      if (tm.hasShrinkage) {
+        const cav = own(new THREE.Mesh(
+          new THREE.CircleGeometry(0.11, 12),
+          new THREE.MeshBasicMaterial({ color: 0x05080f, side: THREE.DoubleSide, toneMapped: false })
+        ));
+        cav.scale.set(0.75, 1.35, 1);
+        cav.position.set(0, yT - 0.22, 0.014);
+        cav.renderOrder = 8;
+        const rim = own(new THREE.Mesh(
+          new THREE.TorusGeometry(0.11, 0.014, 6, 16),
+          new THREE.MeshBasicMaterial({ color: 0x38bdf8, toneMapped: false })
+        ));
+        rim.scale.set(0.75, 1.35, 1);
+        rim.position.set(0, yT - 0.22, 0.015);
+        rim.renderOrder = 9;
+        grp.add(cav, rim);
+        this._ssDefectAnchors.shrinkage_cavity = [0, yT - 0.22];
+      }
+      // Al₂O₃ cüruf kapanımları
+      if (tm.hasAl2O3Slag) {
+        for (const [sx, sy] of [[-gapHalf * 0.4, -0.05], [gapHalf * 0.35, 0.10]]) {
+          const sl = own(new THREE.Mesh(
+            new THREE.CircleGeometry(0.068, 7),
+            new THREE.MeshBasicMaterial({ color: 0x3d2817, side: THREE.DoubleSide, toneMapped: false })
+          ));
+          sl.position.set(sx, sy, 0.014);
+          sl.renderOrder = 8;
+          grp.add(sl);
+        }
+        this._ssDefectAnchors.slag = [gapHalf * 0.35, 0.10];
+      }
+      if ((ev.defects || []).some((d) => d.code === 'cold_crack')) {
+        const cr = own(new THREE.Mesh(
+          new THREE.PlaneGeometry(0.036, 0.65),
+          new THREE.MeshBasicMaterial({ color: 0xff2d6f, side: THREE.DoubleSide, toneMapped: false })
+        ));
+        cr.position.set(-(gapHalf + 0.12), -0.05, 0.015);
+        cr.rotation.z = 0.14;
+        cr.renderOrder = 9;
+        grp.add(cr);
+        this._ssDefectAnchors.cold_crack = [-(gapHalf + 0.12), -0.05];
+      }
+      this._ssGeoCache = { yB, yT, gapHalf, hazSpan };
+    }
   }
 
   // -------------------------------------------------------------------------
@@ -5730,7 +6427,10 @@ export class WeldScene3D {
       FSW: 'FSW ENİNE KESİT — SÜRTÜNME KARIŞTIRMA (KATI HAL, T < T_erg)',
       EXW: 'EXW BOYUNA KESİT — PATLAMALI KAYNAK (PATLAMA YÖNÜ →)',
       FRW: 'FRW EKSENEL BOYUNA KESİT — DÖNER SÜRTÜNME & ÇAPAK (FLASH)',
-      DFW: 'DFW ENİNE KESİT — VAKUM DİFÜZYON KAYNAĞI (ATOMİK YAYINMA)'
+      DFW: 'DFW ENİNE KESİT — VAKUM DİFÜZYON KAYNAĞI (ATOMİK YAYINMA)',
+      CW: 'CW BOYUNA KESİT — SOĞUK BASINÇ KAYNAĞI (E ≈ 0, ITAB YOK)',
+      HPW: 'HPW BOYUNA KESİT — SICAK BASINÇ KAYNAĞI (DRX & YIĞILMA)',
+      TW: 'TW BOYUNA KESİT — ALÜMİNOTERMİK / TERMİT DÖKÜM (~2700 °C)'
     };
     g.font = font(26, 800);
     g.textAlign = 'left';
@@ -5745,6 +6445,12 @@ export class WeldScene3D {
         ? `Enerji %${sm.energyPct} • Stand-off ${sm.standOffMm} mm • ${sm.interfaceType} (Dalga Genliği ${sm.waveAmpMm} mm)`
         : this.ssType === 'FRW'
         ? `Sürtünme ${sm.frictionTimeS} sn • Yığma ${sm.upsetMPa} MPa • Çapak ${sm.flashMm} mm • Dar ITAB ${ev.hazWidthMm} mm`
+        : this.ssType === 'CW'
+        ? `Ezilme %${sm.deformationPct} • Pres ${sm.pressureMPa} MPa • Temizlik %${sm.cleanlinessPct} • T ≈ ${sm.peakTempC} °C (ITAB Yok)`
+        : this.ssType === 'HPW'
+        ? `%${sm.tempPctTm} T_erg (~${sm.tempC} °C) • Yığılma ${sm.pressureMPa} MPa • ${sm.holdSec} sn • Şişkinlik ${sm.upsetCollarMm} mm`
+        : this.ssType === 'TW'
+        ? `Fe₂O₃ + 2Al → 2Fe + Al₂O₃ (~${ev.thermitMetrics?.reactionTempC || 2680} °C) • Şarj %${ev.thermitMetrics?.chargePct || 100} • Aralık ${ev.thermitMetrics?.gapMm || 25} mm • T_ön ${Math.round(ev.params.preheat)} °C`
         : `Vakum Fırını • %${sm.tempPctTm} T_erg (~${sm.tempC}°C) • ${sm.pressureMPa} MPa • ${sm.holdMin} dk • Bağ %${sm.bondPct}`;
     g.fillText(subtitle, 90, 68);
 
@@ -5827,6 +6533,66 @@ export class WeldScene3D {
         { t: `ATOMİK DİFÜZYON HATTI (%${sm.bondPct} Bağ)`, a: [bd2 * 0.25, 0], c: '#c084fc' },
         { t: `ALT BLOK (${ev.hardnessSummary?.leftLabel || 'Blok A'})`, a: [bd2 * 0.55, -bh * 0.5], c: '#cbd5e1' }
       );
+    } else if (this.ssType === 'CW') {
+      const { H = 0.42 } = gc;
+      // Ezilmiş plastik akış çizgileri (dışarı kıvrılan çizgiler)
+      g.save();
+      g.strokeStyle = 'rgba(226, 232, 240, 0.45)';
+      g.lineWidth = 2;
+      for (const s of [-1, 1]) {
+        for (const fy of [-0.14, 0, 0.14]) {
+          g.beginPath();
+          g.moveTo(X(s * 2.2), Y(fy));
+          g.quadraticCurveTo(X(s * 0.5), Y(fy), X(s * 0.18), Y(fy + (fy >= 0 ? 0.16 : -0.16)));
+          g.stroke();
+        }
+      }
+      g.restore();
+      zoneLabels.push(
+        { t: 'SOĞUK PEKLEŞME ARAYÜZÜ (ITAB YOK)', a: [0, 0], c: sm.hasKissingBond ? '#f87171' : '#38bdf8' },
+        { t: 'SOĞUK PLASTİK ÇAPAK', a: [0, H / 2 + 0.12], c: '#22d3ee' },
+        { t: 'ANA METAL (ODA SICAKLIĞI)', a: [-1.8, 0], c: '#cbd5e1' }
+      );
+    } else if (this.ssType === 'HPW') {
+      const { R = 0.46, yC = 0.14, uH = 0.22 } = gc;
+      g.save();
+      g.strokeStyle = 'rgba(254, 243, 199, 0.45)';
+      g.lineWidth = 2;
+      for (const s of [-1, 1]) {
+        for (const dy of [-0.26, 0, 0.26]) {
+          g.beginPath();
+          g.moveTo(X(s * 2.3), Y(yC + dy));
+          g.quadraticCurveTo(X(s * 0.55), Y(yC + dy), X(s * 0.12), Y(yC + dy * 1.4));
+          g.stroke();
+        }
+      }
+      g.restore();
+      zoneLabels.push(
+        { t: 'DRX İNCE EŞEKSENLİ BÖLGE', a: [0, yC], c: '#fbbf24' },
+        { t: `SİMETRİK SICAK YIĞILMA (${sm.upsetCollarMm} mm)`, a: [0, yC + R + uH * 0.6], c: '#fb923c' },
+        { t: 'ANA METAL (BM)', a: [-2.0, yC - 0.15], c: '#cbd5e1' }
+      );
+    } else if (this.ssType === 'TW') {
+      const { yB = -0.52, yT = 0.38, gapHalf = 0.42, hazSpan = 0.9 } = gc;
+      g.save();
+      g.strokeStyle = 'rgba(15, 23, 42, 0.45)';
+      g.lineWidth = 2;
+      for (let y = yB + 0.08; y < yT - 0.04; y += 0.11) {
+        g.beginPath();
+        g.moveTo(X(-gapHalf), Y(y));
+        g.lineTo(X(0), Y(y - 0.04));
+        g.lineTo(X(gapHalf), Y(y));
+        g.stroke();
+      }
+      g.restore();
+      if (!this._twSlagChipped) {
+        zoneLabels.push({ t: 'Al₂O₃ KORUND CÜRUF TABAKASI', a: [0, yT + 0.12], c: '#cbd5e1' });
+      }
+      zoneLabels.push(
+        { t: 'KABA DENDRİTİK DÖKÜM HAVUZU (FZ)', a: [0, (yB + yT) * 0.5], c: '#fbbf24' },
+        { t: `GENİŞ ITAB (${ev.hazWidthMm} mm)`, a: [-(gapHalf + hazSpan * 0.5), 0], c: '#fb923c' },
+        { t: 'DEMİRYOLU RAY / KALIN PROFİL', a: [-2.5, 0], c: '#cbd5e1' }
+      );
     }
 
     zoneLabels.forEach((z, i) => drawLabel(z.t, z.a, z.c, 90, 114 + i * 42, 'left'));
@@ -5834,7 +6600,10 @@ export class WeldScene3D {
     // Hata etiketleri (sağ üst)
     const defects = ev.defects || [];
     if (!defects.length) {
-      drawLabel('✓ Hatasız katı hal birleştirme (T < T_erg)', null, '#4ade80', W - 90, 114, 'right');
+      const okLabel = this.ssType === 'TW'
+        ? '✓ Hatasız alüminotermik döküm birleştirme (~2700 °C)'
+        : '✓ Hatasız katı hal birleştirme (T < T_erg)';
+      drawLabel(okLabel, null, '#4ade80', W - 90, 114, 'right');
     } else {
       defects.slice(0, 5).forEach((d, i) => {
         const crit = d.severity === 'critical';

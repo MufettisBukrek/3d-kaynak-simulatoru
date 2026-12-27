@@ -22,6 +22,10 @@ export class WeldingAudioEngine {
     this._profileGain = null;
     this._rswHumGain = null;
     this._frictOsc = null;
+    this._cwPressGain = null;
+    this._hpwPressGain = null;
+    this._hpwPressed = false;
+    this._twPourGain = null;
     this._evalResult = null;
   }
 
@@ -137,6 +141,12 @@ export class WeldingAudioEngine {
         this._startExwAmbient(ctx, voiceGain);
       } else if (method === 'DFW') {
         this._startDfwVacuum(ctx, voiceGain);
+      } else if (method === 'CW') {
+        this._startCwPress(ctx, voiceGain);
+      } else if (method === 'HPW') {
+        this._startHpwInductionPress(ctx, voiceGain);
+      } else if (method === 'TW') {
+        this._startTwThermit(ctx, voiceGain);
       } else {
         this._startArcFrying(ctx, voiceGain, { method: 'SMAW', highCrackle: false });
       }
@@ -177,6 +187,22 @@ export class WeldingAudioEngine {
           const pitchBoost = this.activeMethod === 'FRW' ? (progress > 0.72 ? -35 : progress * 45) : progress * 18;
           this._frictOsc.frequency.setTargetAtTime(Math.max(45, this._frictBaseHz + pitchBoost), now, 0.08);
         }
+      } else if (this.activeMethod === 'CW') {
+        if (this._cwPressGain) {
+          const press = progress >= 0.14 && progress <= 0.80 ? 0.28 : 0.05;
+          this._cwPressGain.gain.setTargetAtTime(press, now, 0.05);
+        }
+      } else if (this.activeMethod === 'HPW') {
+        if (this._hpwPressGain && !this._hpwPressed && progress >= 0.48) {
+          this._hpwPressed = true;
+          this._triggerClick(ctx, this._voiceGain, 0.48, 220);
+          this._hpwPressGain.gain.setTargetAtTime(0.24, now, 0.04);
+        }
+      } else if (this.activeMethod === 'TW') {
+        if (this._twPourGain) {
+          const pouring = progress >= 0.24 && progress <= 0.72;
+          this._twPourGain.gain.setTargetAtTime(pouring ? 0.34 : 0.06, now, 0.08);
+        }
       }
     } catch (_) { /* yoksay */ }
   }
@@ -191,6 +217,10 @@ export class WeldingAudioEngine {
     this.activeMethod = null;
     this._rswHumGain = null;
     this._frictOsc = null;
+    this._cwPressGain = null;
+    this._hpwPressGain = null;
+    this._hpwPressed = false;
+    this._twPourGain = null;
     this._evalResult = null;
 
     const nodes = this._nodes;
@@ -468,8 +498,97 @@ export class WeldingAudioEngine {
       src.connect(bp);
       bp.connect(g);
       g.connect(out);
+      src.onended = () => {
+        try { src.disconnect(); } catch (_) { /* yoksay */ }
+        try { bp.disconnect(); } catch (_) { /* yoksay */ }
+        try { g.disconnect(); } catch (_) { /* yoksay */ }
+      };
       src.start(now, 0.1, 0.06);
     } catch (_) { /* yoksay */ }
+  }
+
+  /** CW: Ağır hidrolik presleme uğultusu ve metal ezilme gerilmesi */
+  _startCwPress(ctx, out) {
+    const o1 = this._startOsc(ctx, 'sawtooth', 54);
+    const o2 = this._startOsc(ctx, 'triangle', 82);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 180;
+    const gPump = ctx.createGain();
+    gPump.gain.value = 0.14;
+    o1.connect(lp);
+    o2.connect(lp);
+    lp.connect(gPump);
+    gPump.connect(out);
+
+    const crush = this._loopNoise(ctx);
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 260;
+    bp.Q.value = 1.4;
+    const gCrush = ctx.createGain();
+    gCrush.gain.value = 0.05;
+    crush.connect(bp);
+    bp.connect(gCrush);
+    gCrush.connect(out);
+    this._cwPressGain = gCrush;
+    this._nodes.push(lp, gPump, bp, gCrush);
+    this._triggerClick(ctx, out, 0.36, 180);
+  }
+
+  /** HPW: İndüksiyon uğultusu + sıcak pres/yığılma sesi */
+  _startHpwInductionPress(ctx, out) {
+    this._hpwPressed = false;
+    const o1 = this._startOsc(ctx, 'sine', 120);
+    const o2 = this._startOsc(ctx, 'triangle', 240);
+    const gInd = ctx.createGain();
+    gInd.gain.value = 0.12;
+    o1.connect(gInd);
+    o2.connect(gInd);
+    gInd.connect(out);
+
+    const pressNoise = this._loopNoise(ctx);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 320;
+    const gPress = ctx.createGain();
+    gPress.gain.value = 0.03;
+    pressNoise.connect(lp);
+    lp.connect(gPress);
+    gPress.connect(out);
+    this._hpwPressGain = gPress;
+    this._nodes.push(gInd, lp, gPress);
+  }
+
+  /** TW: Ateşleme tıslaması + ekzotermik fokurdama / döküm gürlemesi */
+  _startTwThermit(ctx, out) {
+    const hiss = this._loopNoise(ctx);
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 1850;
+    bp.Q.value = 0.75;
+    const gHiss = ctx.createGain();
+    gHiss.gain.value = 0.22;
+    hiss.connect(bp);
+    bp.connect(gHiss);
+    gHiss.connect(out);
+
+    const pour = this._loopNoise(ctx);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 290;
+    const gPour = ctx.createGain();
+    gPour.gain.value = 0.06;
+    pour.connect(lp);
+    lp.connect(gPour);
+    gPour.connect(out);
+    this._twPourGain = gPour;
+    this._nodes.push(bp, gHiss, lp, gPour);
+
+    this._crackleTimer = setInterval(() => {
+      if (!this.active || !this.ctx || !this._voiceGain) return;
+      if (Math.random() < 0.75) this._spawnCracklePulse(ctx, out, true);
+    }, 52);
   }
 
   /** FSW / FRW: Dönen mekanik sürtünme uğultusu */
@@ -534,6 +653,10 @@ export class WeldingAudioEngine {
       g.connect(out);
       osc.start(now);
       osc.stop(now + 0.45);
+      osc.onended = () => {
+        try { osc.disconnect(); } catch (_) { /* yoksay */ }
+        try { g.disconnect(); } catch (_) { /* yoksay */ }
+      };
 
       const shock = ctx.createBufferSource();
       shock.buffer = this.noiseBuffer;
@@ -548,6 +671,11 @@ export class WeldingAudioEngine {
       shock.connect(lp);
       lp.connect(sg);
       sg.connect(out);
+      shock.onended = () => {
+        try { shock.disconnect(); } catch (_) { /* yoksay */ }
+        try { lp.disconnect(); } catch (_) { /* yoksay */ }
+        try { sg.disconnect(); } catch (_) { /* yoksay */ }
+      };
       shock.start(now, 0, 0.32);
     } catch (_) { /* yoksay */ }
   }

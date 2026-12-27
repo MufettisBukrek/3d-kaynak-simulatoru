@@ -105,6 +105,52 @@ export function getMicrostructureInfo(evalResult, zoneKey = 'cghaz') {
         defects: { imc: hasImc, weak: codes.has('exw_weak_bond') }
       };
     }
+    if (isSS && method === 'CW') {
+      const hasKb = codes.has('kissing_bond') || codes.has('oxide_defect');
+      return {
+        zone,
+        zoneLabel: 'Soğuk Basınç Arayüzü (CW)',
+        phaseTitle: hasKb ? 'Uzamış Soğuk Pekleşmiş Taneler + Kesintisiz Oksit Filmi' : 'İleri Derecede Uzamış Soğuk Pekleşmiş Taneler (ITAB Yok)',
+        line1: 'Oda sıcaklığında yüksek plastik ezilmeyle (%50–80) taneler arayüz boyunca ileri derecede yassılaşıp pekleşti; dış ısı ve ITAB yoktur.',
+        line2: hasKb
+          ? 'Yetersiz ezilme/basınç veya kirli yüzey nedeniyle merkezde kesintisiz koyu oksit filmi (kissing bond) kaldı.'
+          : 'Oksit kabuğu parçalanıp temiz metaller doğrudan atomik temasla güçlü soğuk bağ kurdu.',
+        mode: 'cw_interface',
+        defects: { kissingBond: hasKb }
+      };
+    }
+    if (isSS && method === 'HPW') {
+      const hasOx = codes.has('oxide_defect') || codes.has('lack_of_fusion');
+      const hasCoarse = codes.has('grain_growth');
+      return {
+        zone,
+        zoneLabel: 'Sıcak Basınç Arayüzü (HPW — DRX)',
+        phaseTitle: hasOx ? 'Arayüz Oksit Kalıntı Dizilimi (Yetersiz Yığılma)' : hasCoarse ? 'Aşırı Isınmış Kaba Taneler (>0,85 T_erg)' : 'İnce Eşeksenli Dinamik Yeniden Kristalleşmiş (DRX) Taneler',
+        line1: '0,70–0,85 T_erg sıcak yığılma altında ergime olmadan dinamik yeniden kristalleşmeyle ince eşeksenli taneler oluştu.',
+        line2: hasOx
+          ? 'Düşük sıcaklık/basınç yüzünden arayüz boyunca koyu oksit kalıntı dizilimi hapsoldu.'
+          : hasCoarse
+          ? 'Aşırı sıcaklık tane büyümesine ve tane sınırı yanmasına yol açtı.'
+          : 'Oksitsiz ve homojen ince taneli sıcak basınç bağı sağlandı.',
+        mode: 'hpw_interface',
+        defects: { oxide: hasOx, coarse: hasCoarse }
+      };
+    }
+    if (method === 'TW') {
+      const hasShr = codes.has('shrinkage_cavity');
+      const hasSl = codes.has('slag');
+      return {
+        zone,
+        zoneLabel: 'Alüminotermik Döküm Bölgesi (TW — FZ)',
+        phaseTitle: 'Kaba Sütunsal & Eşeksenli Döküm Dendritleri',
+        line1: 'Çok yüksek ısı girdisi (~2700 °C) ve yavaş döküm soğumasıyla çok kaba sütunsal ve merkez eşeksenli dendritik yapı oluştu.',
+        line2: hasShr || hasSl
+          ? `Dikkat: Dökümde ${[hasShr ? 'çekme boşluğu (shrinkage cavity)' : '', hasSl ? 'Al₂O₃ korund cüruf kapanımı' : ''].filter(Boolean).join(' ve ')} gözlenmektedir.`
+          : 'Kalıp aralığı ve şarj dengeli olduğundan boşluksuz ve cürufsuz döküm elde edildi.',
+        mode: 'tw_cast_dendrites',
+        defects: { shrinkage: hasShr, slag: hasSl }
+      };
+    }
     if (isSS && method === 'DFW') {
       const hasVoids = codes.has('dfw_microvoids');
       return {
@@ -204,6 +250,32 @@ export function getMicrostructureInfo(evalResult, zoneKey = 'cghaz') {
 
   // --- 2) İRİ TANELİ ITAB (CGHAZ) / TMAZ ---
   if (zone === 'cghaz') {
+    if (method === 'CW') {
+      return {
+        zone,
+        zoneLabel: 'Soğuk Plastik Deformasyon Geçişi (CW — ITAB Yok)',
+        phaseTitle: 'CW Yönteminde Dış Isı Olmadığı İçin ITAB Oluşmaz',
+        line1: 'CW oda sıcaklığında (E ≈ 0) gerçekleştiğinden yeniden kristalleşme, aşırı yaşlanma veya martenzit oluşumu (ITAB) görülmez.',
+        line2: 'Arayüz yakınında yalnızca hafif uzamış soğuk şekillenmiş taneler bulunur.',
+        mode: 'cold_worked_bm'
+      };
+    }
+    if (method === 'TW') {
+      const coldMart = mat === 'HIGH_CE_STEEL' && (preheat < 250 || hasColdCrack);
+      return {
+        zone,
+        zoneLabel: 'Geniş Kaba Taneli Döküm ITAB (TW)',
+        phaseTitle: coldMart ? 'Martenzit İğnecikleri & Soğuk Çatlak (Yetersiz Ön Isıtma!)' : 'Kaba Taneli Ferrit + Perlit / Beynit ITAB',
+        line1: coldMart
+          ? 'Ön ısıtmasız soğuk ray gövdesi döküm sınırında hızlı soğuma (chill) yaparak kırılgan iğnesel martenzit oluşturdu!'
+          : 'Yeterli ray ucu ön ısıtması soğumayı yavaşlatarak martenzitsiz ancak yüksek ısı girdili kaba ferrit-perlit/beynit ITAB üretti.',
+        line2: coldMart
+          ? 'Yüksek C_eş ray çeliğinde ≥250 °C ön ısıtma yapılmazsa bu bölgede soğuk çatlak ilerler.'
+          : 'Geniş ITAB nedeniyle darbe tokluğunu artırmak için kontrollü soğutma / PWHT uygulanabilir.',
+        mode: coldMart ? 'martensite' : 'bainite_fp',
+        defects: { coldCrack: hasColdCrack }
+      };
+    }
     if (isSS && (method === 'FSW' || method === 'FRW')) {
       return {
         zone,
@@ -409,6 +481,16 @@ export function getMicrostructureInfo(evalResult, zoneKey = 'cghaz') {
 
   // --- 3) İNCE TANELİ ITAB (FGHAZ) ---
   if (zone === 'fghaz') {
+    if (method === 'CW') {
+      return {
+        zone,
+        zoneLabel: 'ITAB Yok — Etkilenmemiş Ana Metal (CW)',
+        phaseTitle: 'CW Yönteminde Dış Isı Olmadığı İçin ITAB Oluşmaz',
+        line1: 'Soğuk basınç kaynağında sıcaklık yalnızca ~35–50 °C düzeyindedir; mikroyapısal ısıl dönüşüm yoktur.',
+        line2: 'Ana metal başlangıç dayanımını ve tane yapısını tam olarak korur.',
+        mode: 'cold_worked_bm'
+      };
+    }
     if (mat === 'AUSTENITIC_SS') {
       return {
         zone,
@@ -700,6 +782,15 @@ function drawMicrostructureCanvas(canvas, info, evalResult, mag = 200) {
       break;
     case 'dfw_interface':
       drawDfwInterface(ctx, S, rnd, scaleFactor, info.defects || {});
+      break;
+    case 'cw_interface':
+      drawCwInterface(ctx, S, rnd, scaleFactor, info.defects || {});
+      break;
+    case 'hpw_interface':
+      drawHpwInterface(ctx, S, rnd, scaleFactor, info.defects || {});
+      break;
+    case 'tw_cast_dendrites':
+      drawTwCastDendrites(ctx, S, rnd, scaleFactor, info.defects || {});
       break;
     case 'tmaz_deformed':
       drawTmazGrains(ctx, S, rnd, scaleFactor);
@@ -1357,6 +1448,80 @@ function drawDfwInterface(ctx, S, rnd, scaleFactor, defects) {
       ctx.ellipse(vx, vy, (3.2 + rnd() * 3) * scaleFactor, (2.2 + rnd() * 1.8) * scaleFactor, 0, 0, Math.PI * 2);
       ctx.fill();
     }
+  }
+}
+
+function drawCwInterface(ctx, S, rnd, scaleFactor, defects) {
+  // İleri derecede uzamış/yassılaşmış soğuk pekleşmiş taneler (dikey/eğimli akış)
+  const rows = Math.max(16, Math.round(28 / scaleFactor));
+  const rowH = S / rows;
+  for (let r = 0; r <= rows; r++) {
+    const y = r * rowH;
+    const isCenter = Math.abs(y - S * 0.5) < S * 0.14;
+    let x = -20;
+    while (x < S + 20) {
+      const w = (isCenter ? 72 : 48) * scaleFactor + rnd() * 36;
+      ctx.fillStyle = shadeHex(isCenter ? '#b3c6da' : '#c6b49d', Math.round((rnd() - 0.5) * 28));
+      ctx.fillRect(x, y, w, rowH);
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = isCenter ? 0.9 : 1.1;
+      ctx.strokeRect(x, y, w, rowH);
+      x += w;
+    }
+  }
+  if (defects.kissingBond) {
+    // Kesintisiz koyu oksit filmi (kissing bond)
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(0, S * 0.5 - 3.5 * scaleFactor, S, 7 * scaleFactor);
+    ctx.strokeStyle = '#ef4444';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(0, S * 0.5 - 4 * scaleFactor); ctx.lineTo(S, S * 0.5 - 4 * scaleFactor);
+    ctx.moveTo(0, S * 0.5 + 4 * scaleFactor); ctx.lineTo(S, S * 0.5 + 4 * scaleFactor);
+    ctx.stroke();
+  } else {
+    // Parçalanmış ince arayüz izi (doğrudan atomik temas)
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+    ctx.setLineDash([4, 10]);
+    ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(0, S * 0.5); ctx.lineTo(S, S * 0.5); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+}
+
+function drawHpwInterface(ctx, S, rnd, scaleFactor, defects) {
+  const count = defects.coarse ? 12 : 68;
+  drawEquiaxedGrains(ctx, S, rnd, Math.round(count / scaleFactor), '#c2ccd6', '#334155', defects.coarse ? 1.8 : 1.1, {});
+  if (defects.oxide) {
+    for (let i = 0; i < 12; i++) {
+      const ox = S * (0.08 + i * 0.076 + (rnd() - 0.5) * 0.02);
+      const oy = S * 0.5 + (rnd() - 0.5) * 6;
+      ctx.fillStyle = '#18181b';
+      ctx.beginPath();
+      ctx.ellipse(ox, oy, (5.5 + rnd() * 4) * scaleFactor, (2.6 + rnd() * 2) * scaleFactor, (rnd() - 0.5) * 0.3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+}
+
+function drawTwCastDendrites(ctx, S, rnd, scaleFactor, defects) {
+  // Kaba sütunsal dış dendritler + merkez eşeksenli döküm yapısı
+  drawDendrites(ctx, S, rnd, scaleFactor * 1.45, { hotCrack: false, porosity: false, slagOxide: defects.slag }, 'LOW_CARBON_STEEL');
+  if (defects.shrinkage) {
+    ctx.fillStyle = '#090d16';
+    ctx.beginPath();
+    for (let k = 0; k < 10; k++) {
+      const a = (k / 10) * Math.PI * 2;
+      const rr = (k % 2 === 0 ? 0.14 : 0.07) * S;
+      const px = S * 0.5 + Math.cos(a) * rr * 0.72;
+      const py = S * 0.46 + Math.sin(a) * rr * 1.15;
+      if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2;
+    ctx.stroke();
   }
 }
 

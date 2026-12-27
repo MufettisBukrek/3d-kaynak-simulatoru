@@ -1081,6 +1081,126 @@ export const METHODS = {
     automation: 'Tam Otomatik Kapalı Vakum Fırını (Toz Metalurjisi Mantığı)',
     description:
       'Vakum ortamında, ergime sıcaklığının altında (~%50–70 T_erg), kontrollü basınç ve bekleme süresiyle atomik yayınma (difüzyon) sağlar. Ergime noktası ve ısıl genleşme farkı çok yüksek çiftlerde (ör. W–Cu, metal–seramik) makro deformasyonsuz ve lokal ITAB\'sız bağ kurar.'
+  },
+  CW: {
+    id: 'CW',
+    code: 'CW',
+    name: 'Soğuk Basınç Kaynağı (CW — Oda Sıcaklığı Plastik Ezilme)',
+    shortName: 'CW (Soğuk Basınç)',
+    family: 'Katı Hal Kaynağı — Oda Sıcaklığı Plastik Deformasyon (E ≈ 0)',
+    solidState: true,
+    hideArcControls: true,
+    visualType: 'solid_state',
+    torchStyle: 'cw',
+    powerDensityWcm2: 0,
+    powerDensityLabel: 'Dış Isı Yok (T ≈ Oda Sıc. • %50–80 Ezilme)',
+    thermalEfficiency: 0,
+    nominalVoltage: 0,
+    aspectRatio: 0.25,
+    isKeyholeCapable: false,
+    isNugget: false,
+    hazFactor: 0,
+    hasSlag: false,
+    usesPolarity: false,
+    usesShielding: false,
+    usesSlider3: true,
+    consumableElectrode: false,
+    allowedPolarities: [],
+    defaultPolarity: 'DCEN',
+    allowedShielding: ['NONE'],
+    defaultShielding: 'NONE',
+    currentRange: { min: 15, max: 90, default: 65, step: 5 },
+    speedRange: { min: 50, max: 500, default: 280, step: 10 },
+    preheatRange: { min: 20, max: 100, default: 95, step: 5 },
+    controls: {
+      current: { label: 'Plastik Ezilme Oranı (ε)', unit: '%', decimals: 0 },
+      speed: { label: 'Hidrolik Pres Basıncı (P)', unit: 'MPa', decimals: 0 },
+      preheat: { label: 'Yüzey Temizliği (Fırçalama)', unit: '%', decimals: 0 },
+      banner: 'Katı Hal Modu (Oda Sıcaklığı, E ≈ 0) — Dış ısı, sıvı havuz, ITAB, ark ve gaz yoktur. Yağdan arındırılmış ve tel fırçalanmış sünek metallerde %50–80 plastik ezilmeyle oksit kabuğu kırılıp atomik bağ kurulur.'
+    },
+    automation: 'Yüksek (Hidrolik Pres / Kalıp — Al–Cu & Sünek Metaller)',
+    description:
+      'Oda sıcaklığında dış ısı kullanmadan (E ≈ 0) yağdan arındırılmış ve tel fırçalanmış sünek metallerin yüksek plastik ezilme (%50–80) altında preslenmesiyle birleştirilmesidir. Ergime ve ITAB yoktur; kırılgan IMC oluşmadan soğuk pekleşme sertlik pikiyle güçlü atomik bağ kurulur.'
+  },
+  HPW: {
+    id: 'HPW',
+    code: 'HPW',
+    name: 'Sıcak Basınç Kaynağı (HPW — 0,7–0,85 T_erg Sıcak Yığılma)',
+    shortName: 'HPW (Sıcak Basınç)',
+    family: 'Katı Hal Kaynağı — Sıcak Pres Yığılma (T_ykr < T < T_erg)',
+    solidState: true,
+    hideArcControls: true,
+    visualType: 'solid_state',
+    torchStyle: 'hpw',
+    powerDensityWcm2: 4e3,
+    powerDensityLabel: '0,70–0,85 T_erg İndüksiyon/Alev + Pres',
+    thermalEfficiency: 0.86,
+    nominalVoltage: 0,
+    aspectRatio: 0.45,
+    isKeyholeCapable: false,
+    isNugget: false,
+    hazFactor: 0.38,
+    hasSlag: false,
+    usesPolarity: false,
+    usesShielding: false,
+    usesSlider3: true,
+    consumableElectrode: false,
+    allowedPolarities: [],
+    defaultPolarity: 'DCEN',
+    allowedShielding: ['NONE'],
+    defaultShielding: 'NONE',
+    currentRange: { min: 45, max: 96, default: 78, step: 2 },
+    speedRange: { min: 15, max: 180, default: 80, step: 5 },
+    preheatRange: { min: 2, max: 30, default: 10, step: 1 },
+    controls: {
+      current: { label: 'Isıtma Sıcaklığı (T / T_erg)', unit: '% T_erg', decimals: 0 },
+      speed: { label: 'Yığılma Basıncı (P_y)', unit: 'MPa', decimals: 0 },
+      preheat: { label: 'Presleme Süresi (t_p)', unit: 'sn', decimals: 0 },
+      banner: 'Katı Hal Modu (0,70–0,85 T_erg Sıcak Pres) — Parça uçları yeniden kristalleşme sıcaklığı üstüne ısıtılıp hidrolik presle alın alına yığılır (upset); sıvı ergime olmadan dinamik yeniden kristalleşmeyle ince eşeksenli bağ oluşur.'
+    },
+    automation: 'Yüksek (İndüksiyon / Hidrolik Pres — Çubuk & Boru)',
+    description:
+      'Parça uçları yeniden kristalleşme sıcaklığının üzerine (0,70–0,85 T_erg) ısıtılıp hidrolik presle alın alına bastırılarak simetrik sıcak yığılma (upset) oluşturulur. Ergime olmadan dinamik yeniden kristalleşme (DRX) ile ince eşeksenli tane yapısı ve yüksek dayanımlı bağ elde edilir.'
+  },
+  TW: {
+    id: 'TW',
+    code: 'TW',
+    name: 'Alüminotermik / Termit Kaynağı (TW — Fe₂O₃ + 2Al Ekzotermik Döküm)',
+    shortName: 'TW (Alüminotermik / Termit)',
+    family: 'Kimyasal Ergitme Kaynağı — Ekzotermik Reaksiyon (~2700 °C)',
+    solidState: false,
+    hideArcControls: true,
+    visualType: 'thermit',
+    torchStyle: 'tw',
+    powerDensityWcm2: 2e3,
+    powerDensityLabel: 'Fe₂O₃ + 2Al → 2Fe + Al₂O₃ (~2700 °C)',
+    thermalEfficiency: 0.78,
+    nominalVoltage: 0,
+    aspectRatio: 1.25,
+    isKeyholeCapable: false,
+    isNugget: false,
+    hazFactor: 2.35,
+    hasSlag: true,
+    usesPolarity: false,
+    usesShielding: false,
+    usesSlider3: true,
+    consumableElectrode: false,
+    allowedPolarities: [],
+    defaultPolarity: 'DCEN',
+    allowedShielding: ['NONE'],
+    defaultShielding: 'NONE',
+    currentRange: { min: 60, max: 145, default: 100, step: 5 },
+    speedRange: { min: 12, max: 44, default: 25, step: 1 },
+    preheatRange: { min: 0, max: 450, default: 320, step: 10 },
+    controls: {
+      current: { label: 'Termit Şarjı (Fe₂O₃ + 2Al)', unit: '%', decimals: 0 },
+      speed: { label: 'Kalıp Döküm Aralığı', unit: 'mm', decimals: 0 },
+      preheat: { label: 'Ray Ucu Ön Isıtma (T_ön)', unit: '°C', decimals: 0 },
+      banner: 'Kimyasal Ergitme Modu (Elektriksiz Ekzotermik Döküm) — Fe₂O₃ + 2Al → 2Fe + Al₂O₃ + Isı (~2650–2750 °C). Refrakter kum kalıp içinde ray ve kalın çelik profilleri birleştirir; zorunlu ön ısıtma ve kalıp kontrolü belirleyicidir.'
+    },
+    automation: 'Düşük (Saha / Elektriksiz Demiryolu Ray & Ağır Profil)',
+    description:
+      'Fe₂O₃ + 2Al → 2Fe + Al₂O₃ + Isı (~2600–2750 °C) ekzotermik tepkimesiyle üretilen sıvı çeliğin refrakter kum kalıba dökülmesiyle yapılır. Elektrik gerektirmez; yüksek ısı girdisi ve yavaş soğuma nedeniyle kaba döküm dendritleri ve geniş ITAB oluşur, ray çeliğinde ön ısıtma zorunludur.'
   }
 };
 
@@ -2384,6 +2504,293 @@ function evaluateSolidStateWeld(params, method, material) {
     };
   }
 
+  // --------------------------------------------------------------------------
+  // 5) CW — SOĞUK BASINÇ KAYNAĞI (Oda Sıcaklığı, E ≈ 0, ITAB Yok, Pekleşme Piki)
+  // --------------------------------------------------------------------------
+  else if (method.id === 'CW') {
+    const deformationPct = clamp(cur, 15, 90);
+    const pressureMPa = clamp(spd, 50, 500);
+    const cleanlinessPct = clamp(p3, 20, 100);
+
+    heatInputKjMm = round(clamp(0.01 + (deformationPct / 100) * (pressureMPa / 500) * 0.03, 0.01, 0.04), 2);
+    const peakTempC = Math.round(clamp(35 + (deformationPct / 85) * 15, 35, 50));
+    const flashMm = round(clamp((deformationPct / 100) * thickness * 1.15, 0.4, 12.0), 1);
+
+    depthMm = round(thickness, 2);
+    widthMm = round(clamp(0.6 + (deformationPct / 100) * 1.6, 0.8, 3.2), 2);
+    hazWidthMm = 0; // Dış ısı yok -> ITAB yok!
+    coolingValue = 2.5;
+    coolingClass = 'Oda Sıcaklığı (ITAB Yok)';
+    coolingCode = 'fast';
+    distortionLevel = 'Yok (E ≈ 0, ITAB Yok)';
+    profileShape = 'cw_cold_press';
+
+    const unsuitableHard = ['TUNGSTEN_COPPER', 'HIGH_CE_STEEL', 'TI_6AL_4V', 'DUPLEX_SS_2205'].includes(material.id);
+    const ductileNonFerrous = ['AL_2024_T6', 'COLD_WORKED_METAL', 'ASYM_COLD_WORKED', 'BRASS_CUZN', 'STEEL_AL_CLAD'].includes(material.id);
+    const minReqMPa = ductileNonFerrous ? 180 : 300;
+
+    if (unsuitableHard) {
+      addDefect(
+        'kissing_bond',
+        'Soğuk Yapışma / Zayıf Bağ (Yetersiz Oda Sıcaklığı Sünekliği)',
+        'critical',
+        `${material.shortName} yüksek akma dayanımı / düşük oda sıcaklığı sünekliği nedeniyle soğuk basınçla (%50–80 plastik ezilme) akıp taze atomik yüzey oluşturamaz. Sıcak Basınç (HPW) veya Difüzyon (DFW) seçiniz.`
+      );
+    }
+
+    if (deformationPct < 50 || pressureMPa < minReqMPa) {
+      const severe = deformationPct < 42 || pressureMPa < minReqMPa * 0.8;
+      addDefect(
+        'kissing_bond',
+        'Soğuk Yapışma / Zayıf Bağ (Kissing Bond — Düşük Ezilme/Basınç)',
+        severe ? 'critical' : 'warning',
+        `Ezilme oranı (%${Math.round(deformationPct)}) veya pres basıncı (${Math.round(pressureMPa)} MPa) yetersiz: Yüzeydeki kırılgan oksit kabuğu parçalanıp temiz metaller atomik temasa geçemedi (ideal: %50–80 ezilme, ≥${minReqMPa} MPa).`
+      );
+    }
+
+    if (cleanlinessPct < 80) {
+      addDefect(
+        'kissing_bond',
+        'Soğuk Yapışma / Zayıf Bağ (Kissing Bond — Kirli/Oksitli Yüzey)',
+        cleanlinessPct < 68 ? 'critical' : 'warning',
+        `Yüzey temizliği (%${Math.round(cleanlinessPct)}) yetersiz: Yağ, nem ve kalın oksit filmi soğuk basınç kaynağında taze metal-metal atomik bağını doğrudan engeller (≥%80 yağdan arındırma + tel fırçalama şarttır).`
+      );
+      addDefect(
+        'oxide_defect',
+        'Arayüz Oksit / Yağ Filmi Bariyeri',
+        cleanlinessPct < 65 ? 'critical' : 'warning',
+        'Oda sıcaklığında ısı olmadığı için oksit ve kirlilikler çözünemez; arayüz boyunca kesintisiz zayıf bariyer filmi halinde hapsolur.'
+      );
+    }
+
+    if (deformationPct > 82 || pressureMPa > 450) {
+      addDefect(
+        'excessive_flash',
+        'Aşırı Soğuk Ezilme & Kenar Çapak Yırtılması',
+        deformationPct > 86 ? 'critical' : 'warning',
+        `Aşırı plastik ezilme (%${Math.round(deformationPct)}) veya basınç (${Math.round(pressureMPa)} MPa) kesitte aşırı incelme ve çapak kenarında soğuk yırtılma oluşturdu.`
+      );
+    }
+
+    const ifaceHalfMm = 0.45;
+    const deformEndMm = round(clamp(0.95 + (deformationPct / 100) * 1.15, 1.0, 2.2), 2);
+    const maxSide = round(deformEndMm + 3.4, 1);
+
+    zonesOut = {
+      mode: 'cw',
+      isBilateral: true,
+      fzEndMm: ifaceHalfMm,
+      fzLeftMm: -ifaceHalfMm,
+      fzRightMm: ifaceHalfMm,
+      hazLeftMm: -deformEndMm,
+      hazRightMm: deformEndMm,
+      hazEndMm: deformEndMm,
+      maxDistanceMm: maxSide,
+      minDistanceMm: -maxSide,
+      hazLeftWidthMm: 0,
+      hazRightWidthMm: 0,
+      leftZoneName: material.isDissimilar ? (material.leftLabel || 'SOL PARÇA') : 'SOL PARÇA',
+      rightZoneName: material.isDissimilar ? (material.rightLabel || 'SAĞ PARÇA') : 'SAĞ PARÇA'
+    };
+
+    const hasKissing = defectCodes.has('kissing_bond');
+    const workPeak = round(clamp(35 + (deformationPct / 80) * 37, 35, 72), 1);
+    const samples = 80;
+    for (let i = 0; i <= samples; i++) {
+      const x = round(-maxSide + (2 * maxSide * i) / samples, 2);
+      const ax = Math.abs(x);
+      const sideBase = material.isAsymmetric ? (x < 0 ? leftBaseHV : rightBaseHV) : baseHV;
+      let hv = sideBase;
+      let zone = 'BM';
+      let subzone = 'Ana Metal (BM — Isı Etkisi Yok)';
+
+      if (ax <= ifaceHalfMm) {
+        zone = 'IFACE';
+        subzone = hasKissing
+          ? 'Arayüz (Kissing Bond / Oksit Filmi!)'
+          : 'Arayüz (Soğuk Pekleşme Sertlik Piki)';
+        const peakShape = Math.exp(-Math.pow(ax / 0.32, 2));
+        hv = sideBase + workPeak * peakShape;
+        if (hasKissing && ax <= 0.25) {
+          hv -= 28 * (1 - ax / 0.25);
+        }
+      } else if (ax <= deformEndMm) {
+        zone = 'TMAZ';
+        subzone = 'Soğuk Plastik Deformasyon Bandı (ITAB Yok)';
+        const t = clamp((ax - ifaceHalfMm) / Math.max(0.1, deformEndMm - ifaceHalfMm), 0, 1);
+        hv = sideBase + workPeak * 0.65 * Math.pow(Math.max(0, 1 - t), 1.65);
+      }
+
+      hv = round(clamp(hv, 45, 580), 1);
+      hardnessProfile.push({ distanceMm: x, hardnessHV: hv, zone, subzone });
+    }
+
+    behaviorLabel = hasKissing
+      ? 'CW Soğuk Yapışma Riski (Kissing Bond • ITAB Yok)'
+      : 'CW Soğuk Pekleşme Piki (Ergime & ITAB Yok)';
+    hazTintHex = hasKissing ? '#ef4444' : '#38bdf8';
+    solidStateMetrics = {
+      type: 'CW',
+      deformationPct: Math.round(deformationPct),
+      pressureMPa: Math.round(pressureMPa),
+      cleanlinessPct: Math.round(cleanlinessPct),
+      peakTempC,
+      flashMm,
+      hasKissingBond: hasKissing,
+      hasOxide: defectCodes.has('oxide_defect')
+    };
+  }
+
+  // --------------------------------------------------------------------------
+  // 6) HPW — SICAK BASINÇ KAYNAĞI (0,7–0,85 T_erg + Simetrik Yığılma / DRX)
+  // --------------------------------------------------------------------------
+  else if (method.id === 'HPW') {
+    const tempPct = clamp(cur, 45, 96);
+    const pressureMPa = clamp(spd, 15, 180);
+    const holdSec = clamp(p3, 2, 30);
+
+    const rawTempC = Math.round((tempPct / 100) * (material.meltingPointC + 273) - 273);
+    const tempC = clamp(rawTempC, 280, material.meltingPointC - 35);
+
+    heatInputKjMm = round(clamp(0.35 + (tempPct / 100) * 0.55 * (0.65 + holdSec / 25), 0.25, 1.55), 2);
+    const upsetCollarMm = round(clamp(0.6 + Math.max(0.05, (tempPct - 50) / 35) * (pressureMPa / 75) * 3.2, 0.4, 7.8), 1);
+    depthMm = round(thickness * 0.98, 2);
+    widthMm = round(clamp(1.6 + upsetCollarMm * 0.85, 1.8, 9.2), 2);
+    hazWidthMm = round(clamp(1.3 + Math.max(0, tempPct - 62) * 0.085 + holdSec * 0.07, 1.2, 6.2), 2);
+    coolingValue = round(clamp(28 / Math.max(0.45, heatInputKjMm), 6, 48), 1);
+    coolingClass = coolingValue >= 28 ? 'Hızlı (Katı Hal)' : coolingValue >= 14 ? 'Orta (Katı Hal)' : 'Yavaş (Sıcak Pres)';
+    coolingCode = coolingValue >= 28 ? 'fast' : coolingValue >= 14 ? 'medium' : 'slow';
+    distortionLevel = pressureMPa > 140 ? 'Orta (Yığılma Burkulması)' : 'Çok Düşük (Eksenel Simetrik)';
+    profileShape = 'hpw_upset';
+
+    if (material.id === 'TUNGSTEN_COPPER') {
+      addDefect(
+        'lack_of_fusion',
+        'W–Cu Sıcak Basınç Uyumsuzluğu (Vakumlu DFW Gerekir)',
+        'critical',
+        'W (3422 °C) ve Cu (1085 °C) arasındaki devasa ergime noktası farkı nedeniyle sıcak yığılmada bakır ezilip akar, tungsten plastikleşemez. Vakumlu Difüzyon Kaynağı (DFW) kullanınız.'
+      );
+    }
+
+    if (tempPct < 70 || pressureMPa < 50 || holdSec < 4) {
+      const severe = tempPct < 64 || pressureMPa < 38 || holdSec < 3;
+      addDefect(
+        'oxide_defect',
+        'Arayüz Oksit Kapanımı (Düşük Sıcaklık / Yetersiz Yığılma)',
+        severe ? 'critical' : 'warning',
+        `Isıtma oranı (%${Math.round(tempPct)} T_erg, ~${tempC} °C), yığılma basıncı (${Math.round(pressureMPa)} MPa) veya pres süresi (${Math.round(holdSec)} sn) yetersiz: Oksitler dışarı yığılamayıp arayüzde hapsoldu.`
+      );
+      addDefect(
+        'lack_of_fusion',
+        'Yetersiz Sıcak Yığılma & Eksik Katı Hal Bağı',
+        severe ? 'critical' : 'warning',
+        'Dinamik yeniden kristalleşme tamamlanamadığı için alın arayüzünde yetersiz metalurjik bütünleşme oluştu (ideal: %70–85 T_erg, 50–140 MPa, 4–22 sn).'
+      );
+    }
+
+    if (tempPct > 85 || holdSec > 22) {
+      const severe = tempPct > 90 || holdSec > 26;
+      addDefect(
+        'grain_growth',
+        'Aşırı Tane Büyümesi & Tane Sınırı Yanması (>0,85 T_erg)',
+        severe ? 'critical' : 'warning',
+        `Aşırı sıcaklık (%${Math.round(tempPct)} T_erg, ~${tempC} °C) veya uzun bekleme (${Math.round(holdSec)} sn) arayüzde kaba tane büyümesine ve tane sınırı yanmasına yol açarak tokluğu düşürdü.`
+      );
+    }
+
+    if (pressureMPa > 140 && tempPct >= 75) {
+      addDefect(
+        'excessive_flash',
+        'Aşırı Yığılma Şişkinliği & Burkulma Riski',
+        pressureMPa > 160 ? 'critical' : 'warning',
+        `Yüksek sıcaklıkta aşırı yığılma basıncı (${Math.round(pressureMPa)} MPa) gereksiz büyük şişkinlik (${upsetCollarMm} mm) ve eksenel burkulma riski doğurdu.`
+      );
+    }
+
+    const drxHalfMm = round(clamp(0.75 + upsetCollarMm * 0.14, 0.7, 2.0), 2);
+    const hazEndMm = round(drxHalfMm + hazWidthMm, 2);
+    const maxSide = round(hazEndMm + Math.max(3.2, hazEndMm * 0.42), 1);
+
+    zonesOut = {
+      mode: 'hpw',
+      isBilateral: true,
+      fzEndMm: drxHalfMm,
+      fzLeftMm: -drxHalfMm,
+      fzRightMm: drxHalfMm,
+      hazLeftMm: -hazEndMm,
+      hazRightMm: hazEndMm,
+      hazEndMm,
+      maxDistanceMm: maxSide,
+      minDistanceMm: -maxSide,
+      hazLeftWidthMm: hazWidthMm,
+      hazRightWidthMm: hazWidthMm,
+      leftZoneName: material.isDissimilar ? (material.leftLabel || 'SOL PARÇA') : 'SOL PARÇA',
+      rightZoneName: material.isDissimilar ? (material.rightLabel || 'SAĞ PARÇA') : 'SAĞ PARÇA'
+    };
+
+    const hasOxide = defectCodes.has('oxide_defect');
+    const hasGrainGrowth = defectCodes.has('grain_growth');
+    const isSoftenMat = ['AL_2024_T6', 'COLD_WORKED_METAL', 'ASYM_COLD_WORKED', 'BRASS_CUZN'].includes(material.id);
+    const samples = 80;
+    for (let i = 0; i <= samples; i++) {
+      const x = round(-maxSide + (2 * maxSide * i) / samples, 2);
+      const ax = Math.abs(x);
+      const sideBase = material.isAsymmetric ? (x < 0 ? leftBaseHV : rightBaseHV) : baseHV;
+      let hv = sideBase;
+      let zone = 'BM';
+      let subzone = x < 0 ? 'Sol Parça (Ana Metal)' : 'Sağ Parça (Ana Metal)';
+
+      if (ax <= drxHalfMm) {
+        zone = 'NZ';
+        subzone = hasOxide
+          ? 'Arayüz (Oksit Kapanımı!)'
+          : hasGrainGrowth
+          ? 'Aşırı Isınmış Kaba Taneli Bölge'
+          : 'DRX — İnce Eşeksenli Yeniden Kristalleşmiş Bölge';
+        const u = ax / Math.max(0.1, drxHalfMm);
+        if (hasOxide && ax < drxHalfMm * 0.45) {
+          hv = sideBase - 34 * (1 - ax / (drxHalfMm * 0.45));
+        } else if (hasGrainGrowth) {
+          hv = sideBase - 22 * (1 - 0.25 * u * u);
+        } else if (isSoftenMat) {
+          hv = sideBase - 14 * (1 - 0.2 * u * u);
+        } else {
+          const drxGain = clamp(24 + (pressureMPa / 140) * 20, 22, 48);
+          hv = sideBase + drxGain * (1 - 0.15 * u * u);
+        }
+      } else if (ax <= hazEndMm) {
+        zone = 'HAZ';
+        subzone = hasGrainGrowth ? 'Genişlemiş Kaba Tane ITAB' : 'Sıcak Yığılma Geçiş ITAB';
+        const t = clamp((ax - drxHalfMm) / Math.max(0.1, hazWidthMm), 0, 1);
+        if (isSoftenMat || hasGrainGrowth) {
+          hv = sideBase - (hasGrainGrowth ? 26 : 16) * Math.pow(Math.max(0, 1 - t), 1.45);
+        } else {
+          hv = sideBase + 22 * Math.pow(Math.max(0, 1 - t), 1.5);
+        }
+      }
+
+      hv = round(clamp(hv, 45, 328), 1);
+      hardnessProfile.push({ distanceMm: x, hardnessHV: hv, zone, subzone });
+    }
+
+    behaviorLabel = hasOxide
+      ? 'HPW Arayüz Oksit Kapanımı / Yetersiz Yığılma'
+      : hasGrainGrowth
+      ? 'HPW Aşırı Tane Büyümesi / Yanma (>0,85 T_erg)'
+      : 'HPW DRX İnce Eşeksenli Bağ (0,7–0,85 T_erg)';
+    hazTintHex = hasOxide || hasGrainGrowth ? '#ef4444' : '#f59e0b';
+    solidStateMetrics = {
+      type: 'HPW',
+      tempPctTm: Math.round(tempPct),
+      tempC,
+      pressureMPa: Math.round(pressureMPa),
+      holdSec: Math.round(holdSec),
+      upsetCollarMm,
+      hasOxide,
+      hasGrainGrowth
+    };
+  }
+
   // Sertlik profili özet istatistikleri
   let peakHV = -Infinity;
   let minHV = Infinity;
@@ -2424,6 +2831,16 @@ function evaluateSolidStateWeld(params, method, material) {
       : defectCodes.has('dfw_grain_growth')
       ? `Arayüz Faz Kalınlaşması: ${peakHV} HV`
       : `Bütünleşmiş Difüzyon (%${solidStateMetrics.bondPct} Bağ)`;
+  } else if (method.id === 'CW') {
+    annotationText = defectCodes.has('kissing_bond')
+      ? `Kissing Bond / Zayıf Bağ (%${solidStateMetrics.deformationPct} Ezilme)`
+      : `Soğuk Pekleşme Piki: ${peakHV} HV (ITAB Yok!)`;
+  } else if (method.id === 'HPW') {
+    annotationText = defectCodes.has('oxide_defect')
+      ? `Oksit Kapanımı / Yetersiz Yığılma (${solidStateMetrics.tempC}°C)`
+      : defectCodes.has('grain_growth')
+      ? `Kaba Tane / Yanma (>0,85 T_erg): ${minHV} HV`
+      : `DRX İnce Eşeksenli Bağ (${solidStateMetrics.tempC}°C): ${peakHV} HV`;
   }
 
   const pwhtRes = applyPwhtToEvaluation({
@@ -2459,6 +2876,10 @@ function evaluateSolidStateWeld(params, method, material) {
     summaryText += `Sürtünme ${solidStateMetrics.frictionTimeS} sn, yığma ${solidStateMetrics.upsetMPa} MPa → çapak ${solidStateMetrics.flashMm} mm, kısalma ${solidStateMetrics.upsetMm} mm, ITAB ${hazWidthMm} mm. `;
   } else if (method.id === 'DFW') {
     summaryText += `Vakum fırını %${solidStateMetrics.tempPctTm} T_erg (~${solidStateMetrics.tempC}°C), ${solidStateMetrics.pressureMPa} MPa, ${solidStateMetrics.holdMin} dk → difüzyon bağı %${solidStateMetrics.bondPct}. `;
+  } else if (method.id === 'CW') {
+    summaryText += `Oda sıcaklığı (E ≈ 0, ITAB yok), %${solidStateMetrics.deformationPct} ezilme, ${solidStateMetrics.pressureMPa} MPa pres, %${solidStateMetrics.cleanlinessPct} yüzey temizliği → çapak ${solidStateMetrics.flashMm} mm. `;
+  } else if (method.id === 'HPW') {
+    summaryText += `%${solidStateMetrics.tempPctTm} T_erg (~${solidStateMetrics.tempC}°C), ${solidStateMetrics.pressureMPa} MPa yığılma, ${solidStateMetrics.holdSec} sn → simetrik şişkinlik ${solidStateMetrics.upsetCollarMm} mm. `;
   }
   summaryText +=
     status === 'pass'
@@ -2564,11 +2985,342 @@ function evaluateSolidStateWeld(params, method, material) {
  * @param {number} params.preheat    Ön ısıtma sıcaklığı [°C] (0..400)
  * @param {number} [params.thickness] Opsiyonel parça kalınlığı [mm] (varsayılan 6)
  */
+// ----------------------------------------------------------------------------
+// ALÜMİNOTERMİK / TERMİT KAYNAĞI (TW — Fe₂O₃ + 2Al → 2Fe + Al₂O₃ + Isı ~2700°C)
+// ----------------------------------------------------------------------------
+function evaluateThermitWeld(params, method, material) {
+  const defects = [];
+  const defectCodes = new Set();
+  const addDefect = (code, title, severity, explanation) => {
+    if (defectCodes.has(code)) {
+      const existing = defects.find((d) => d.code === code);
+      if (existing && severity === 'critical' && existing.severity !== 'critical') {
+        existing.severity = 'critical';
+        existing.explanation = explanation;
+      }
+      return;
+    }
+    defectCodes.add(code);
+    defects.push({ code, title, severity, explanation });
+  };
+
+  const pRange = method.preheatRange || { min: 0, max: 450, default: 320 };
+  const rawC = Number(params.current ?? method.currentRange.default);
+  const rawS = Number(params.speed ?? method.speedRange.default);
+  const rawP = Number(params.preheat ?? pRange.default);
+  const rawT = Number(params.thickness ?? 36);
+
+  const chargePct = clamp(Number.isFinite(rawC) ? rawC : method.currentRange.default, 60, 145);
+  const gapMm = clamp(Number.isFinite(rawS) ? rawS : method.speedRange.default, 12, 44);
+  const preheat = clamp(Number.isFinite(rawP) ? rawP : pRange.default, 0, 450);
+  const thickness = clamp(Number.isFinite(rawT) ? rawT : 36, 8, 100);
+
+  const reactionTempC = Math.round(clamp(2620 + (chargePct - 80) * 1.8, 2600, 2750));
+  const heatInputKjMm = round(clamp(2.35 + (chargePct / 100) * 1.30 + (gapMm / 25) * 0.60, 2.0, 5.1), 2);
+  const hazWidthMm = round(clamp(9.2 + heatInputKjMm * 1.65 + preheat * 0.007, 9.5, 19.0), 2);
+  const fillRatio = (chargePct / 100) / (gapMm / 25);
+
+  const coolingValue = round(clamp(44 - preheat * 0.13, 6.2, 46), 1);
+  let coolingClass = 'Yavaş (Döküm Soğuma)';
+  let coolingCode = 'slow';
+  if (coolingValue >= 28) {
+    coolingClass = 'Hızlı (Soğuk Ray Chill)';
+    coolingCode = 'fast';
+  } else if (coolingValue >= 12) {
+    coolingClass = 'Orta (Kısmi Ön Isıtma)';
+    coolingCode = 'medium';
+  }
+
+  const baseHV = material.baseHardnessHV;
+  const isNonFerrous = ['AL_2024_T6', 'TI_6AL_4V', 'BRASS_CUZN', 'STEEL_AL_CLAD', 'TUNGSTEN_COPPER', 'COLD_WORKED_METAL', 'ASYM_COLD_WORKED'].includes(material.id);
+  const isStainless = ['AUSTENITIC_SS', 'DUPLEX_SS_2205', 'FERRITIC_SS_430'].includes(material.id);
+
+  if (isNonFerrous) {
+    addDefect(
+      'hot_crack',
+      'Alüminotermik Demir Döküm Uyumsuzluğu (~2700 °C Sıvı Fe)',
+      'critical',
+      `Termit tepkimesi (Fe₂O₃ + 2Al) ~${reactionTempC} °C saf sıvı çelik üretir; düşük ergime noktalı veya demir dışı ${material.shortName} parçaları eritip tahrip eder ve kırılgan intermetalik fazlar oluşturur.`
+    );
+  } else if (isStainless) {
+    addDefect(
+      'sensitization',
+      'Alaşımsız Sıvı Fe Termit Dolgusu — Paslanmazlık & Faz Dengesi Kaybı',
+      'critical',
+      `${material.shortName} gibi Cr–Ni alaşımlı paslanmaz çeliklerde alaşımsız termit demiri hem korozyon direncini hem de östenit/ferrit faz dengesini bozar.`
+    );
+  }
+
+  if (material.id === 'HIGH_CE_STEEL' && preheat < 250) {
+    addDefect(
+      'cold_crack',
+      'Soğuk Çatlak & Hızlı Soğuma Martenziti (Yetersiz Ray Ucu Ön Isıtması)',
+      preheat < 190 ? 'critical' : 'warning',
+      `Yüksek C_eş ray çeliğinde ön ısıtma (${Math.round(preheat)} °C) yetersiz! Soğuk ray gövdesi döküm sınırında su verme (chill) etkisi yaparak kırılgan martenzit ve soğuk çatlak doğurur (zorunlu: ≥250 °C).`
+    );
+    if (preheat < 140) {
+      addDefect(
+        'slag',
+        'Al₂O₃ Cüruf Kapanımı (Soğuk Kalıp Erken Donması)',
+        preheat < 80 ? 'critical' : 'warning',
+        `Ön ısıtmasız kalıpta (${Math.round(preheat)} °C) yoğunluğu düşük Al₂O₃ korund cürufu üst havuza yüzemeden erken katılaşarak döküm içine hapsolur.`
+      );
+    }
+  } else if ((material.id === 'LOW_CARBON_STEEL' || material.id === 'DISSIMILAR_CS_304') && preheat < 150) {
+    addDefect(
+      'slag',
+      'Al₂O₃ Cüruf Kapanımı & Kalıp Nemi Riski (Yetersiz Ön Isıtma)',
+      preheat < 90 ? 'critical' : 'warning',
+      `Kalıp ve profil uçları yeterince ön ısıtılmadığı (${Math.round(preheat)} °C) için nem ve erken katılaşma Al₂O₃ cüruf kapanımına yol açar.`
+    );
+  }
+
+  if (chargePct < 85 || gapMm > 34 || fillRatio < 0.78) {
+    const sev = chargePct < 78 || gapMm > 38 || fillRatio < 0.70 ? 'critical' : 'warning';
+    addDefect(
+      'shrinkage_cavity',
+      'Çekme Boşluğu (Shrinkage Cavity — Yetersiz Termit Şarjı / Geniş Kalıp)',
+      sev,
+      `Termit şarjı (%${Math.round(chargePct)}) ile döküm aralığı (${Math.round(gapMm)} mm, dolum oranı ${round(fillRatio, 2)}) dengesiz: Sıvı çelik katılaşırken büzülmeyi besleyemedi ve üst merkezde çekme boşluğu açıldı.`
+    );
+    addDefect(
+      'slag',
+      'Al₂O₃ Korund Cüruf Kapanımı (Yetersiz Besleyici Yüzdürmesi)',
+      sev,
+      'Düşük sıvı çelik hacmi Al₂O₃ cüruf tabakasını besleyici yükseltecine yeterince yukarı taşıyamadığı için dikiş içinde cüruf kapanımı kaldı.'
+    );
+  } else if (gapMm < 18) {
+    const sev = gapMm < 15 ? 'critical' : 'warning';
+    addDefect(
+      'slag',
+      'Al₂O₃ Cüruf Kapanımı (Dar Kalıp Aralığı)',
+      sev,
+      `Kalıp döküm aralığı (${Math.round(gapMm)} mm) çok dar: Al₂O₃ cüruf akışı kısıtlanıp kalıp içinde sıkıştı.`
+    );
+    addDefect(
+      'lack_of_fusion',
+      'Ray Ucu Eksik Ergimesi (Dar Döküm Boşluğu)',
+      sev,
+      'Yeterli sıvı çelik kütlesi ray/profil alın yüzeylerine geçemediği için eksik ergime (soğuk döküm) oluştu.'
+    );
+  } else if (chargePct > 125 || fillRatio > 1.32) {
+    addDefect(
+      'grain_growth',
+      'Aşırı Kaba Döküm Dendritleri & Kalıp Taşması (Aşırı Şarj)',
+      chargePct > 135 ? 'critical' : 'warning',
+      `Aşırı termit şarjı (%${Math.round(chargePct)}) ısı girdisini ve soğuma süresini gereksiz uzatarak aşırı kaba döküm dendritleri ve kalıp taşması oluşturdu.`
+    );
+  }
+
+  const fzEndMm = round(clamp(gapMm * 0.56, 8.0, 26.0), 2);
+  const hazEndMm = round(fzEndMm + hazWidthMm, 2);
+  const maxSide = round(hazEndMm + 8.0, 1);
+
+  const zonesOut = {
+    mode: 'tw',
+    isBilateral: true,
+    fzEndMm,
+    fzLeftMm: -fzEndMm,
+    fzRightMm: fzEndMm,
+    hazLeftMm: -hazEndMm,
+    hazRightMm: hazEndMm,
+    hazEndMm,
+    maxDistanceMm: maxSide,
+    minDistanceMm: -maxSide,
+    hazLeftWidthMm: hazWidthMm,
+    hazRightWidthMm: hazWidthMm,
+    leftZoneName: 'SOL RAY / PROFİL',
+    rightZoneName: 'SAĞ RAY / PROFİL'
+  };
+
+  const coldMartensite = material.id === 'HIGH_CE_STEEL' && preheat < 250;
+  const martensiteGain = coldMartensite ? clamp((250 - preheat) * 0.92, 60, 225) : 0;
+  const hardnessProfile = [];
+  const samples = 84;
+  for (let i = 0; i <= samples; i++) {
+    const x = round(-maxSide + (2 * maxSide * i) / samples, 2);
+    const ax = Math.abs(x);
+    let hv = baseHV;
+    let zone = 'BM';
+    let subzone = 'Ana Metal (Ray / Kalın Çelik Profil)';
+
+    if (ax <= fzEndMm) {
+      zone = 'FZ';
+      subzone = defectCodes.has('shrinkage_cavity')
+        ? 'Kaba Dendritik Döküm FZ (Çekme Boşluğu!)'
+        : 'Kaba Dendritik Alüminotermik Döküm (FZ)';
+      const u = ax / Math.max(0.1, fzEndMm);
+      hv = (material.id === 'HIGH_CE_STEEL' ? 235 : baseHV + 35) + (coldMartensite ? martensiteGain * 0.35 : 0) + 14 * u * u;
+      if (defectCodes.has('shrinkage_cavity') && ax < fzEndMm * 0.25) {
+        hv -= 45 * (1 - ax / (fzEndMm * 0.25));
+      }
+    } else if (ax <= hazEndMm) {
+      zone = 'HAZ';
+      subzone = coldMartensite
+        ? 'Geniş ITAB (Martenzitik Hızlı Soğuma!)'
+        : 'Geniş Kaba Taneli Döküm ITAB';
+      const t = clamp((ax - fzEndMm) / Math.max(0.1, hazWidthMm), 0, 1);
+      if (coldMartensite) {
+        hv = baseHV + martensiteGain * Math.exp(-Math.pow((t - 0.16) / 0.36, 2));
+      } else {
+        hv = baseHV + 36 * Math.pow(Math.max(0, 1 - t), 1.35) - (defectCodes.has('grain_growth') ? 16 * (1 - t) : 0);
+      }
+    }
+
+    hv = round(clamp(hv, 45, 580), 1);
+    hardnessProfile.push({ distanceMm: x, hardnessHV: hv, zone, subzone });
+  }
+
+  let peakHV = -Infinity;
+  let minHV = Infinity;
+  let peakDistanceMm = 0;
+  let minDistanceMm = 0;
+  for (const pt of hardnessProfile) {
+    if (pt.hardnessHV > peakHV) { peakHV = pt.hardnessHV; peakDistanceMm = pt.distanceMm; }
+    if (pt.hardnessHV < minHV) { minHV = pt.hardnessHV; minDistanceMm = pt.distanceMm; }
+  }
+  let annotationText = coldMartensite
+    ? `Soğuk Ray Chill Martenzit Piki: ${peakHV} HV`
+    : defectCodes.has('shrinkage_cavity')
+    ? `Çekme Boşluğu & Al₂O₃ Cüruf Riski`
+    : `Kaba Döküm FZ • Geniş ITAB (${hazWidthMm} mm)`;
+
+  const pwhtRes = applyPwhtToEvaluation({
+    pwhtId: params.pwht,
+    material,
+    hardnessProfile,
+    baseHV,
+    leftBaseHV: baseHV,
+    rightBaseHV: baseHV,
+    defects,
+    defectCodes,
+    addDefect,
+    annotationText
+  });
+  peakHV = pwhtRes.peakHV;
+  minHV = pwhtRes.minHV;
+  peakDistanceMm = pwhtRes.peakDistanceMm;
+  minDistanceMm = pwhtRes.minDistanceMm;
+  annotationText = pwhtRes.annotationText;
+
+  const criticalCount = defects.filter((d) => d.severity === 'critical').length;
+  const warningCount = defects.filter((d) => d.severity === 'warning').length;
+  const status = criticalCount > 0 ? 'fail' : warningCount > 0 ? 'warning' : 'pass';
+  const qualityScore = clamp(Math.round(100 - criticalCount * 32 - warningCount * 14), 0, 100);
+  const depthMm = round(thickness, 2);
+  const widthMm = round(gapMm * 1.12, 2);
+  const aspectRatio = round(depthMm / Math.max(0.2, widthMm), 2);
+
+  let summaryText = `${method.shortName} (Fe₂O₃ + 2Al → 2Fe + Al₂O₃, ~${reactionTempC} °C) | ${material.shortName}: `;
+  summaryText += `Termit şarjı %${Math.round(chargePct)}, kalıp aralığı ${Math.round(gapMm)} mm (dolum ${round(fillRatio, 2)}), ön ısıtma ${Math.round(preheat)} °C → E = ${heatInputKjMm} kJ/mm, geniş ITAB ${hazWidthMm} mm. `;
+  summaryText +=
+    status === 'pass'
+      ? `Ön ısıtmalı ve dengeli alüminotermik döküm tamamlandı (${annotationText}).`
+      : `${defects.length} adet döküm/termal kusur tespit edildi: ${defects.map((d) => d.title).join('; ')}.`;
+  if (pwhtRes.pwhtInfo.active && pwhtRes.pwhtInfo.note) {
+    summaryText += ` [PWHT: ${pwhtRes.pwhtInfo.note}]`;
+  }
+
+  return {
+    params: {
+      method: method.id,
+      material: material.id,
+      polarity: 'NONE',
+      shielding: 'NONE',
+      consumable: null,
+      tungsten: null,
+      pwht: pwhtRes.pwhtId,
+      current: chargePct,
+      speed: gapMm,
+      preheat,
+      thickness
+    },
+    pwhtInfo: pwhtRes.pwhtInfo,
+    consumableInfo: null,
+    tungstenInfo: null,
+    isSolidState: false,
+    isThermit: true,
+    thermitMetrics: {
+      reactionTempC,
+      chargePct: Math.round(chargePct),
+      gapMm: Math.round(gapMm),
+      fillRatio: round(fillRatio, 2),
+      hasShrinkage: defectCodes.has('shrinkage_cavity'),
+      hasAl2O3Slag: defectCodes.has('slag')
+    },
+    effectiveMethodLabel: `${method.shortName} [Ekzotermik Döküm]`,
+    heatInputKjMm,
+    voltage: 0,
+    beamPowerKw: null,
+    rswCurrentKa: null,
+    dilutionPct: 35,
+    schaefflerZone: isStainless ? 'Uyumsuz Alaşımsız Fe Dökümü' : 'Alaşımlı / Karbon Çeliği Döküm (F+P)',
+    coolingRate: {
+      class: coolingClass,
+      code: coolingCode,
+      valueCPerSec: coolingValue
+    },
+    penetration: {
+      depthMm,
+      widthMm,
+      aspectRatio,
+      isKeyhole: false,
+      isNugget: false,
+      profileShape: 'tw_cast'
+    },
+    hazWidthMm,
+    distortionLevel: 'Düşük (Kalıplı Döküm)',
+    zones: zonesOut,
+    hardnessProfile,
+    hardnessSummary: {
+      baseHV,
+      peakHV,
+      minHV,
+      peakDistanceMm,
+      minDistanceMm,
+      behaviorLabel: coldMartensite
+        ? 'TW Soğuk Ray Chill Martenziti & Soğuk Çatlak'
+        : 'TW Kaba Dendritik Döküm + Geniş ITAB',
+      annotationText,
+      isBilateral: true,
+      leftBaseHV: baseHV,
+      rightBaseHV: baseHV,
+      leftLabel: 'SOL RAY',
+      rightLabel: 'SAĞ RAY',
+      leftHazWidthMm: hazWidthMm,
+      rightHazWidthMm: hazWidthMm
+    },
+    defects,
+    status,
+    qualityScore,
+    summaryText,
+    visualHints: {
+      visualType: 'thermit',
+      torchStyle: 'tw',
+      customRig: true,
+      flameType: null,
+      hasSlag: true,
+      slagStyle: 'al2o3_thermit',
+      showSpatter: true,
+      showZnFume: false,
+      showLaserReflection: false,
+      showCathodicCleaning: false,
+      showKeyhole: false,
+      showNugget: false,
+      beadColorHex: '#8d96a1',
+      hazTintHex: coldMartensite ? '#ef4444' : '#f97316'
+    }
+  };
+}
+
 export function evaluateWeld(params) {
   const method = METHODS[params.method] || METHODS.SMAW;
   const material = MATERIALS[params.material] || MATERIALS.HIGH_CE_STEEL;
   if (method.solidState) {
     return evaluateSolidStateWeld(params, method, material);
+  }
+  if (method.id === 'TW') {
+    return evaluateThermitWeld(params, method, material);
   }
   const polarity = POLARITIES[params.polarity] || POLARITIES[method.defaultPolarity] || POLARITIES.DCEN;
   let shielding = SHIELDING[params.shielding] || SHIELDING[method.defaultShielding] || SHIELDING.ARGON;
@@ -6378,6 +7130,429 @@ export const EXAM_CASES = [
       return buildScoreResult(
         rubric,
         'W (3422°C) ve Cu (1085°C) büyük ergime/genleşme farkı ve sıvı karışmazlık yüzünden ergitme ile birleşemez. Tam otomatik vakum fırınında Difüzyon Kaynağı (DFW: ~%60–70 T_erg, 14–26 MPa, 35–60 dk) makro deformasyonsuz atomik yayınma bağı sağlar.'
+      );
+    }
+  },
+
+  // --------------------------------------------------------------------------
+  // VAKA 21: Isıya Duyarlı Sünek İletken Şerit — Soğuk Basınç Kaynağı (CW)
+  // --------------------------------------------------------------------------
+  {
+    id: 'case_21',
+    number: 21,
+    title: 'Isıya Duyarlı Sünek İletken Şeritte ITAB\'sız Soğuk Basınç Kaynağı (CW)',
+    shortTitle: 'Sünek İletken Şerit (CW Soğuk Basınç)',
+    category: 'Katı Hal Kaynağı — Soğuk Basınç (E ≈ 0, ITAB Yok)',
+    difficulty: 'Orta',
+    material: 'COLD_WORKED_METAL',
+    thicknessMm: 3,
+    jointType: 'Alın / Bindirme Sünek İletken Şerit',
+    brief:
+      '3 mm kalınlığındaki soğuk şekillendirilmiş sünek iletken metal şeritlerde ısı girdisi olmadan (E ≈ 0), ITAB yumuşama çukuru veya kırılgan intermetalik faz (IMC) oluşturmadan birleştirme yapılacaktır. Düşük ezilme veya kirli oksitli yüzey soğuk yapışma (kissing bond) doğurur. Doğru katı hal soğuk basınç yöntemini (CW) seçip yeterli plastik ezilme (%50–80), pres basıncı ve yüzey temizliğini ayarlayınız.',
+    constraints: [
+      'Malzeme sabit: Soğuk Şekillendirilmiş Sünek Metal (3 mm — ısı/ITAB yasak)',
+      'Soğuk Basınç Kaynağı (CW) ile E ≈ 0, ITAB = 0 mm ve kırılgan IMC\'siz bağ',
+      'Plastik ezilme oranı %50–80 ve pres basıncı ≥ 180 MPa (aşırı çapak yırtılması ≤ 450 MPa)',
+      'Yağdan arındırılmış ve tel fırçalanmış yüzey temizliği ≥ %80 (kissing bond önleme)'
+    ],
+    initialParams: {
+      method: 'TIG',
+      material: 'COLD_WORKED_METAL',
+      polarity: 'DCEN',
+      shielding: 'ARGON',
+      consumable: 'ERCU_SI',
+      current: 165,
+      speed: 3.0,
+      preheat: 80
+    },
+    idealParams: {
+      methods: ['CW'],
+      material: 'COLD_WORKED_METAL',
+      polarities: [],
+      shieldings: ['NONE'],
+      currentRange: [55, 78],
+      speedRange: [210, 390],
+      preheatRange: [85, 100]
+    },
+    score(params, evalResult) {
+      const rubric = [];
+      const m = evalResult.solidStateMetrics || {};
+      const crit = evalResult.defects.filter((d) => d.severity === 'critical').length;
+      const warn = evalResult.defects.filter((d) => d.severity === 'warning').length;
+
+      if (params.method === 'CW') {
+        rubric.push({
+          criterion: 'Yöntem Seçimi (CW — Soğuk Basınç)',
+          earned: 35,
+          max: 35,
+          status: 'ok',
+          note: 'Doğru: CW dış ısı olmadan (E ≈ 0) ITAB ve kırılgan IMC oluşturmadan soğuk pekleşme sertlik pikiyle bağ kurar.'
+        });
+      } else {
+        rubric.push({
+          criterion: 'Yöntem Seçimi (CW — Soğuk Basınç)',
+          earned: 0,
+          max: 35,
+          status: 'fail',
+          note: 'Hatalı: Isı girdili yöntemler soğuk şekillendirilmiş metalde yeniden kristalleşme/ITAB yumuşaması ve IMC riski yaratır; CW seçilmelidir.'
+        });
+      }
+
+      if (params.method === 'CW' && m.deformationPct >= 50 && m.deformationPct <= 82 && m.pressureMPa >= 180 && m.pressureMPa <= 450) {
+        rubric.push({
+          criterion: 'Plastik Ezilme (%50–80) & Pres Basıncı',
+          earned: 25,
+          max: 25,
+          status: 'ok',
+          note: `Doğru: %${m.deformationPct} ezilme ve ${m.pressureMPa} MPa pres basıncı oksit kabuğunu kırıp temiz atomik temas sağladı.`
+        });
+      } else if (params.method === 'CW') {
+        rubric.push({
+          criterion: 'Plastik Ezilme (%50–80) & Pres Basıncı',
+          earned: 6,
+          max: 25,
+          status: 'partial',
+          note: `Ezilme (%${m.deformationPct}) veya basınç (${m.pressureMPa} MPa) ideal aralık dışında (%50–80, 180–450 MPa).`
+        });
+      } else {
+        rubric.push({
+          criterion: 'Plastik Ezilme (%50–80) & Pres Basıncı',
+          earned: 0,
+          max: 25,
+          status: 'fail',
+          note: 'Önce CW yöntemini seçiniz.'
+        });
+      }
+
+      if (params.method === 'CW' && m.cleanlinessPct >= 80) {
+        rubric.push({
+          criterion: 'Yüzey Temizliği / Tel Fırçalama (≥ %80)',
+          earned: 20,
+          max: 20,
+          status: 'ok',
+          note: `Doğru: %${m.cleanlinessPct} yüzey temizliği sayesinde yağ ve oksit filmi atomik bağı engellemedi.`
+        });
+      } else if (params.method === 'CW') {
+        rubric.push({
+          criterion: 'Yüzey Temizliği / Tel Fırçalama (≥ %80)',
+          earned: 4,
+          max: 20,
+          status: 'fail',
+          note: `Kirli/oksitli yüzey (%${m.cleanlinessPct}) soğuk yapışma (kissing bond) oluşturdu; ≥%80 temizlik şarttır.`
+        });
+      } else {
+        rubric.push({
+          criterion: 'Yüzey Temizliği / Tel Fırçalama (≥ %80)',
+          earned: 0,
+          max: 20,
+          status: 'fail',
+          note: 'CW yüzey temizliği uygulanmadı.'
+        });
+      }
+
+      if (params.method === 'CW' && crit === 0 && warn === 0 && evalResult.hazWidthMm === 0) {
+        rubric.push({
+          criterion: 'Kissing-Bond\'suz ve ITAB\'sız Bağ',
+          earned: 20,
+          max: 20,
+          status: 'ok',
+          note: `Mükemmel: ITAB = 0 mm, kissing bond yok, arayüzde soğuk pekleşme piki (${evalResult.hardnessSummary.peakHV} HV).`
+        });
+      } else {
+        rubric.push({
+          criterion: 'Kissing-Bond\'suz ve ITAB\'sız Bağ',
+          earned: params.method === 'CW' && crit === 0 ? 10 : 0,
+          max: 20,
+          status: params.method === 'CW' && crit === 0 ? 'partial' : 'fail',
+          note: 'Soğuk yapışma veya çapak yırtılması uyarısını gideriniz.'
+        });
+      }
+
+      return buildScoreResult(
+        rubric,
+        'Isıya duyarlı sünek metallerde Soğuk Basınç Kaynağı (CW): dış ısı yok (E ≈ 0, ITAB = 0 mm), %50–80 plastik ezilme, ≥180 MPa pres basıncı ve ≥%80 yağdan arındırılmış/tel fırçalanmış yüzey temizliği.'
+      );
+    }
+  },
+
+  // --------------------------------------------------------------------------
+  // VAKA 22: Yüksek Dayanımlı Çelik Çubuk — Sıcak Basınç Kaynağı (HPW)
+  // --------------------------------------------------------------------------
+  {
+    id: 'case_22',
+    number: 22,
+    title: 'Yüksek Dayanımlı Çelik Çubukta Dinamik Yeniden Kristalleşmeli Sıcak Basınç Kaynağı (HPW)',
+    shortTitle: 'Çelik Çubuk (HPW Sıcak Yığılma)',
+    category: 'Katı Hal Kaynağı — Sıcak Basınç (0,7–0,85 T_erg)',
+    difficulty: 'Orta',
+    material: 'HIGH_CE_STEEL',
+    thicknessMm: 20,
+    jointType: 'Alın (Çelik Çubuk / Boru Sıcak Pres)',
+    brief:
+      '20 mm çaplı yüksek dayanımlı çelik çubuklar sıvı ergime olmadan alın alına birleştirilecektir. Parça uçları yeniden kristalleşme sıcaklığının üzerine (0,70–0,85 T_erg) ısıtılıp hidrolik presle yığılmalıdır (upset). Düşük sıcaklık ve yetersiz basınç arayüz oksit kapanımına, aşırı sıcaklık ise tane büyümesi ve yanmaya yol açar.',
+    constraints: [
+      'Malzeme sabit: Yüksek C_eş Çelik (20 mm çubuk / boru)',
+      'Sıcak Basınç Kaynağı (HPW) — simetrik sıcak yığılma (upset) ve DRX ince taneler',
+      'Isıtma sıcaklığı %70–85 T_erg (aşırı tane büyümesi ve oksit kapanımı yok)',
+      'Yığılma basıncı 50–140 MPa ve presleme süresi 4–22 sn'
+    ],
+    initialParams: {
+      method: 'HPW',
+      material: 'HIGH_CE_STEEL',
+      polarity: 'NONE',
+      shielding: 'NONE',
+      current: 54,
+      speed: 25,
+      preheat: 4
+    },
+    idealParams: {
+      methods: ['HPW'],
+      material: 'HIGH_CE_STEEL',
+      polarities: [],
+      shieldings: ['NONE'],
+      currentRange: [72, 84],
+      speedRange: [60, 120],
+      preheatRange: [6, 18]
+    },
+    score(params, evalResult) {
+      const rubric = [];
+      const m = evalResult.solidStateMetrics || {};
+      const crit = evalResult.defects.filter((d) => d.severity === 'critical').length;
+      const warn = evalResult.defects.filter((d) => d.severity === 'warning').length;
+
+      if (params.method === 'HPW') {
+        rubric.push({
+          criterion: 'Yöntem Seçimi (HPW — Sıcak Basınç)',
+          earned: 35,
+          max: 35,
+          status: 'ok',
+          note: 'Doğru: HPW ergime sıcaklığı altında simetrik sıcak yığılma ve dinamik yeniden kristalleşmeyle yüksek dayanımlı bağ kurar.'
+        });
+      } else {
+        rubric.push({
+          criterion: 'Yöntem Seçimi (HPW — Sıcak Basınç)',
+          earned: 0,
+          max: 35,
+          status: 'fail',
+          note: 'Hatalı: Bu görevde yeniden kristalleşme üstü sıcak presleme yapan HPW seçilmelidir.'
+        });
+      }
+
+      if (params.method === 'HPW' && m.tempPctTm >= 70 && m.tempPctTm <= 85) {
+        rubric.push({
+          criterion: 'Isıtma Sıcaklığı (0,70–0,85 T_erg)',
+          earned: 25,
+          max: 25,
+          status: 'ok',
+          note: `Doğru: %${m.tempPctTm} T_erg (~${m.tempC} °C) dinamik yeniden kristalleşme penceresinde.`
+        });
+      } else if (params.method === 'HPW') {
+        rubric.push({
+          criterion: 'Isıtma Sıcaklığı (0,70–0,85 T_erg)',
+          earned: 5,
+          max: 25,
+          status: 'fail',
+          note: m.tempPctTm < 70
+            ? `Sıcaklık düşük (%${m.tempPctTm} T_erg): Oksit kapanımı ve yetersiz yığılma oluştu.`
+            : `Sıcaklık aşırı yüksek (%${m.tempPctTm} T_erg): Aşırı tane büyümesi ve yanma riski oluştu.`
+        });
+      } else {
+        rubric.push({
+          criterion: 'Isıtma Sıcaklığı (0,70–0,85 T_erg)',
+          earned: 0,
+          max: 25,
+          status: 'fail',
+          note: 'Önce HPW yöntemini seçiniz.'
+        });
+      }
+
+      if (params.method === 'HPW' && m.pressureMPa >= 50 && m.pressureMPa <= 140 && m.holdSec >= 4 && m.holdSec <= 22) {
+        rubric.push({
+          criterion: 'Yığılma Basıncı (50–140 MPa) & Süre Dengesi',
+          earned: 20,
+          max: 20,
+          status: 'ok',
+          note: `Doğru: ${m.pressureMPa} MPa ve ${m.holdSec} sn ile simetrik sıcak yığılma (${m.upsetCollarMm} mm) elde edildi.`
+        });
+      } else if (params.method === 'HPW') {
+        rubric.push({
+          criterion: 'Yığılma Basıncı (50–140 MPa) & Süre Dengesi',
+          earned: 6,
+          max: 20,
+          status: 'partial',
+          note: `Basınç (${m.pressureMPa} MPa) veya süre (${m.holdSec} sn) ideal pencere dışında.`
+        });
+      } else {
+        rubric.push({
+          criterion: 'Yığılma Basıncı (50–140 MPa) & Süre Dengesi',
+          earned: 0,
+          max: 20,
+          status: 'fail',
+          note: 'HPW yığılma basıncı ve süresi ayarlanmadı.'
+        });
+      }
+
+      if (params.method === 'HPW' && crit === 0 && warn === 0) {
+        rubric.push({
+          criterion: 'Oksit Kapanımsız ve Yanmasız İnce Taneli Bağ',
+          earned: 20,
+          max: 20,
+          status: 'ok',
+          note: `Mükemmel: İnce eşeksenli DRX bağ, pik sertlik ${evalResult.hardnessSummary.peakHV} HV (martenzit/oksit yok).`
+        });
+      } else {
+        rubric.push({
+          criterion: 'Oksit Kapanımsız ve Yanmasız İnce Taneli Bağ',
+          earned: params.method === 'HPW' && crit === 0 ? 10 : 0,
+          max: 20,
+          status: params.method === 'HPW' && crit === 0 ? 'partial' : 'fail',
+          note: 'Oksit kapanımı, aşırı tane büyümesi veya şişkinlik uyarısını gideriniz.'
+        });
+      }
+
+      return buildScoreResult(
+        rubric,
+        'Çelik çubuk/boru Sıcak Basınç Kaynağında (HPW) 0,70–0,85 T_erg ısıtma, 50–140 MPa yığılma basıncı ve 4–22 sn pres süresi oksit kapanımı olmadan ince eşeksenli dinamik yeniden kristalleşmiş (DRX) bağ sağlar.'
+      );
+    }
+  },
+
+  // --------------------------------------------------------------------------
+  // VAKA 23: Demiryolu Ray Çeliği — Alüminotermik / Termit Kaynağı (TW)
+  // --------------------------------------------------------------------------
+  {
+    id: 'case_23',
+    number: 23,
+    title: 'Demiryolu Ray Çeliğinde Elektriksiz Alüminotermik (Termit) Döküm Kaynağı (TW)',
+    shortTitle: 'Demiryolu Rayı (TW Termit Döküm)',
+    category: 'Kimyasal Ergitme — Alüminotermik (~2700 °C Döküm)',
+    difficulty: 'İleri',
+    material: 'HIGH_CE_STEEL',
+    thicknessMm: 36,
+    jointType: 'Demiryolu Ray Alın Döküm (Saha)',
+    brief:
+      'Elektrik erişimi olmayan demiryolu sahasında 36 mm kalınlıklı yüksek C_eş ray çeliği alın birleştirmesi yapılacaktır. Fe₂O₃ + 2Al → 2Fe + Al₂O₃ + Isı (~2700 °C) ekzotermik tepkimesiyle refrakter kum kalıba döküm yapılır. Yetersiz ön ısıtma soğuk ray chill etkisine ve martenzitik soğuk çatlağa; yanlış termit şarjı/kalıp aralığı ise çekme boşluğuna ve Al₂O₃ cüruf kapanımına neden olur.',
+    constraints: [
+      'Malzeme sabit: Yüksek C_eş Ray Çeliği (36 mm — elektriksiz saha)',
+      'Alüminotermik / Termit Kaynağı (TW) — refrakter kum kalıp & pota dökümü',
+      'Zorunlu ray ucu ön ısıtması ≥ 250 °C (martenzitik soğuk çatlak önleme)',
+      'Dengeli termit şarjı (%90–120) ve kalıp aralığı (20–30 mm) — çekme boşluğu ve Al₂O₃ cüruf kapanımı yok'
+    ],
+    initialParams: {
+      method: 'TW',
+      material: 'HIGH_CE_STEEL',
+      polarity: 'NONE',
+      shielding: 'NONE',
+      current: 70,
+      speed: 38,
+      preheat: 0
+    },
+    idealParams: {
+      methods: ['TW'],
+      material: 'HIGH_CE_STEEL',
+      polarities: [],
+      shieldings: ['NONE'],
+      currentRange: [95, 115],
+      speedRange: [21, 29],
+      preheatRange: [270, 400]
+    },
+    score(params, evalResult) {
+      const rubric = [];
+      const tm = evalResult.thermitMetrics || {};
+      const crit = evalResult.defects.filter((d) => d.severity === 'critical').length;
+      const warn = evalResult.defects.filter((d) => d.severity === 'warning').length;
+
+      if (params.method === 'TW') {
+        rubric.push({
+          criterion: 'Saha Elektriksiz Ray Yöntemi (TW)',
+          earned: 30,
+          max: 30,
+          status: 'ok',
+          note: 'Doğru: TW elektrik gerektirmeden Fe₂O₃ + 2Al ekzotermik tepkimesiyle ray profilini refrakter kum kalıpta birleştirir.'
+        });
+      } else {
+        rubric.push({
+          criterion: 'Saha Elektriksiz Ray Yöntemi (TW)',
+          earned: 0,
+          max: 30,
+          status: 'fail',
+          note: 'Hatalı: Elektriksiz demiryolu sahasında ray alın dökümü için Alüminotermik (TW) seçilmelidir.'
+        });
+      }
+
+      if (params.method === 'TW' && params.preheat >= 250) {
+        rubric.push({
+          criterion: 'Zorunlu Ray Ucu Ön Isıtması (≥ 250 °C)',
+          earned: 30,
+          max: 30,
+          status: 'ok',
+          note: `Doğru: ${Math.round(params.preheat)} °C ön ısıtma soğuk ray chill etkisini kaldırıp martenzitik soğuk çatlağı önledi.`
+        });
+      } else if (params.method === 'TW' && params.preheat >= 190) {
+        rubric.push({
+          criterion: 'Zorunlu Ray Ucu Ön Isıtması (≥ 250 °C)',
+          earned: 14,
+          max: 30,
+          status: 'partial',
+          note: `Sınırda (${Math.round(params.preheat)} °C): Yüksek C_eş ray çeliği için ≥250 °C ön ısıtma gereklidir.`
+        });
+      } else {
+        rubric.push({
+          criterion: 'Zorunlu Ray Ucu Ön Isıtması (≥ 250 °C)',
+          earned: 0,
+          max: 30,
+          status: 'fail',
+          note: 'Yetersiz ön ısıtma martenzit ve soğuk çatlak oluşturdu.'
+        });
+      }
+
+      if (params.method === 'TW' && tm.chargePct >= 90 && tm.chargePct <= 120 && tm.gapMm >= 20 && tm.gapMm <= 30 && tm.fillRatio >= 0.80 && tm.fillRatio <= 1.30) {
+        rubric.push({
+          criterion: 'Termit Şarjı & Kalıp Aralığı Dengesi',
+          earned: 25,
+          max: 25,
+          status: 'ok',
+          note: `Doğru: %${tm.chargePct} şarj ve ${tm.gapMm} mm kalıp aralığı (dolum ${tm.fillRatio}) çekme boşluğunu ve cüruf sıkışmasını önledi.`
+        });
+      } else if (params.method === 'TW') {
+        rubric.push({
+          criterion: 'Termit Şarjı & Kalıp Aralığı Dengesi',
+          earned: 8,
+          max: 25,
+          status: 'partial',
+          note: `Şarj (%${tm.chargePct}) veya kalıp aralığı (${tm.gapMm} mm) dengesiz (ideal: %90–120, 20–30 mm).`
+        });
+      } else {
+        rubric.push({
+          criterion: 'Termit Şarjı & Kalıp Aralığı Dengesi',
+          earned: 0,
+          max: 25,
+          status: 'fail',
+          note: 'TW termit şarjı ve kalıp aralığı uygulanmadı.'
+        });
+      }
+
+      if (params.method === 'TW' && crit === 0 && warn === 0) {
+        rubric.push({
+          criterion: 'Çekme Boşluksuz, Al₂O₃ Cürufsuz & Çatlaksız Döküm',
+          earned: 15,
+          max: 15,
+          status: 'ok',
+          note: `Mükemmel: ~${tm.reactionTempC} °C temiz döküm, ITAB ${evalResult.hazWidthMm} mm, kritik veya uyarı kusuru yok.`
+        });
+      } else {
+        rubric.push({
+          criterion: 'Çekme Boşluksuz, Al₂O₃ Cürufsuz & Çatlaksız Döküm',
+          earned: params.method === 'TW' && crit === 0 ? 8 : 0,
+          max: 15,
+          status: params.method === 'TW' && crit === 0 ? 'partial' : 'fail',
+          note: 'Çekme boşluğu, Al₂O₃ cüruf kapanımı veya soğuk çatlak bulgularını gideriniz.'
+        });
+      }
+
+      return buildScoreResult(
+        rubric,
+        'Demiryolu ray çeliğinde (yüksek C_eş) saha şartlarında elektriksiz Alüminotermik (TW) döküm: ≥250 °C zorunlu ray ucu ön ısıtması, %95–115 termit şarjı ve 20–30 mm kalıp aralığı ile martenzitik soğuk çatlaktan, çekme boşluğundan ve Al₂O₃ cüruf kapanımından kaçınılır.'
       );
     }
   }

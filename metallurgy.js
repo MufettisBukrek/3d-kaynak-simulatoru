@@ -262,6 +262,15 @@ export function computeSchaefflerState(ev) {
   const matId = ev.params.material;
   const mat = MATERIALS[matId];
   const isFerrous = FERROUS_SCHAEFFLER_MATERIALS.has(matId);
+  if (ev.params.method === 'CW' || ev.params.method === 'HPW') {
+    return {
+      applicable: false,
+      materialName: mat ? mat.name : matId,
+      notice:
+        `${ev.params.method} katı hal basınç kaynağı olduğundan sıvı ergime havuzu ve alaşım seyrelmesi (%D) oluşmaz. ` +
+        `Sıcaklık/dönüşüm davranışını "2. CCT / Δt₈/₅ & PWHT" sekmesinden inceleyebilirsiniz.`
+    };
+  }
   if (!isFerrous) {
     return {
       applicable: false,
@@ -274,7 +283,9 @@ export function computeSchaefflerState(ev) {
 
   const baseInfo = BASE_EQUIVALENTS[matId];
   const consId = ev.params.consumable;
-  const filler = consId && FILLER_EQUIVALENTS[consId] ? FILLER_EQUIVALENTS[consId] : null;
+  const filler = ev.params.method === 'TW'
+    ? { short: 'Termit Sıvı Fe (Fe₂O₃+2Al)', crEq: 0.7, niEq: 4.2, isStainless: false }
+    : (consId && FILLER_EQUIVALENTS[consId] ? FILLER_EQUIVALENTS[consId] : null);
   const consObj = consId ? CONSUMABLES[consId] : null;
   const hasIncompatibleNonFerrousFiller = Boolean(
     consObj && consObj.kind === 'filler_wire' && !filler
@@ -704,22 +715,35 @@ export function computeCctState(ev) {
   const heatKj = Number(ev.heatInputKjMm) || 0.8;
 
   // Δt_8/5 (800 -> 500 °C geçiş süresi, sn) veya Alüminyum için Δt_380/250
+  const methodId = ev.params.method;
   const isAl = matId === 'AL_2024_T6' || (matId === 'STEEL_AL_CLAD' && !ev.isSolidState);
   const tMaxPlot = isAl ? 700 : 1450;
-  const peakT = ev.isSolidState
+  const peakT = methodId === 'CW'
+    ? Number(ev.solidStateMetrics?.peakTempC) || 45
+    : methodId === 'HPW'
+    ? clamp(Number(ev.solidStateMetrics?.tempC) || 1100, 350, tMaxPlot - 40)
+    : ev.isSolidState
     ? round(clamp((mat?.meltingPointC || 1400) * ((ev.solidStateMetrics?.peakTempPctTm || ev.solidStateMetrics?.tempPctTm || 72) / 100), 360, tMaxPlot - 40), 0)
     : isAl
     ? 635
     : Math.min(tMaxPlot - 40, Math.max(1150, (mat?.meltingPointC || 1480) - 90));
 
-  const dt85 = round(clamp(300 / coolRate, 0.8, 220), 1);
+  const dt85 = methodId === 'CW'
+    ? 0
+    : methodId === 'TW'
+    ? round(clamp(preheat >= 250 ? 36 + (preheat - 250) * 0.12 : 6.8 + preheat * 0.04, 6.0, 68), 1)
+    : round(clamp(300 / coolRate, 0.8, 220), 1);
   const dtAlCrit = round(clamp(130 / (coolRate * 0.52), 1.2, 140), 1);
 
   let regimeTitle = '';
   let regimeRisk = 'ok';
   let regimeDetail = '';
 
-  if (matId === 'HIGH_CE_STEEL') {
+  if (methodId === 'CW') {
+    regimeRisk = ev.status === 'fail' ? 'critical' : ev.status === 'warning' ? 'warn' : 'ok';
+    regimeTitle = `CW Oda Sıcaklığı (T_pik ≈ ${peakT} °C << T_ykr — Faz Dönüşümü & ITAB Yok)`;
+    regimeDetail = 'Dış ısı kullanılmadığından (E ≈ 0) soğuma eğrisi düz yatay olarak oda sıcaklığında kalır; ITAB yumuşaması, martenzit veya Cr₂₃C₆ çökelmesi gerçekleşmez.';
+  } else if (matId === 'HIGH_CE_STEEL') {
     if (dt85 < 11.5 && preheat < 175) {
       regimeRisk = pwhtId === 'TEMPER_650' ? 'warn' : 'critical';
       regimeTitle = pwhtId === 'TEMPER_650'

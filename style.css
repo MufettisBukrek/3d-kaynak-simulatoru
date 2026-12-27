@@ -1160,6 +1160,7 @@ html, body {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  min-width: 0;
 }
 
 .form-field.disabled-field {
@@ -1186,6 +1187,7 @@ html, body {
 
 select {
   width: 100%;
+  max-width: 100%;
   background: var(--bg-input);
   color: var(--text-primary);
   border: 1px solid var(--border-strong);
@@ -1195,6 +1197,8 @@ select {
   font-size: 12px;
   outline: none;
   cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
@@ -1233,6 +1237,8 @@ select:disabled {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .slider-readout {

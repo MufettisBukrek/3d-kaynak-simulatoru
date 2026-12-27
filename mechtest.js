@@ -49,7 +49,8 @@ const SEAM_VOID_CODES = new Set([
   'exw_brittle_fracture',
   'frw_cold_bond',
   'frw_unsuitable',
-  'dfw_microvoids'
+  'dfw_microvoids',
+  'shrinkage_cavity'
 ]);
 
 /**
@@ -151,7 +152,25 @@ export function computeMechanicalProperties(ev) {
     (matId === 'DISSIMILAR_CS_304' && hasCritCode('cold_crack')) ||
     (matId === 'FERRITIC_SS_430' && ev.params.consumable === 'ER70S_6' && hasCritCode('cold_crack'));
 
-  if (hasCriticalSeamVoid) {
+  const methodId = ev.params.method;
+  const isCwBad = methodId === 'CW' && defects.some((d) => d.code === 'kissing_bond' || d.code === 'oxide_defect');
+  const isHpwBad = methodId === 'HPW' && defects.some((d) => d.code === 'oxide_defect' || d.code === 'lack_of_fusion');
+
+  if (methodId === 'TW') {
+    const coldMart = matId === 'HIGH_CE_STEEL' && (ev.params.preheat || 0) < 250;
+    const rawFz = coldMart ? 13 : 23;
+    const rawHaz = coldMart ? 11 : 36;
+    asWeldedCharpyHAZ = rawHaz;
+    if (pwhtId === 'TEMPER_650') {
+      charpyFZ = 46;
+      charpyHAZ = 58;
+    } else {
+      charpyFZ = rawFz;
+      charpyHAZ = rawHaz;
+    }
+  }
+
+  if (hasCriticalSeamVoid || isCwBad || isHpwBad) {
     charpyFZ = Math.min(charpyFZ, 10);
   }
 
@@ -186,21 +205,26 @@ export function computeMechanicalProperties(ev) {
   let verdictClass = 'ok';
   let explanation = '';
 
-  // DURUM D: Kritik İç Süreksizlik -> Kaynak Dikişinden (FZ) Erken Gevrek Kırılma
-  if (hasCriticalSeamVoid || hasDissimilarFzMartensite || highCeHighHydrogenSeamCrack) {
+  // DURUM D: Kritik İç Süreksizlik / CW Kissing Bond / HPW Oksit -> Kaynak Dikişinden (FZ) Erken Gevrek Kırılma
+  if (hasCriticalSeamVoid || hasDissimilarFzMartensite || highCeHighHydrogenSeamCrack || isCwBad || isHpwBad) {
     fractureZoneCode = 'FZ';
     fractureSide = 'center';
-    fractureLocationLabel = 'Kaynak Dikişi (FZ — İç Süreksizlik)';
+    fractureLocationLabel = isCwBad
+      ? 'CW Arayüzü (Soğuk Yapışma / Kissing Bond)'
+      : isHpwBad
+      ? 'HPW Arayüzü (Oksit Kapanımı)'
+      : 'Kaynak Dikişi (FZ — İç Süreksizlik)';
     isDuctile = false;
     verdictClass = 'fail';
     const primaryDefect =
-      critDefects.find((d) => SEAM_VOID_CODES.has(d.code)) || critDefects[0] || defects[0];
-    utsMPa = round(base.utsMPa * (hasCritCode('lack_of_fusion') || hasCritCode('hot_crack') ? 0.48 : 0.58), 0);
+      critDefects.find((d) => SEAM_VOID_CODES.has(d.code)) || defects.find((d) => d.code === 'kissing_bond' || d.code === 'oxide_defect') || critDefects[0] || defects[0];
+    utsMPa = round(base.utsMPa * (isCwBad ? 0.34 : hasCritCode('lack_of_fusion') || hasCritCode('hot_crack') ? 0.48 : 0.58), 0);
     yieldMPa = Math.min(base.yieldMPa, round(utsMPa * 0.92, 0));
     fractureMPa = utsMPa;
-    elongPct = round(clamp(base.elongPct * 0.14, 1.4, 3.8), 1);
-    explanation =
-      `Kritik iç süreksizlik (${primaryDefect ? primaryDefect.title : 'Dikiş Kusuru'}) kesit alanını düşürüp şiddetli çentik etkisi yarattı; numune akma/pekleşme tamamlanmadan Kaynak Dikişinden (FZ) erken ve boyunsuz (gevrek) koptu!`;
+    elongPct = round(clamp(isCwBad ? 1.2 : base.elongPct * 0.14, 1.0, 3.8), 1);
+    explanation = isCwBad
+      ? 'Soğuk yapışma (kissing bond) veya arayüz oksit bariyeri nedeniyle numune plastik şekil değiştiremeden merkez arayüzden erken ve gevrek ayrıldı!'
+      : `Kritik iç süreksizlik (${primaryDefect ? primaryDefect.title : 'Dikiş Kusuru'}) kesit alanını düşürüp şiddetli çentik etkisi yarattı; numune akma/pekleşme tamamlanmadan Kaynak Dikişinden (FZ) erken ve boyunsuz (gevrek) koptu!`;
   }
   // DURUM C: Yüksek C_eş Martenzitik ITAB / AISI 430 İri Taneli ITAB / Dubleks σ -> ITAB'dan Gevrek Kırılma
   else if (unpreheatedHighCeBrittleHaz || ferriticCoarseBrittleHaz || duplexBrittleHaz) {
@@ -237,12 +261,13 @@ export function computeMechanicalProperties(ev) {
           : `Aşırı hızlı soğuma sonucu %75+ δ-ferritli kalan ITAB sünekliğini kaybederek gevrek kırıldı!`;
     }
   }
-  // DURUM B: Al 2024-T6 Overaging veya Soğuk Deformasyonlu Yeniden Kristalleşme -> ITAB Yumuşama Çukurundan Sünek Kopma
+  // DURUM B: Al 2024-T6 Overaging veya Soğuk Deformasyonlu Yeniden Kristalleşme -> ITAB Yumuşama Çukurundan Sünek Kopma (CW hariç — ITAB yok!)
   else if (
-    (matId === 'AL_2024_T6' && pwhtId !== 'T6_REAGE') ||
-    matId === 'COLD_WORKED_METAL' ||
-    matId === 'ASYM_COLD_WORKED' ||
-    (matId === 'BRASS_CUZN' && (hs.minHV || 100) < (hs.baseHV || 115) - 12)
+    methodId !== 'CW' &&
+    ((matId === 'AL_2024_T6' && pwhtId !== 'T6_REAGE') ||
+      matId === 'COLD_WORKED_METAL' ||
+      matId === 'ASYM_COLD_WORKED' ||
+      (matId === 'BRASS_CUZN' && (hs.minHV || 100) < (hs.baseHV || 115) - 12))
   ) {
     fractureZoneCode = 'HAZ';
     fractureSide = 'right';
@@ -329,6 +354,14 @@ export function computeMechanicalProperties(ev) {
       fractureLocationLabel = 'Ana Metal (BM — 650 °C Menevişli Tok Bağlantı)';
       explanation =
         `Ön ısıtma + 600–700 °C menevişleme ITAB sertliğini güvenli düzeye indirip tokluğu yükseltti; numune kaynak dışındaki Ana Metalden sünek boyun vererek koptu.`;
+    } else if (methodId === 'CW') {
+      fractureLocationLabel = 'Ana Metal (BM — Soğuk Pekleşmiş CW Arayüzü Sağlam!)';
+      explanation =
+        `CW kaynağında dış ısı ve ITAB yumuşaması oluşmadı; soğuk pekleşmiş arayüz ana metalden daha sert ve güçlü olduğundan kopma ana metalden (%${elongPct} uzama) sünek boyun vererek gerçekleşti.`;
+    } else if (methodId === 'HPW') {
+      fractureLocationLabel = 'Ana Metal (BM — DRX Sıcak Yığılma Bağı Sağlam!)';
+      explanation =
+        `0,70–0,85 T_erg sıcak yığılmayla oluşan ince eşeksenli DRX bağ oksitsiz ve güçlüdür; kopma ana metalden sünek boyun vererek gerçekleşti.`;
     } else {
       fractureLocationLabel = 'Ana Metal (BM — Sünek Boyun Verme)';
       explanation =

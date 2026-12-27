@@ -63,6 +63,107 @@ export function buildNdtIndications(evalResult) {
     return items;
   }
 
+  // CW: Soğuk yapışma (kissing bond) RT filminde neredeyse görünmezken UT A-Scan'de keskin arayüz ekosu verir!
+  if (method === 'CW') {
+    for (const d of defects) {
+      if (d.code === 'kissing_bond' || d.code === 'oxide_defect') {
+        items.push({
+          type: 'cw_kissing_bond',
+          code: d.code,
+          title: d.title,
+          rtInvisible: true,
+          xMm: 50,
+          xStart: 24,
+          xEnd: 76,
+          spanMm: 26,
+          yOffsetNorm: 0,
+          depthMm: thickness * 0.5,
+          echoAmp: 90
+        });
+      }
+    }
+    return items;
+  }
+
+  // HPW: Dairesel/alın arayüz oksit ekosu
+  if (method === 'HPW') {
+    for (const d of defects) {
+      if (d.code === 'oxide_defect' || d.code === 'lack_of_fusion') {
+        items.push({
+          type: 'slag',
+          code: d.code,
+          title: d.title,
+          xMm: 50,
+          xStart: 28,
+          xEnd: 72,
+          spanMm: 22,
+          yOffsetNorm: 0,
+          depthMm: thickness * 0.5,
+          echoAmp: 82
+        });
+      }
+    }
+    return items;
+  }
+
+  // TW: Çekme boşluğu, Al₂O₃ cüruf kapanımı ve soğuk çatlak
+  if (method === 'TW') {
+    for (const d of defects) {
+      if (d.code === 'shrinkage_cavity') {
+        items.push({
+          type: 'shrinkage',
+          code: d.code,
+          title: d.title,
+          xMm: 50,
+          xStart: 42,
+          xEnd: 58,
+          spanMm: 10,
+          yOffsetNorm: -0.05,
+          depthMm: thickness * 0.34,
+          echoAmp: 92
+        });
+      } else if (d.code === 'slag') {
+        items.push({
+          type: 'slag',
+          code: d.code,
+          title: d.title,
+          xMm: 42,
+          spanMm: 11,
+          yOffsetNorm: 0.22,
+          depthMm: thickness * 0.52,
+          echoAmp: 84
+        });
+      } else if (d.code === 'cold_crack') {
+        items.push({
+          type: 'crack',
+          code: d.code,
+          title: d.title,
+          xMm: 62,
+          xStart: 56,
+          xEnd: 68,
+          spanMm: 6,
+          yOffsetNorm: 0.45,
+          depthMm: thickness * 0.56,
+          echoAmp: 88
+        });
+      } else if (d.code === 'lack_of_fusion') {
+        items.push({
+          type: 'root_lof',
+          code: d.code,
+          title: d.title,
+          xMm: 50,
+          xStart: 36,
+          xEnd: 64,
+          spanMm: 14,
+          yOffsetNorm: 0,
+          depthMm: thickness * 0.78,
+          echoAmp: 84
+        });
+      }
+    }
+    return items;
+  }
+
   // FRW: Dairesel mil alın yüzeyinde (merkez 50 mm, çap taraması ~26..74 mm) konumlanır
   if (method === 'FRW') {
     for (const d of defects) {
@@ -451,6 +552,35 @@ function drawRadiograph(canvas, evalResult, indications, probeMm) {
         ctx.arc(tx, ty, tr, 0, Math.PI * 2);
         ctx.fill();
       }
+    } else if (ind.type === 'cw_kissing_bond') {
+      // CW soğuk yapışma hacimsel boşluk içermediği için RT filminde neredeyse görünmez (yalnız hayalet iz)
+      const x0 = xOf(ind.xStart);
+      const x1 = xOf(ind.xEnd);
+      ctx.strokeStyle = 'rgba(203, 213, 225, 0.08)';
+      ctx.lineWidth = 1.1 * dpr;
+      ctx.beginPath();
+      ctx.moveTo(x0, midY);
+      ctx.lineTo(x1, midY);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(251, 191, 36, 0.78)';
+      ctx.font = `700 ${Math.round(9.2 * dpr)}px "JetBrains Mono", Consolas, monospace`;
+      ctx.textAlign = 'center';
+      ctx.fillText("CW SOĞUK YAPIŞMA RT'DE GÖRÜNMEZ → UT İLE MUAYENE", xOf(50), midY - beadHalfH * 1.35);
+    } else if (ind.type === 'shrinkage') {
+      const cx = xOf(ind.xMm);
+      const rx = (ind.spanMm / 100) * filmW * 0.7;
+      ctx.fillStyle = 'rgba(4, 7, 10, 0.96)';
+      ctx.beginPath();
+      for (let k = 0; k < 12; k++) {
+        const a = (k / 12) * Math.PI * 2;
+        const rr = k % 2 === 0 ? 1.0 : 0.48;
+        const vx = cx + Math.cos(a) * rx * rr;
+        const vy = y + Math.sin(a) * beadHalfH * 0.62 * rr;
+        if (k === 0) ctx.moveTo(vx, vy);
+        else ctx.lineTo(vx, vy);
+      }
+      ctx.closePath();
+      ctx.fill();
     } else if (ind.type === 'slag') {
       const cx = xOf(ind.xMm);
       const rx = (ind.spanMm / 100) * filmW * 0.55;
@@ -518,6 +648,12 @@ function drawRadiograph(canvas, evalResult, indications, probeMm) {
       ? 'RT-NEGATİF FİLM (RSW 5 PUNTA BİNDİRME)'
       : method === 'FRW'
       ? 'RT-NEGATİF FİLM (FRW DAİRESEL MİL ALIN YÜZEYİ)'
+      : method === 'CW'
+      ? 'RT-NEGATİF FİLM (CW — KISSING BOND DUYARSIZ)'
+      : method === 'HPW'
+      ? 'RT-NEGATİF FİLM (HPW ALIN YIĞILMA ARAYÜZÜ)'
+      : method === 'TW'
+      ? 'RT-NEGATİF FİLM (TW GENİŞ DÖKÜM YAKASI)'
       : 'RT-NEGATİF FİLM (ÜSTTEN)';
   ctx.fillText(filmTag, padX, H - 8 * dpr);
   ctx.textAlign = 'right';
@@ -895,12 +1031,14 @@ export class NDTInspector {
     if (this.utReadoutEl && ut) {
       const nonVolDefects = !this.indications.length && (this.evalResult?.defects?.length || 0) > 0;
       if (ut.detected) {
+        const isCwKb = ut.detected.type === 'cw_kissing_bond';
         this.utReadoutEl.className = 'ndt-ut-readout alert';
         this.utReadoutEl.innerHTML =
           `<strong>⚠ HATA EKOSU ALGILANDI:</strong> ${esc(ut.detected.title)} • ` +
           `Konum: <strong>${this.probeMm.toFixed(1)} mm</strong> • ` +
           `Tahmini Derinlik: <strong>${ut.detected.depthMm.toFixed(1)} mm</strong> • ` +
-          `Genlik: <strong>%${Math.round(ut.detected.measuredAmp)}</strong>`;
+          `Genlik: <strong>%${Math.round(ut.detected.measuredAmp)}</strong>` +
+          (isCwKb ? ` — <em>(RT filminde neredeyse görünmez; UT akustik yansımayla yakaladı!)</em>` : '');
       } else if (nonVolDefects) {
         this.utReadoutEl.className = 'ndt-ut-readout ok';
         this.utReadoutEl.innerHTML =
