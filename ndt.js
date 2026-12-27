@@ -1,0 +1,687 @@
+/**
+ * ndt.js — Tahribatsız Muayene (NDT) Modülü
+ * 1) Röntgen (RT) Radyografi Filmi (Canvas — siyah-beyaz negatif film greni)
+ * 2) Ultrasonik Muayene (UT A-Scan Osiloskop + 0–100 mm İnteraktif Prob)
+ */
+
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function hashStr(s) {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+/**
+ * evaluateWeld() hata listesinden hem RT filminde hem UT A-Scan'de eşzamanlı görünecek
+ * deterministik 0–100 mm dikiş içi süreksizlik haritası üretir.
+ */
+export function buildNdtIndications(evalResult) {
+  if (!evalResult) return [];
+  const defects = evalResult.defects || [];
+  const thickness = Math.max(1.5, Number(evalResult.params?.thickness) || 6);
+  const seed = hashStr(JSON.stringify(evalResult.params || {}) + '|' + defects.map((d) => d.code).join(','));
+  const rnd = mulberry32(seed);
+  const items = [];
+
+  for (const d of defects) {
+    const code = d.code;
+    if (code === 'porosity' || code === 'zn_vaporization' || code === 'dfw_microvoids') {
+      const clusters = code === 'zn_vaporization' ? 4 : 3;
+      for (let i = 0; i < clusters; i++) {
+        const xMm = 16 + i * (68 / Math.max(1, clusters - 1)) + (rnd() - 0.5) * 9;
+        items.push({
+          type: 'porosity',
+          code,
+          title: d.title,
+          xMm: clamp(xMm, 10, 90),
+          spanMm: code === 'zn_vaporization' ? 14 : 9,
+          yOffsetNorm: (rnd() - 0.5) * 0.36,
+          depthMm: thickness * (0.28 + rnd() * 0.42),
+          echoAmp: code === 'zn_vaporization' ? 76 : 64 + rnd() * 14,
+          spongy: code === 'zn_vaporization'
+        });
+      }
+    } else if (code === 'hot_crack' || code === 'exw_brittle_fracture') {
+      const xStart = 24 + rnd() * 10;
+      const xEnd = 70 + rnd() * 12;
+      items.push({
+        type: 'crack',
+        code,
+        title: d.title,
+        xMm: (xStart + xEnd) / 2,
+        xStart,
+        xEnd,
+        spanMm: (xEnd - xStart) / 2,
+        yOffsetNorm: 0.0, // Merkez hattı boyunca sıcak çatlak
+        depthMm: thickness * 0.46,
+        echoAmp: 88
+      });
+    } else if (code === 'cold_crack') {
+      const xStart = 30 + rnd() * 10;
+      const xEnd = 68 + rnd() * 10;
+      items.push({
+        type: 'crack',
+        code,
+        title: d.title,
+        xMm: (xStart + xEnd) / 2,
+        xStart,
+        xEnd,
+        spanMm: (xEnd - xStart) / 2,
+        yOffsetNorm: 0.52, // ITAB / dikiş kenarı soğuk çatlağı
+        depthMm: thickness * 0.58,
+        echoAmp: 85
+      });
+    } else if (
+      code === 'lack_of_fusion' ||
+      code === 'kissing_bond' ||
+      code === 'frw_cold_bond' ||
+      code === 'exw_weak_bond'
+    ) {
+      const xStart = 18 + rnd() * 10;
+      const xEnd = 80 - rnd() * 8;
+      items.push({
+        type: 'root_lof',
+        code,
+        title: d.title,
+        xMm: (xStart + xEnd) / 2,
+        xStart,
+        xEnd,
+        spanMm: (xEnd - xStart) / 2,
+        yOffsetNorm: 0.0,
+        depthMm: thickness * 0.84, // Kök bölgesinde
+        echoAmp: 82
+      });
+    } else if (code === 'slag' || code === 'oxide_defect' || code === 'exw_imc_pockets') {
+      const n = 2;
+      for (let i = 0; i < n; i++) {
+        const xMm = 28 + i * 38 + (rnd() - 0.5) * 10;
+        items.push({
+          type: 'slag',
+          code,
+          title: d.title,
+          xMm: clamp(xMm, 14, 86),
+          spanMm: 9.5,
+          yOffsetNorm: (i === 0 ? -0.22 : 0.24),
+          depthMm: thickness * (0.42 + i * 0.2),
+          echoAmp: 74
+        });
+      }
+    } else if (code === 'undercut') {
+      const xStart = 20;
+      const xEnd = 78;
+      items.push({
+        type: 'undercut',
+        code,
+        title: d.title,
+        xMm: 49,
+        xStart,
+        xEnd,
+        spanMm: 29,
+        yOffsetNorm: -0.78, // Dikiş kenarı bandı
+        depthMm: thickness * 0.16,
+        echoAmp: 54
+      });
+    } else if (code === 'tunnel_void') {
+      items.push({
+        type: 'tunnel',
+        code,
+        title: d.title,
+        xMm: 50,
+        xStart: 16,
+        xEnd: 84,
+        spanMm: 34,
+        yOffsetNorm: 0.28,
+        depthMm: thickness * 0.55,
+        echoAmp: 86
+      });
+    }
+  }
+
+  return items;
+}
+
+// ============================================================================
+// 1) RÖNTGEN (RT) RADYOGRAFİ FİLMİ ÇİZİMİ
+// ============================================================================
+function drawRadiograph(canvas, evalResult, indications, probeMm) {
+  if (!canvas) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const wCss = Math.max(260, canvas.clientWidth || 420);
+  const hCss = Math.max(150, canvas.clientHeight || 190);
+  const W = Math.round(wCss * dpr);
+  const H = Math.round(hCss * dpr);
+  if (canvas.width !== W || canvas.height !== H) {
+    canvas.width = W;
+    canvas.height = H;
+  }
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  const seed = hashStr('rt|' + JSON.stringify(evalResult?.params || {}));
+  const rnd = mulberry32(seed);
+
+  // Negatif X-ışını film zemini (ana metal bölgesi koyu füme gri)
+  const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
+  bgGrad.addColorStop(0, '#161b20');
+  bgGrad.addColorStop(0.24, '#272f36');
+  bgGrad.addColorStop(0.5, '#2b343c');
+  bgGrad.addColorStop(0.76, '#272f36');
+  bgGrad.addColorStop(1, '#161b20');
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, W, H);
+
+  const padX = W * 0.06;
+  const filmW = W - padX * 2;
+  const xOf = (mm) => padX + (clamp(mm, 0, 100) / 100) * filmW;
+  const midY = H * 0.52;
+  const beadHalfH = H * 0.16;
+
+  // Dikiş takviyesi (kalınlık daha fazla -> X-ışını daha çok soğurulur -> negatif filmde DAHA AÇIK GRİ!)
+  const weldGrad = ctx.createLinearGradient(0, midY - beadHalfH * 1.25, 0, midY + beadHalfH * 1.25);
+  weldGrad.addColorStop(0, 'rgba(180, 194, 206, 0.0)');
+  weldGrad.addColorStop(0.18, 'rgba(185, 198, 210, 0.34)');
+  weldGrad.addColorStop(0.5, 'rgba(214, 224, 232, 0.58)');
+  weldGrad.addColorStop(0.82, 'rgba(185, 198, 210, 0.34)');
+  weldGrad.addColorStop(1, 'rgba(180, 194, 206, 0.0)');
+  ctx.fillStyle = weldGrad;
+  ctx.fillRect(padX, midY - beadHalfH * 1.25, filmW, beadHalfH * 2.5);
+
+  // Hafif dikiş dalgası izi (radyografik yoğunluk salınımı)
+  ctx.strokeStyle = 'rgba(230, 238, 245, 0.12)';
+  ctx.lineWidth = 2.2 * dpr;
+  for (let mm = 2; mm <= 98; mm += 3.2) {
+    const rx = xOf(mm);
+    ctx.beginPath();
+    ctx.arc(rx, midY, beadHalfH * 0.85, -0.85, 0.85);
+    ctx.stroke();
+  }
+
+  // Tel IQI / penetrametre göstergesi (sol üst — ders/laboratuvar gerçekçiliği, standart kodu yok)
+  ctx.strokeStyle = 'rgba(220, 232, 242, 0.42)';
+  for (let i = 0; i < 5; i++) {
+    ctx.lineWidth = (0.7 + i * 0.35) * dpr;
+    const ix = padX + 10 * dpr + i * 6 * dpr;
+    ctx.beginPath();
+    ctx.moveTo(ix, midY - beadHalfH * 1.65);
+    ctx.lineTo(ix, midY - beadHalfH * 0.75);
+    ctx.stroke();
+  }
+
+  // Hataları negatif filmde KOYU yoğunluk olarak çiz (boşluk/çatlak = daha az metal = daha fazla X-ışını = daha koyu!)
+  for (const ind of indications) {
+    const y = midY + ind.yOffsetNorm * beadHalfH;
+
+    if (ind.type === 'porosity') {
+      const count = ind.spongy ? 14 : 6;
+      for (let k = 0; k < count; k++) {
+        const px = xOf(ind.xMm + (rnd() - 0.5) * ind.spanMm * 1.6);
+        const py = y + (rnd() - 0.5) * beadHalfH * 0.9;
+        const pr = (ind.spongy ? 1.8 + rnd() * 3.8 : 2.0 + rnd() * 3.2) * dpr;
+        const g = ctx.createRadialGradient(px, py, pr * 0.15, px, py, pr);
+        g.addColorStop(0, 'rgba(5, 8, 12, 0.96)');
+        g.addColorStop(0.75, 'rgba(12, 16, 20, 0.85)');
+        g.addColorStop(1, 'rgba(20, 26, 32, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(px, py, pr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (ind.type === 'crack') {
+      const x0 = xOf(ind.xStart);
+      const x1 = xOf(ind.xEnd);
+      const segs = 22;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(4, 7, 10, 0.94)';
+      ctx.lineWidth = 1.8 * dpr;
+      ctx.beginPath();
+      ctx.moveTo(x0, y);
+      for (let s = 1; s < segs; s++) {
+        const t = s / segs;
+        const cx = x0 + (x1 - x0) * t;
+        const cy = y + (rnd() - 0.5) * 8.5 * dpr;
+        ctx.lineTo(cx, cy);
+      }
+      ctx.lineTo(x1, y);
+      ctx.stroke();
+      ctx.restore();
+    } else if (ind.type === 'root_lof') {
+      const x0 = xOf(ind.xStart);
+      const x1 = xOf(ind.xEnd);
+      ctx.fillStyle = 'rgba(6, 9, 13, 0.90)';
+      ctx.fillRect(x0, midY - 2.3 * dpr, x1 - x0, 4.6 * dpr);
+    } else if (ind.type === 'slag') {
+      const cx = xOf(ind.xMm);
+      const rx = (ind.spanMm / 100) * filmW * 0.55;
+      ctx.fillStyle = 'rgba(8, 12, 16, 0.88)';
+      ctx.beginPath();
+      for (let k = 0; k < 9; k++) {
+        const a = (k / 9) * Math.PI * 2;
+        const radX = rx * (0.6 + rnd() * 0.55);
+        const radY = beadHalfH * (0.24 + rnd() * 0.25);
+        const vx = cx + Math.cos(a) * radX;
+        const vy = y + Math.sin(a) * radY;
+        if (k === 0) ctx.moveTo(vx, vy);
+        else ctx.lineTo(vx, vy);
+      }
+      ctx.closePath();
+      ctx.fill();
+    } else if (ind.type === 'undercut') {
+      const x0 = xOf(ind.xStart);
+      const x1 = xOf(ind.xEnd);
+      for (const side of [-1, 1]) {
+        const uy = midY + side * beadHalfH * 0.92;
+        const g = ctx.createLinearGradient(0, uy - 4 * dpr, 0, uy + 4 * dpr);
+        g.addColorStop(0, 'rgba(10, 14, 18, 0)');
+        g.addColorStop(0.5, 'rgba(8, 12, 16, 0.78)');
+        g.addColorStop(1, 'rgba(10, 14, 18, 0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(x0, uy - 4 * dpr, x1 - x0, 8 * dpr);
+      }
+    } else if (ind.type === 'tunnel') {
+      const x0 = xOf(ind.xStart);
+      const x1 = xOf(ind.xEnd);
+      const g = ctx.createLinearGradient(0, y - 5 * dpr, 0, y + 5 * dpr);
+      g.addColorStop(0, 'rgba(6, 10, 14, 0)');
+      g.addColorStop(0.5, 'rgba(5, 8, 12, 0.92)');
+      g.addColorStop(1, 'rgba(6, 10, 14, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(x0, y - 5 * dpr, x1 - x0, 10 * dpr);
+    }
+  }
+
+  // Gerçekçi film greni (ince fotoğrafik beneklenme)
+  for (let i = 0; i < 900; i++) {
+    const gx = rnd() * W;
+    const gy = rnd() * H;
+    const bright = rnd() > 0.5;
+    ctx.fillStyle = bright ? 'rgba(255,255,255,0.045)' : 'rgba(0,0,0,0.07)';
+    ctx.fillRect(gx, gy, 1.4 * dpr, 1.4 * dpr);
+  }
+
+  // Üst cetvel (0 – 100 mm kurşun işaretleri)
+  ctx.fillStyle = 'rgba(215, 228, 240, 0.65)';
+  ctx.font = `700 ${Math.round(9.5 * dpr)}px "JetBrains Mono", Consolas, monospace`;
+  ctx.textAlign = 'center';
+  for (let mm = 0; mm <= 100; mm += 20) {
+    const tx = xOf(mm);
+    ctx.fillRect(tx - 0.5 * dpr, 6 * dpr, 1 * dpr, 7 * dpr);
+    ctx.fillText(`${mm}`, tx, 22 * dpr);
+  }
+
+  // Sol ve sağ kurşun film etiketleri
+  ctx.textAlign = 'left';
+  ctx.fillStyle = 'rgba(215, 228, 240, 0.58)';
+  ctx.fillText('RT-NEGATİF FİLM (ÜSTTEN)', padX, H - 8 * dpr);
+  ctx.textAlign = 'right';
+  ctx.fillText(indications.length ? `${indications.length} SÜREKSİZLİK` : 'HOMOJEN / HATASIZ', W - padX, H - 8 * dpr);
+
+  // Senkronize UT Prob tarama çizgisi
+  const px = xOf(probeMm);
+  ctx.strokeStyle = 'rgba(34, 211, 238, 0.92)';
+  ctx.lineWidth = 1.8 * dpr;
+  ctx.setLineDash([5 * dpr, 3 * dpr]);
+  ctx.beginPath();
+  ctx.moveTo(px, 25 * dpr);
+  ctx.lineTo(px, H - 22 * dpr);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Prob üçgen işareti
+  ctx.fillStyle = '#22d3ee';
+  ctx.beginPath();
+  ctx.moveTo(px, 26 * dpr);
+  ctx.lineTo(px - 5 * dpr, 18 * dpr);
+  ctx.lineTo(px + 5 * dpr, 18 * dpr);
+  ctx.closePath();
+  ctx.fill();
+}
+
+// ============================================================================
+// 2) ULTRASONİK MUAYENE (UT A-SCAN OSİLOSKOP)
+// ============================================================================
+function computeUtEchoAt(probeMm, evalResult, indications) {
+  const thickness = Math.max(1.5, Number(evalResult?.params?.thickness) || 6);
+  let bestHit = null;
+  let bestAmp = 0;
+
+  for (const ind of indications) {
+    let proximity = 0;
+    if (ind.xStart != null && ind.xEnd != null) {
+      if (probeMm >= ind.xStart && probeMm <= ind.xEnd) {
+        const edge = Math.min(probeMm - ind.xStart, ind.xEnd - probeMm);
+        proximity = clamp(0.75 + edge * 0.08, 0.75, 1.0);
+      } else {
+        const d = Math.min(Math.abs(probeMm - ind.xStart), Math.abs(probeMm - ind.xEnd));
+        proximity = Math.exp(-(d * d) / 14);
+      }
+    } else {
+      const d = Math.abs(probeMm - ind.xMm);
+      const sigma = Math.max(3.2, ind.spanMm * 0.55);
+      proximity = Math.exp(-(d * d) / (2 * sigma * sigma));
+    }
+
+    const amp = ind.echoAmp * proximity;
+    if (amp > bestAmp) {
+      bestAmp = amp;
+      bestHit = { ...ind, measuredAmp: amp };
+    }
+  }
+
+  const detected = bestHit && bestAmp >= 32 ? bestHit : null;
+  const backwallAmp = detected ? clamp(88 - detected.measuredAmp * 0.48, 28, 86) : 88;
+  return { thickness, detected, bestAmp, backwallAmp };
+}
+
+function drawUtAScan(canvas, evalResult, indications, probeMm) {
+  if (!canvas) return null;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const wCss = Math.max(260, canvas.clientWidth || 420);
+  const hCss = Math.max(150, canvas.clientHeight || 190);
+  const W = Math.round(wCss * dpr);
+  const H = Math.round(hCss * dpr);
+  if (canvas.width !== W || canvas.height !== H) {
+    canvas.width = W;
+    canvas.height = H;
+  }
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  const ut = computeUtEchoAt(probeMm, evalResult, indications);
+  const maxDepth = Math.max(ut.thickness * 1.32, 4.0);
+
+  // Koyu yeşil/camgöbeği CRT osiloskop ekranı
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, '#041417');
+  bg.addColorStop(1, '#030d12');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  const padL = 34 * dpr;
+  const padR = 14 * dpr;
+  const padT = 18 * dpr;
+  const padB = 26 * dpr;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+  const xDepth = (mm) => padL + (clamp(mm, 0, maxDepth) / maxDepth) * plotW;
+  const yAmp = (pct) => padT + plotH * (1 - clamp(pct, 0, 100) / 100);
+
+  // Osiloskop ızgarası (10 × 5 bölme)
+  ctx.strokeStyle = 'rgba(20, 184, 166, 0.17)';
+  ctx.lineWidth = 1 * dpr;
+  for (let i = 0; i <= 10; i++) {
+    const gx = padL + (plotW * i) / 10;
+    ctx.beginPath();
+    ctx.moveTo(gx, padT);
+    ctx.lineTo(gx, padT + plotH);
+    ctx.stroke();
+  }
+  for (let j = 0; j <= 5; j++) {
+    const gy = padT + (plotH * j) / 5;
+    ctx.beginPath();
+    ctx.moveTo(padL, gy);
+    ctx.lineTo(padL + plotW, gy);
+    ctx.stroke();
+  }
+
+  // Eşik Referans Çizgisi (%40)
+  const gateY = yAmp(40);
+  ctx.save();
+  ctx.strokeStyle = 'rgba(251, 146, 60, 0.85)';
+  ctx.lineWidth = 1.4 * dpr;
+  ctx.setLineDash([6 * dpr, 4 * dpr]);
+  ctx.beginPath();
+  ctx.moveTo(padL, gateY);
+  ctx.lineTo(padL + plotW, gateY);
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.fillStyle = '#fb923c';
+  ctx.font = `700 ${Math.round(8.8 * dpr)}px "JetBrains Mono", Consolas, monospace`;
+  ctx.textAlign = 'right';
+  ctx.fillText('EŞİK %40', padL + plotW - 4 * dpr, gateY - 4 * dpr);
+
+  // A-Scan sinyal izi (Giriş Ekosu + Hata Ekosu + Arka Duvar Ekosu + taban gürültüsü)
+  const samples = 240;
+  const rnd = mulberry32(hashStr(`ut|${Math.round(probeMm * 2)}|${ut.thickness}`));
+  const pts = [];
+  for (let i = 0; i <= samples; i++) {
+    const dMm = (i / samples) * maxDepth;
+    // Taban elektronik gürültüsü
+    let amp = 1.5 + rnd() * 2.8;
+
+    // 1) Giriş Ekosu (0 mm civarı)
+    const initD = dMm - maxDepth * 0.025;
+    amp += 95 * Math.exp(-(initD * initD) / (2 * Math.pow(maxDepth * 0.015, 2)));
+
+    // 2) Hata Ekosu (varsa)
+    if (ut.detected) {
+      const fD = dMm - ut.detected.depthMm;
+      const sigma = maxDepth * 0.017;
+      amp += ut.detected.measuredAmp * Math.exp(-(fD * fD) / (2 * sigma * sigma));
+    } else if (ut.bestAmp > 6) {
+      // Zayıf kenar yansıması
+      const near = indications[0];
+      if (near) {
+        const fD = dMm - near.depthMm;
+        amp += ut.bestAmp * Math.exp(-(fD * fD) / (2 * Math.pow(maxDepth * 0.018, 2)));
+      }
+    }
+
+    // 3) Arka Duvar Ekosu (plaka kalınlığında)
+    const bwD = dMm - ut.thickness;
+    amp += ut.backwallAmp * Math.exp(-(bwD * bwD) / (2 * Math.pow(maxDepth * 0.019, 2)));
+
+    pts.push([xDepth(dMm), yAmp(amp)]);
+  }
+
+  // Parlak fosfor izi
+  ctx.save();
+  ctx.strokeStyle = 'rgba(34, 211, 238, 0.25)';
+  ctx.lineWidth = 4.5 * dpr;
+  ctx.beginPath();
+  pts.forEach(([x, y], idx) => (idx === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+  ctx.stroke();
+
+  ctx.strokeStyle = '#2dd4bf';
+  ctx.lineWidth = 1.9 * dpr;
+  ctx.beginPath();
+  pts.forEach(([x, y], idx) => (idx === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+  ctx.stroke();
+  ctx.restore();
+
+  // Eko etiketleri
+  ctx.font = `700 ${Math.round(9 * dpr)}px "JetBrains Mono", Consolas, monospace`;
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#5eead4';
+  ctx.fillText('GİRİŞ (0)', xDepth(maxDepth * 0.04), padT + 11 * dpr);
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#5eead4';
+  ctx.fillText(`ARKA DUVAR (${ut.thickness.toFixed(1)} mm)`, xDepth(ut.thickness), padT + 11 * dpr);
+
+  if (ut.detected) {
+    const fx = xDepth(ut.detected.depthMm);
+    const fy = yAmp(ut.detected.measuredAmp);
+    ctx.fillStyle = '#f87171';
+    ctx.beginPath();
+    ctx.arc(fx, fy, 4 * dpr, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#fecaca';
+    ctx.fillText(`HATA EKOSU (${ut.detected.depthMm.toFixed(1)} mm)`, fx, Math.max(padT + 22 * dpr, fy - 7 * dpr));
+  }
+
+  // Eksen etiketleri
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = `600 ${Math.round(8.8 * dpr)}px "JetBrains Mono", Consolas, monospace`;
+  ctx.textAlign = 'right';
+  ctx.fillText('100%', padL - 5 * dpr, padT + 4 * dpr);
+  ctx.fillText('40%', padL - 5 * dpr, gateY + 3 * dpr);
+  ctx.fillText('0%', padL - 5 * dpr, padT + plotH + 3 * dpr);
+
+  for (let s = 0; s <= 4; s++) {
+    const dm = (maxDepth * s) / 4;
+    ctx.textAlign = s === 0 ? 'left' : s === 4 ? 'right' : 'center';
+    ctx.fillText(`${dm.toFixed(1)} mm`, xDepth(dm), H - 7 * dpr);
+  }
+
+  return ut;
+}
+
+// ============================================================================
+// NDT MODAL / PANEL KONTROLCÜSÜ
+// ============================================================================
+export class NDTInspector {
+  constructor({
+    modalEl,
+    closeBtn,
+    rtCanvas,
+    utCanvas,
+    probeSlider,
+    probeValEl,
+    utReadoutEl,
+    summaryEl,
+    jumpDefectBtn
+  }) {
+    this.modalEl = modalEl;
+    this.closeBtn = closeBtn;
+    this.rtCanvas = rtCanvas;
+    this.utCanvas = utCanvas;
+    this.probeSlider = probeSlider;
+    this.probeValEl = probeValEl;
+    this.utReadoutEl = utReadoutEl;
+    this.summaryEl = summaryEl;
+    this.jumpDefectBtn = jumpDefectBtn;
+
+    this.isOpen = false;
+    this.probeMm = 50;
+    this.evalResult = null;
+    this.indications = [];
+    this._bindEvents();
+  }
+
+  _bindEvents() {
+    this.closeBtn?.addEventListener('click', () => this.close());
+    this.modalEl?.addEventListener('click', (e) => {
+      if (e.target === this.modalEl) this.close();
+    });
+    this.probeSlider?.addEventListener('input', () => {
+      this.setProbePosition(Number(this.probeSlider.value));
+    });
+    this.rtCanvas?.addEventListener('click', (e) => {
+      const rect = this.rtCanvas.getBoundingClientRect();
+      const pad = rect.width * 0.06;
+      const frac = clamp((e.clientX - rect.left - pad) / Math.max(1, rect.width - pad * 2), 0, 1);
+      this.setProbePosition(Math.round(frac * 200) / 2);
+    });
+    this.jumpDefectBtn?.addEventListener('click', () => {
+      if (this.indications.length) {
+        this.setProbePosition(Math.round(this.indications[0].xMm * 2) / 2);
+      }
+    });
+    window.addEventListener('resize', () => {
+      if (this.isOpen) this.render();
+    });
+  }
+
+  updateEvaluation(evalResult) {
+    this.evalResult = evalResult;
+    this.indications = buildNdtIndications(evalResult);
+    if (this.isOpen) this.render();
+  }
+
+  open() {
+    this.isOpen = true;
+    this.modalEl?.classList.remove('hidden');
+    // İlk açılışta varsa ilk hataya yakın konumlandır ki kullanıcı sinyali hemen görsün
+    if (this.indications.length && this.probeMm === 50) {
+      this.probeMm = Math.round(this.indications[0].xMm * 2) / 2;
+    }
+    if (this.probeSlider) this.probeSlider.value = String(this.probeMm);
+    this.render();
+    requestAnimationFrame(() => {
+      if (this.isOpen) this.render();
+    });
+  }
+
+  close() {
+    this.isOpen = false;
+    this.modalEl?.classList.add('hidden');
+  }
+
+  toggle() {
+    if (this.isOpen) this.close();
+    else this.open();
+  }
+
+  setProbePosition(mm) {
+    this.probeMm = clamp(Number(mm) || 0, 0, 100);
+    if (this.probeSlider) this.probeSlider.value = String(this.probeMm);
+    if (this.probeValEl) this.probeValEl.textContent = `${this.probeMm.toFixed(1)} mm`;
+    if (this.isOpen) this.render();
+  }
+
+  render() {
+    if (this.probeValEl) this.probeValEl.textContent = `${this.probeMm.toFixed(1)} mm`;
+    if (this.jumpDefectBtn) this.jumpDefectBtn.disabled = this.indications.length === 0;
+
+    drawRadiograph(this.rtCanvas, this.evalResult, this.indications, this.probeMm);
+    const ut = drawUtAScan(this.utCanvas, this.evalResult, this.indications, this.probeMm);
+
+    if (this.utReadoutEl && ut) {
+      if (ut.detected) {
+        this.utReadoutEl.className = 'ndt-ut-readout alert';
+        this.utReadoutEl.innerHTML =
+          `<strong>⚠ HATA EKOSU ALGILANDI:</strong> ${esc(ut.detected.title)} • ` +
+          `Konum: <strong>${this.probeMm.toFixed(1)} mm</strong> • ` +
+          `Tahmini Derinlik: <strong>${ut.detected.depthMm.toFixed(1)} mm</strong> • ` +
+          `Genlik: <strong>%${Math.round(ut.detected.measuredAmp)}</strong>`;
+      } else {
+        this.utReadoutEl.className = 'ndt-ut-readout ok';
+        this.utReadoutEl.innerHTML =
+          `<strong>✓ TEMİZ BÖLGE:</strong> ${this.probeMm.toFixed(1)} mm konumunda eşik üstü iç süreksizlik yok • ` +
+          `Arka Duvar Ekosu: <strong>${ut.thickness.toFixed(1)} mm (%${Math.round(ut.backwallAmp)})</strong>`;
+      }
+    }
+
+    if (this.summaryEl) {
+      const defects = this.evalResult?.defects || [];
+      if (this.indications.length) {
+        const uniq = [...new Set(this.indications.map((i) => i.title))];
+        this.summaryEl.innerHTML =
+          `<span class="ndt-pill fail">${this.indications.length} RT/UT Sinyali</span>` +
+          `<span>Tespit edilen hacimsel/düzlemsel süreksizlikler: <strong>${esc(uniq.join(' • '))}</strong>. Prob kaydırıcısını veya RT filmini tıklayarak derinliği okuyun.</span>`;
+      } else if (defects.length) {
+        const uniq = [...new Set(defects.map((d) => d.title))];
+        this.summaryEl.innerHTML =
+          `<span class="ndt-pill warn">Metalurjik Bulgu (Boşluksuz)</span>` +
+          `<span>RT/UT hacimsel boşluk göstermiyor; ancak <strong>${esc(uniq.join(' • '))}</strong> gibi mikroyapısal yumuşama/değişimler için 2B Sertlik Grafiği ve Sanal Mikroskobu inceleyin.</span>`;
+      } else {
+        this.summaryEl.innerHTML =
+          `<span class="ndt-pill ok">RT &amp; UT Temiz</span>` +
+          `<span>Radyografi filminde gözenek, çatlak, cüruf veya kök hatası yok; ultrasonik tarama boyunca yalnızca giriş ve arka duvar ekosu alınıyor.</span>`;
+      }
+    }
+  }
+}
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+export default NDTInspector;

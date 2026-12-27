@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3B Kaynak Teknolojileri Laboratuvarı &amp; Sınav Vaka Simülatörü</title>
+  <link rel="stylesheet" href="./style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./lib/three.module.min.js",
+        "three/addons/controls/OrbitControls.js": "./lib/OrbitControls.js",
+        "three/addons/": "./lib/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="app-shell">
+    <!-- ================================================================
+         ÜST BAR (HEADER): Başlık, Mod Seçici ve 3B Kamera Kısayolları
+         ================================================================ -->
+    <header id="top-bar">
+      <div class="brand-group">
+        <div class="brand-mark" aria-hidden="true">
+          <span class="spark-dot"></span>
+        </div>
+        <div class="brand-text">
+          <h1>3B KAYNAK TEKNOLOJİLERİ LAB</h1>
+          <span class="brand-sub">Metalurji &amp; Sınav Vaka Simülatörü</span>
+        </div>
+      </div>
+
+      <nav class="mode-switcher" aria-label="Çalışma Modu">
+        <button id="btn-mode-lab" class="mode-btn active" type="button" data-mode="lab">
+          Serbest 3B Laboratuvar
+        </button>
+        <button id="btn-mode-exam" class="mode-btn" type="button" data-mode="exam">
+          Sınav Vaka Modu <span id="exam-count-pill" class="count-pill">20</span>
+        </button>
+        <button id="btn-mode-detective" class="mode-btn" type="button" data-mode="detective">
+          Arıza Dedektifi <span id="detective-count-pill" class="count-pill">8</span>
+        </button>
+      </nav>
+
+      <div class="topbar-right">
+        <div class="camera-group" role="group" aria-label="Kamera ve Görünüm">
+          <span class="group-label">KAMERA</span>
+          <button id="btn-cam-overview" class="cam-btn active" type="button" data-cam="overview" title="Genel izometrik görünüm">
+            Genel
+          </button>
+          <button id="btn-cam-arc" class="cam-btn" type="button" data-cam="arc" title="Torç ve ark/keyhole yakın plan">
+            Ark Yakın
+          </button>
+          <button id="btn-cam-section" class="cam-btn" type="button" data-cam="section" title="Canlı enine kesit / röntgen görünümü">
+            Canlı Kesit
+          </button>
+          <button id="btn-cam-thermal" class="cam-btn thermal-btn" type="button" aria-pressed="false" title="FLIR Termal Kamera (IR) ısı haritası görünümü">
+            Termal (IR)
+          </button>
+        </div>
+
+        <div class="audio-control" role="group" aria-label="Kaynak Sesi Kontrolü">
+          <button id="btn-audio-toggle" class="audio-btn" type="button" aria-pressed="true" title="Kaynak Sesi Açık / Kapalı (Mute)">
+            🔊
+          </button>
+          <input id="slider-audio-vol" class="audio-vol" type="range" min="0" max="100" step="5" value="55" aria-label="Ses Seviyesi" title="Ses Seviyesi" />
+        </div>
+      </div>
+    </header>
+
+    <!-- ================================================================
+         ANA ÇALIŞMA ALANI: Sol (3B Sahne + Alt Grafik Çekmecesi) | Sağ Panel
+         ================================================================ -->
+    <div id="workspace-grid">
+      <main id="left-stage">
+        <!-- 3B SAHNE ALANI & CANLI TELEMETRİ ŞERİDİ -->
+        <section id="viewport-area" aria-label="3B Kaynak Sahnesi">
+          <div id="canvas-container"></div>
+
+          <!-- Üst Canlı Telemetri Şeridi -->
+          <div id="telemetry-strip" aria-live="polite">
+            <div class="telemetry-metrics">
+              <div class="metric-chip">
+                <span id="lbl-tel-heat" class="metric-label">ISI GİRDİSİ (E)</span>
+                <span id="tel-heat-input" class="metric-value cyan">0.80 kJ/mm</span>
+              </div>
+              <div class="metric-chip">
+                <span id="lbl-tel-pen" class="metric-label">NÜFUZİYET (D × G)</span>
+                <span id="tel-penetration" class="metric-value orange">3.4 × 5.8 mm</span>
+              </div>
+              <div class="metric-chip">
+                <span id="lbl-tel-haz" class="metric-label">ITAB (HAZ) GENİŞLİĞİ</span>
+                <span id="tel-haz-width" class="metric-value">4.2 mm</span>
+              </div>
+              <div class="metric-chip">
+                <span id="lbl-tel-cool" class="metric-label">SOĞUMA HIZI</span>
+                <span id="tel-cooling" class="metric-value">Orta</span>
+              </div>
+            </div>
+
+            <div class="telemetry-status">
+              <span id="tel-status-badge" class="status-badge badge-idle">HAZIR</span>
+              <div id="tel-defect-badges" class="defect-badges"></div>
+            </div>
+          </div>
+
+          <!-- FLIR TERMAL KAMERA SICAKLIK SKALASI (Sadece Termal IR Açıkken) -->
+          <div id="thermal-legend" class="thermal-legend hidden" aria-label="FLIR Sıcaklık Skalası">
+            <div class="thermal-legend-title">FLIR IR (°C)</div>
+            <div class="thermal-legend-body">
+              <div class="thermal-colorbar"></div>
+              <div class="thermal-ticks">
+                <span>1500+</span>
+                <span>1000</span>
+                <span>600</span>
+                <span>250</span>
+                <span>25 °C</span>
+              </div>
+            </div>
+            <div id="thermal-legend-meta" class="thermal-legend-meta">T_ön: 0 °C</div>
+          </div>
+
+          <!-- CANLI KESİT BÖLGE / MİKROSKOP ARAÇ ÇUBUĞU -->
+          <div id="microscope-toolbar" class="microscope-toolbar hidden" role="toolbar" aria-label="Kesit Metalografi Bölgeleri">
+            <span class="scope-bar-label">🔬 MİKROSKOP:</span>
+            <button class="scope-zone-btn" type="button" data-zone="fz">Kaynak Metali / NZ</button>
+            <button class="scope-zone-btn" type="button" data-zone="cghaz">İri Taneli ITAB / TMAZ</button>
+            <button class="scope-zone-btn" type="button" data-zone="fghaz">İnce Taneli ITAB</button>
+            <button class="scope-zone-btn" type="button" data-zone="bm">Ana Metal</button>
+          </div>
+
+          <!-- SANAL OPTİK METALOGRAFİ MİKROSKOBU PENCERESİ -->
+          <div id="microscope-panel" class="microscope-panel hidden" aria-label="Optik Metalografi Mikroskobu">
+            <div class="microscope-head">
+              <span class="scope-title">🔬 OPTİK METALOGRAFİ</span>
+              <div class="scope-head-controls">
+                <button class="scope-mag-btn active" type="button" data-mag="200">200×</button>
+                <button class="scope-mag-btn" type="button" data-mag="500">500×</button>
+                <button id="btn-close-microscope" class="scope-close-btn" type="button" title="Mikroskobu Kapat">✕</button>
+              </div>
+            </div>
+            <div class="microscope-lens-wrap">
+              <canvas id="microscope-canvas"></canvas>
+            </div>
+            <div id="microscope-zone-label" class="microscope-zone-label">İri Taneli ITAB</div>
+            <div id="microscope-phase-title" class="microscope-phase-title">Mikroyapı</div>
+            <div id="microscope-caption" class="microscope-caption"></div>
+          </div>
+
+          <!-- Alt Sol Kaynak İlerleme HUD Şeridi -->
+          <div id="viewport-hud-bottom">
+            <div class="progress-wrap">
+              <span id="weld-phase-label">Beklemede — Parametreleri seçip kaynağı başlatın</span>
+              <div id="weld-progress-bar">
+                <div id="weld-progress-fill" style="width: 0%;"></div>
+              </div>
+            </div>
+            <div class="viewport-hint">Sol tık: Döndür • Tekerlek: Yakınlaştır • Sağ tık: Kaydır</div>
+          </div>
+        </section>
+
+        <!-- ALT KATLANABİLİR PANEL: 2B SERTLİK-MESAFE GRAFİĞİ + ANALİZ ÖZETİ -->
+        <section id="bottom-drawer" aria-label="Metalurjik Analiz ve Sertlik Profili">
+          <div class="drawer-header">
+            <div class="drawer-title-group">
+              <span class="accent-bar"></span>
+              <h2>CANLI ITAB (HAZ) SERTLİK–MESAFE PROFİLİ &amp; METALURJİK ANALİZ</h2>
+              <span id="chart-behavior-pill" class="behavior-pill">Martenzit Piki (HMK → HMT)</span>
+            </div>
+            <div class="drawer-actions">
+              <button id="btn-pin-ref-a" class="ref-btn" type="button" title="Mevcut sertlik eğrisini Referans A olarak sabitle">
+                Referans Sabitle (A)
+              </button>
+              <button id="btn-clear-ref-a" class="ref-btn ref-clear-btn" type="button" disabled title="Sabitlenmiş Referans A eğrisini temizle">
+                Temizle
+              </button>
+              <button id="btn-toggle-drawer" class="drawer-toggle-btn" type="button" aria-expanded="true">
+                Paneli Gizle ▾
+              </button>
+            </div>
+          </div>
+
+          <div class="drawer-body">
+            <div class="chart-panel">
+              <div id="chart-ab-badge" class="chart-ab-badge hidden" aria-live="polite"></div>
+              <div class="chart-wrapper">
+                <canvas id="hardness-chart"></canvas>
+              </div>
+            </div>
+
+            <div class="analysis-panel">
+              <div class="analysis-header">ANLIK METALURJİK ANALİZ ÖZETİ</div>
+              <div id="analysis-log" class="analysis-log">
+                <p class="muted-placeholder">Kaynak parametreleri seçildiğinde ısı girdisi, nüfuziyet geometrisi, ITAB sertlik davranışı ve kaynak hataları burada listelenir.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <!-- ================================================================
+           SAĞ KONTROL PANELİ: Sınav Vaka Kartı + Proses Parametreleri + Aksiyonlar
+           ================================================================ -->
+      <aside id="control-panel" aria-label="Kaynak Parametreleri ve Vaka Kontrolü">
+        <div class="panel-scroll">
+          <!-- SINAV VAKA KARTI (Sadece Sınav Vaka Modunda Görünür) -->
+          <section id="exam-panel" class="exam-card hidden" aria-label="Sınav Vaka Kartı">
+            <div class="exam-card-head">
+              <span class="exam-kicker">SINAV VAKA GÖREVİ</span>
+              <div class="exam-nav">
+                <button id="btn-prev-case" class="icon-btn" type="button" title="Önceki Vaka">◀</button>
+                <select id="select-exam-case" aria-label="Sınav Vakası Seçimi"></select>
+                <button id="btn-next-case" class="icon-btn" type="button" title="Sonraki Vaka">▶</button>
+              </div>
+            </div>
+
+            <div id="exam-case-meta" class="exam-meta-row"></div>
+            <h3 id="exam-case-title" class="exam-title">Vaka Yükleniyor...</h3>
+            <p id="exam-case-brief" class="exam-brief"></p>
+            <ul id="exam-case-constraints" class="exam-constraints"></ul>
+
+            <button id="btn-evaluate-case" class="btn-exam-eval" type="button">
+              Vakayı Değerlendir &amp; Puanla
+            </button>
+
+            <div id="exam-score-box" class="exam-score-box hidden">
+              <div class="score-head">
+                <div>
+                  <span class="score-label">SINAV PUANI</span>
+                  <strong id="exam-score-value" class="score-number">0 / 100</strong>
+                </div>
+                <span id="exam-score-grade" class="grade-badge">--</span>
+              </div>
+              <div id="exam-rubric-list" class="rubric-list"></div>
+              <div id="exam-feedback-text" class="exam-feedback"></div>
+            </div>
+          </section>
+
+          <!-- ARIZA DEDEKTİFİ KARTI (Sadece Arıza Dedektifi Modunda Görünür) -->
+          <section id="detective-panel" class="detective-card hidden" aria-label="Arıza Dedektifi Adli Metalurji Vakası">
+            <div class="exam-card-head">
+              <div class="detective-kicker-row">
+                <span class="detective-kicker">ADLİ METALURJİ — ARIZA DEDEKTİFİ</span>
+                <span id="detective-overall-score" class="detective-total-pill">0 / 800</span>
+              </div>
+              <div class="exam-nav">
+                <button id="btn-prev-detective" class="icon-btn" type="button" title="Önceki Arıza Vakası">◀</button>
+                <select id="select-detective-case" aria-label="Arıza Dedektifi Vakası"></select>
+                <button id="btn-next-detective" class="icon-btn" type="button" title="Sonraki Arıza Vakası">▶</button>
+              </div>
+            </div>
+
+            <div id="detective-meta" class="exam-meta-row"></div>
+            <h3 id="detective-title" class="exam-title">Vaka Yükleniyor...</h3>
+            <p id="detective-report" class="detective-report"></p>
+
+            <div id="detective-specimen-box" class="detective-specimen-box"></div>
+
+            <div class="detective-quick-tools">
+              <button id="btn-det-section" class="det-tool-btn" type="button">◫ 3B Kesit</button>
+              <button id="btn-det-scope" class="det-tool-btn" type="button">🔬 Mikroskop</button>
+              <button id="btn-det-ndt" class="det-tool-btn" type="button">📡 NDT (RT/UT)</button>
+              <button id="btn-det-thermal" class="det-tool-btn" type="button">🔥 Termal IR</button>
+            </div>
+
+            <div class="detective-stage">
+              <div class="detective-stage-label">(A) KÖK NEDEN NEDİR? <span class="stage-pts">50 Puan</span></div>
+              <div id="detective-cause-options" class="detective-options"></div>
+            </div>
+
+            <div class="detective-stage">
+              <div class="detective-stage-label">(B) HANGİ DÜZELTME ÇÖZÜM SAĞLAR? <span class="stage-pts">50 Puan</span></div>
+              <div id="detective-fix-options" class="detective-options"></div>
+            </div>
+
+            <button id="btn-submit-detective" class="btn-detective-submit" type="button">
+              Teşhisi Onayla &amp; Puanla
+            </button>
+
+            <div id="detective-result-box" class="exam-score-box hidden">
+              <div class="score-head">
+                <div>
+                  <span class="score-label">VAKA TEŞHİS PUANI</span>
+                  <strong id="detective-score-value" class="score-number">0 / 100</strong>
+                </div>
+                <span id="detective-verdict-badge" class="grade-badge">--</span>
+              </div>
+              <div id="detective-stage-verdicts" class="detective-verdicts"></div>
+              <div id="detective-explanation" class="exam-feedback"></div>
+            </div>
+          </section>
+
+          <!-- PROSES & METALURJİ PARAMETRE KONTROLLERİ -->
+          <section id="params-form" class="params-section">
+            <div class="section-heading">PROSES &amp; MALZEME PARAMETRELERİ</div>
+
+            <div class="form-field">
+              <label for="select-method">Kaynak Yöntemi</label>
+              <select id="select-method"></select>
+              <span id="method-hint" class="field-hint"></span>
+            </div>
+
+            <div class="form-field">
+              <label for="select-material">Ana Malzeme</label>
+              <select id="select-material"></select>
+              <span id="material-hint" class="field-hint"></span>
+            </div>
+
+            <div id="solid-state-banner" class="solid-state-banner hidden" role="status"></div>
+
+            <div id="group-polarity" class="form-field">
+              <label for="select-polarity">Kutuplama (Polarite)</label>
+              <select id="select-polarity"></select>
+              <span id="polarity-hint" class="field-hint"></span>
+            </div>
+
+            <div id="group-shielding" class="form-field">
+              <label for="select-shielding">Koruyucu Ortam / Örtü / Alev</label>
+              <select id="select-shielding"></select>
+              <span id="shielding-hint" class="field-hint"></span>
+            </div>
+
+            <div class="slider-divider"></div>
+
+            <div id="group-slider-current" class="form-field slider-field">
+              <div class="slider-label-row">
+                <label id="label-current" for="slider-current">Akım / Enerji Şiddeti</label>
+                <span class="slider-readout">
+                  <strong id="val-current">145</strong>
+                  <span id="label-current-unit">A</span>
+                </span>
+              </div>
+              <input id="slider-current" type="range" min="30" max="600" step="5" value="145" />
+            </div>
+
+            <div id="group-slider-speed" class="form-field slider-field">
+              <div class="slider-label-row">
+                <label id="label-speed" for="slider-speed">İlerleme Hızı (v)</label>
+                <span class="slider-readout">
+                  <strong id="val-speed">3.5</strong>
+                  <span id="label-speed-unit">mm/s</span>
+                </span>
+              </div>
+              <input id="slider-speed" type="range" min="1" max="40" step="0.5" value="3.5" />
+            </div>
+
+            <div id="group-slider-preheat" class="form-field slider-field">
+              <div class="slider-label-row">
+                <label id="label-preheat" for="slider-preheat">Ön Isıtma Sıcaklığı (T_ön)</label>
+                <span class="slider-readout">
+                  <strong id="val-preheat">0</strong>
+                  <span id="label-preheat-unit">°C</span>
+                </span>
+              </div>
+              <input id="slider-preheat" type="range" min="0" max="400" step="10" value="0" />
+            </div>
+          </section>
+        </div>
+
+        <!-- SABİT ALT AKSİYON BUTONLARI -->
+        <div class="panel-actions">
+          <button id="btn-start-weld" class="btn-primary" type="button">
+            ▶ Kaynağı Başlat / Tekrarla
+          </button>
+          <div class="panel-actions-grid">
+            <button id="btn-toggle-section" class="btn-secondary" type="button" aria-pressed="false">
+              ◫ Kesiti Aç / Kapat
+            </button>
+            <button id="btn-open-microscope" class="btn-secondary btn-tool-scope" type="button" title="Sanal Metalografi Mikroskobunu Aç">
+              🔬 Mikroskop
+            </button>
+            <button id="btn-open-ndt" class="btn-secondary btn-tool-ndt" type="button" title="Tahribatsız Muayene: Röntgen (RT) ve Ultrasonik (UT A-Scan)">
+              📡 NDT (RT / UT)
+            </button>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       NDT MUAYENE MODALI: RÖNTGEN (RT) FİLMİ & ULTRASONİK (UT A-SCAN)
+       ====================================================================== -->
+  <div id="ndt-modal" class="ndt-modal hidden" role="dialog" aria-modal="true" aria-label="Tahribatsız Muayene Röntgen ve Ultrasonik Paneli">
+    <div class="ndt-dialog">
+      <div class="ndt-header">
+        <div class="ndt-title-wrap">
+          <span class="accent-bar"></span>
+          <h2>TAHRİBATSIZ MUAYENE (NDT) — RÖNTGEN (RT) &amp; ULTRASONİK (UT A-SCAN)</h2>
+        </div>
+        <button id="btn-close-ndt" class="scope-close-btn" type="button" title="NDT Panelini Kapat">✕</button>
+      </div>
+
+      <div id="ndt-summary" class="ndt-summary"></div>
+
+      <div class="ndt-grid">
+        <div class="ndt-card">
+          <div class="ndt-card-head">
+            <span>1. RÖNTGEN (RT) RADYOGRAFİ FİLMİ</span>
+            <span class="ndt-card-sub">Negatif X-Işını • Tıklayarak probu taşıyın</span>
+          </div>
+          <div class="ndt-canvas-wrap">
+            <canvas id="ndt-rt-canvas"></canvas>
+          </div>
+        </div>
+
+        <div class="ndt-card">
+          <div class="ndt-card-head">
+            <span>2. ULTRASONİK MUAYENE (UT A-SCAN)</span>
+            <span class="ndt-card-sub">Eşik %40 • Giriş + Hata + Arka Duvar</span>
+          </div>
+          <div class="ndt-canvas-wrap">
+            <canvas id="ndt-ut-canvas"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="ndt-probe-bar">
+        <div class="ndt-probe-controls">
+          <label for="slider-ndt-probe">Sanal UT Prob Konumu (0 – 100 mm):</label>
+          <input id="slider-ndt-probe" type="range" min="0" max="100" step="0.5" value="50" />
+          <strong id="val-ndt-probe" class="ndt-probe-val">50.0 mm</strong>
+          <button id="btn-ndt-jump-defect" class="ref-btn" type="button">Hata Noktasına Git</button>
+        </div>
+        <div id="ndt-ut-readout" class="ndt-ut-readout ok"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ana uygulama motoru -->
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
