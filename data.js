@@ -249,6 +249,283 @@ export const SHIELDING = {
 };
 
 // ============================================================================
+// 2B. SARF MALZEMELER: ELEKTROT ÖRTÜSÜ (FLUX), İLAVE TEL, KAYNAK TOZU & TUNGSTEN
+// ============================================================================
+export const CONSUMABLES = {
+  // --- SMAW (Örtülü Elektrot) ---
+  E7018_BASIC: {
+    id: 'E7018_BASIC',
+    name: 'Bazik (E7018 — CaCO₃/CaF₂, Düşük H₂)',
+    shortName: 'E7018 Bazik',
+    kind: 'smaw_electrode',
+    fluxType: 'basic',
+    shieldingId: 'BASIC_FLUX',
+    hydrogenLevel: 'very_low',
+    slagStyle: 'basic',
+    coatingColorHex: '#bcb5a6',
+    spatterFactor: 0.42,
+    description:
+      'Kalsiyum karbonat/florür (CaCO₃/CaF₂) esaslı düşük hidrojenli örtüdür; yüksek C_eş çeliklerde soğuk çatlağı önler, yoğun ve kalın koyu mat koruyucu cüruf kabuğu oluşturur.'
+  },
+  E6013_RUTILE: {
+    id: 'E6013_RUTILE',
+    name: 'Rutil (E6013 — TiO₂, Kolay Ark / Yüksek H₂)',
+    shortName: 'E6013 Rutil',
+    kind: 'smaw_electrode',
+    fluxType: 'rutile',
+    shieldingId: 'RUTILE_FLUX',
+    hydrogenLevel: 'medium',
+    slagStyle: 'rutile',
+    coatingColorHex: '#d5d0c4',
+    spatterFactor: 0.50,
+    description:
+      'Titanyum dioksit (TiO₂) esaslı kolay tutuşan ark ve düzgün dikiş verir; orta kalınlıkta pürüzsüz-parlak cüruf bırakır ancak yüksek hidrojen içeriğiyle yüksek C_eş çelikte soğuk çatlak riski doğurur.'
+  },
+  E6010_CELLULOSIC: {
+    id: 'E6010_CELLULOSIC',
+    name: 'Selülozik (E6010 — Derin Nüfuziyet / Yüksek H₂)',
+    shortName: 'E6010 Selülozik',
+    kind: 'smaw_electrode',
+    fluxType: 'cellulosic',
+    shieldingId: 'CELLULOSIC_FLUX',
+    hydrogenLevel: 'high',
+    slagStyle: 'cellulosic',
+    coatingColorHex: '#6e3729',
+    spatterFactor: 1.45,
+    description:
+      'Organik selüloz kaplaması derin nüfuziyet, çok ince/seyrek cüruf ve yoğun gaz/sıçrantı üretir; yüksek H₂ salımı yüzünden yüksek C_eş çelikte soğuk çatlak riskini şiddetle artırır.'
+  },
+
+  // --- SAW (Tozaltı Granüler Kaynak Tozu) ---
+  SAW_BASIC: {
+    id: 'SAW_BASIC',
+    name: 'Bazik Toz (CaO/MgO/CaF₂ — Yüksek Tokluk)',
+    shortName: 'Bazik Toz (SAW)',
+    kind: 'saw_flux',
+    fluxType: 'saw_basic',
+    shieldingId: 'GRANULAR_FLUX',
+    hydrogenLevel: 'very_low',
+    slagStyle: 'saw_basic',
+    powderColorHex: '#cfc9bc',
+    description:
+      'Yüksek baziklik indeksiyle kaynak metalinde düşük oksijen ve hidrojen sağlar; kalın basınçlı kaplar ve yüksek tokluk isteyen çelik dikişlerinde standarttır.'
+  },
+  SAW_RUTILE: {
+    id: 'SAW_RUTILE',
+    name: 'Rutil Toz (TiO₂/SiO₂ — Düzgün Dikiş / Orta Tokluk)',
+    shortName: 'Rutil Toz (SAW)',
+    kind: 'saw_flux',
+    fluxType: 'saw_rutile',
+    shieldingId: 'GRANULAR_FLUX',
+    hydrogenLevel: 'medium',
+    slagStyle: 'saw_rutile',
+    powderColorHex: '#cca774',
+    description:
+      'Kolay cüruf kalkması ve pürüzsüz dikiş görünümü verir; ancak kaynak metalinde daha yüksek O₂/H₂ tuttuğundan yüksek C_eş çeliklerde tokluk kaybı ve çatlak riski taşır.'
+  },
+
+  // --- İlave Tel / Dolgu Metali (MIG/MAG, TIG, FCAW) ---
+  ER70S_6: {
+    id: 'ER70S_6',
+    name: 'ER70S-6 / SG2 (Karbon Çeliği)',
+    shortName: 'ER70S-6 / SG2',
+    kind: 'filler_wire',
+    wireFamily: 'carbon_steel',
+    wireColorHex: '#c4864f',
+    compatibleMaterials: ['LOW_CARBON_STEEL', 'HIGH_CE_STEEL'],
+    description:
+      'Mn–Si deoksidanlı alaşımsız karbon çeliği ilave teli; yapısal karbon çeliklerinde kararlı ark ve temiz dikiş verir. Paslanmaz veya farklı metal çiftinde martenzit/korozyon kaybına yol açar.'
+  },
+  ER308L: {
+    id: 'ER308L',
+    name: 'ER308L (Düşük C Paslanmaz — 19Cr-9Ni)',
+    shortName: 'ER308L',
+    kind: 'filler_wire',
+    wireFamily: 'austenitic_ss',
+    wireColorHex: '#cfd8e2',
+    compatibleMaterials: ['AUSTENITIC_SS', 'FERRITIC_SS_430'],
+    description:
+      'Düşük karbonlu (%C ≤ 0,03) östenitik paslanmaz çelik dolgu teli; AISI 304/304L kaynağında Cr₂₃C₆ taneler arası korozyonu önler. Karbon çeliği + 304 geçişinde seyrelme nedeniyle yetersiz kalır (ER309L gerekir).'
+  },
+  ER309L: {
+    id: 'ER309L',
+    name: 'ER309L (Farklı Metal Geçişi — 23Cr-13Ni)',
+    shortName: 'ER309L',
+    kind: 'filler_wire',
+    wireFamily: 'overalloyed_ss',
+    wireColorHex: '#d5dee8',
+    compatibleMaterials: ['DISSIMILAR_CS_304', 'AUSTENITIC_SS', 'FERRITIC_SS_430', 'DUPLEX_SS_2205', 'HIGH_CE_STEEL', 'LOW_CARBON_STEEL'],
+    description:
+      'Aşırı alaşımlı (23Cr–13Ni) geçiş dolgu teli; Karbon Çeliği + AISI 304 birleştirmesinde seyrelmeye rağmen bileşimi Schaeffler–Bystram diyagramında martenzitten uzak tutup Ö + %5–10 δ-F bölgesinde korur.'
+  },
+  ER4043: {
+    id: 'ER4043',
+    name: 'ER4043 (Al-Si Ötektik — Sıcak Çatlak Önleyici)',
+    shortName: 'ER4043 (Al-Si)',
+    kind: 'filler_wire',
+    wireFamily: 'al_si',
+    wireColorHex: '#e2e8f0',
+    compatibleMaterials: ['AL_2024_T6', 'COLD_WORKED_METAL', 'ASYM_COLD_WORKED', 'STEEL_AL_CLAD'],
+    description:
+      '%5 Si katkılı, düşük ergime noktalı (577°C ötektik) akışkan alüminyum dolgu teli; Al 2024-T6 gibi geniş katılaşma aralıklı alaşımlarda büzülme çatlaklarını (sıcak çatlak) besleyerek önler.'
+  },
+  ER5356: {
+    id: 'ER5356',
+    name: 'ER5356 (Al-Mg — Yüksek Mukavemet)',
+    shortName: 'ER5356 (Al-Mg)',
+    kind: 'filler_wire',
+    wireFamily: 'al_mg',
+    wireColorHex: '#dce3ec',
+    compatibleMaterials: ['COLD_WORKED_METAL', 'ASYM_COLD_WORKED'],
+    description:
+      '%5 Mg içeren yüksek mukavemetli Al–Mg ilave teli (5xxx serisi için idealdir); ancak Al–Cu (2024-T6) gibi geniş katılaşma aralıklı alaşımlarda ötektik besleme sağlayamadığından sıcak çatlak riskini artırır.'
+  },
+  ER2209: {
+    id: 'ER2209',
+    name: 'ER2209 (Dubleks 2205 — Ni Zengin Paslanmaz)',
+    shortName: 'ER2209 (Dubleks)',
+    kind: 'filler_wire',
+    wireFamily: 'duplex_ss',
+    wireColorHex: '#c7d2dd',
+    compatibleMaterials: ['DUPLEX_SS_2205'],
+    description:
+      '%9 Ni ile zenginleştirilmiş dubleks paslanmaz tel; dikiş metalinde %50 δ-ferrit + %50 γ-östenit dengesini koruyarak aşırı ferrit gevrekliğini önler.'
+  },
+  ERTI_5: {
+    id: 'ERTI_5',
+    name: 'ERTi-5 (Ti-6Al-4V Reaktif Titanyum Teli)',
+    shortName: 'ERTi-5 (Ti)',
+    kind: 'filler_wire',
+    wireFamily: 'titanium',
+    wireColorHex: '#9ba6b4',
+    compatibleMaterials: ['TI_6AL_4V'],
+    description:
+      'Ti–6Al–4V havacılık alaşımıyla eşleşen yüksek saflıklı titanyum dolgu teli; yalnızca %100 saf Argon koruması altında kullanılır.'
+  },
+  ERCU_SI: {
+    id: 'ERCU_SI',
+    name: 'ERCuSi-A (Bakır / Pirinç / Cu-Ni Alaşımlı Tel)',
+    shortName: 'ERCuSi-A (Cu)',
+    kind: 'filler_wire',
+    wireFamily: 'copper',
+    wireColorHex: '#d4a64a',
+    compatibleMaterials: ['BRASS_CUZN', 'COLD_WORKED_METAL', 'ASYM_COLD_WORKED', 'TUNGSTEN_COPPER'],
+    description:
+      'Bakır, pirinç ve soğuk şekillendirilmiş Cu-Ni alaşımları için silisyum bronz esaslı ilave tel.'
+  }
+};
+
+export const TUNGSTEN_ELECTRODES = {
+  AUTO: {
+    id: 'AUTO',
+    name: 'Otomatik Önerilen (Kutuplamaya Göre)',
+    shortName: 'Otomatik Önerilen',
+    diameterMm: null,
+    tipShape: 'auto',
+    description:
+      'Seçili kutuplamaya göre en uygun çap ve uç geometrisini otomatik seçer: DCEN → 1,6 mm (sivri), AC → 2,4 mm (orta/yuvarlak), DCEP → 4,0–6,4 mm (kalın/künt).'
+  },
+  W_16: {
+    id: 'W_16',
+    name: '1.6 mm (İnce — Sivri Uç)',
+    shortName: '1.6 mm (İnce - Sivri)',
+    diameterMm: 1.6,
+    tipShape: 'pointed',
+    description:
+      'İnce çaplı, sivri konik taşlanmış tungsten elektrot; ısının %70\'inin iş parçasına gittiği DCEN\'de odaklanmış kararlı ark verir. DCEP\'te aşırı ısınıp ucundan eriyerek havuza damlar!'
+  },
+  W_24: {
+    id: 'W_24',
+    name: '2.4 mm (Orta — Hafif Yuvarlatılmış Uç)',
+    shortName: '2.4 mm (Orta)',
+    diameterMm: 2.4,
+    tipShape: 'rounded',
+    description:
+      'Orta çaplı genel amaçlı tungsten elektrot; %50/%50 ısı dağılımlı AC-TIG (Alüminyum) ve orta-yüksek akımlı DCEN için idealdir.'
+  },
+  W_40: {
+    id: 'W_40',
+    name: '4.0–6.4 mm (Kalın — Künt / Yuvarlatılmış Uç)',
+    shortName: '4.0–6.4 mm (Kalın - Künt)',
+    diameterMm: 4.8,
+    tipShape: 'balled',
+    description:
+      'Yüksek ısı kapasiteli kalın ve topaklanmış uçlu tungsten; ısının ~%70\'i elektrot ucunda toplanan DCEP kutuplamada ucun erimesini önlemek için şarttır.'
+  }
+};
+
+export function getConsumablesForMethod(methodId) {
+  if (methodId === 'SMAW') {
+    return [CONSUMABLES.E7018_BASIC, CONSUMABLES.E6013_RUTILE, CONSUMABLES.E6010_CELLULOSIC];
+  }
+  if (methodId === 'SAW') {
+    return [CONSUMABLES.SAW_BASIC, CONSUMABLES.SAW_RUTILE];
+  }
+  if (methodId === 'MIG_MAG' || methodId === 'TIG' || methodId === 'FCAW') {
+    return [
+      CONSUMABLES.ER70S_6,
+      CONSUMABLES.ER308L,
+      CONSUMABLES.ER309L,
+      CONSUMABLES.ER4043,
+      CONSUMABLES.ER5356,
+      CONSUMABLES.ER2209,
+      CONSUMABLES.ERTI_5,
+      CONSUMABLES.ERCU_SI
+    ];
+  }
+  return [];
+}
+
+export function getDefaultConsumable(methodId, materialId, shieldingId) {
+  if (methodId === 'SMAW') {
+    if (shieldingId === 'CELLULOSIC_FLUX') return 'E6010_CELLULOSIC';
+    if (shieldingId === 'RUTILE_FLUX') return 'E6013_RUTILE';
+    return 'E7018_BASIC';
+  }
+  if (methodId === 'SAW') {
+    return 'SAW_BASIC';
+  }
+  if (methodId === 'MIG_MAG' || methodId === 'TIG' || methodId === 'FCAW') {
+    const map = {
+      AL_2024_T6: 'ER4043',
+      STEEL_AL_CLAD: 'ER4043',
+      AUSTENITIC_SS: 'ER308L',
+      DISSIMILAR_CS_304: 'ER309L',
+      FERRITIC_SS_430: 'ER309L',
+      DUPLEX_SS_2205: 'ER2209',
+      TI_6AL_4V: 'ERTI_5',
+      BRASS_CUZN: 'ERCU_SI',
+      COLD_WORKED_METAL: 'ERCU_SI',
+      ASYM_COLD_WORKED: 'ERCU_SI',
+      TUNGSTEN_COPPER: 'ERCU_SI',
+      LOW_CARBON_STEEL: 'ER70S_6',
+      HIGH_CE_STEEL: 'ER70S_6'
+    };
+    return map[materialId] || 'ER70S_6';
+  }
+  return null;
+}
+
+export function resolveTungsten(tungstenId, polarityId) {
+  const sel = TUNGSTEN_ELECTRODES[tungstenId] ? tungstenId : 'AUTO';
+  const isAuto = sel === 'AUTO';
+  let effectiveId = sel;
+  if (isAuto) {
+    effectiveId = polarityId === 'DCEP' ? 'W_40' : polarityId === 'AC' ? 'W_24' : 'W_16';
+  }
+  const electrode = TUNGSTEN_ELECTRODES[effectiveId] || TUNGSTEN_ELECTRODES.W_16;
+  return {
+    selectedId: sel,
+    effectiveId,
+    isAuto,
+    diameterMm: electrode.diameterMm,
+    tipShape: electrode.tipShape,
+    shortName: electrode.shortName,
+    name: electrode.name
+  };
+}
+
+// ============================================================================
 // 3. KAYNAK YÖNTEMLERİ (METHODS)
 // ============================================================================
 export const METHODS = {
@@ -1844,11 +2121,15 @@ function evaluateSolidStateWeld(params, method, material) {
       material: material.id,
       polarity: 'NONE',
       shielding: method.defaultShielding || 'NONE',
+      consumable: null,
+      tungsten: null,
       current: cur,
       speed: spd,
       preheat: p3,
       thickness
     },
+    consumableInfo: null,
+    tungstenInfo: null,
     isSolidState: true,
     solidStateMetrics,
     effectiveMethodLabel: `${method.shortName} [Katı Hal]`,
@@ -1935,7 +2216,31 @@ export function evaluateWeld(params) {
     return evaluateSolidStateWeld(params, method, material);
   }
   const polarity = POLARITIES[params.polarity] || POLARITIES[method.defaultPolarity] || POLARITIES.DCEN;
-  const shielding = SHIELDING[params.shielding] || SHIELDING[method.defaultShielding] || SHIELDING.ARGON;
+  let shielding = SHIELDING[params.shielding] || SHIELDING[method.defaultShielding] || SHIELDING.ARGON;
+
+  // Sarf malzeme (Elektrot Örtüsü / Kaynak Tozu / İlave Tel) ve TIG Tungsten çözümleme
+  const allowedCons = getConsumablesForMethod(method.id);
+  let consumableId = null;
+  if (method.id === 'SMAW') {
+    if (params.consumable && CONSUMABLES[params.consumable]?.kind === 'smaw_electrode') {
+      consumableId = params.consumable;
+      const linkedSh = CONSUMABLES[consumableId].shieldingId;
+      if (linkedSh && SHIELDING[linkedSh] && (!params.shielding || SHIELDING[params.shielding]?.category === 'flux_coated')) {
+        shielding = SHIELDING[linkedSh];
+      }
+    } else {
+      consumableId = getDefaultConsumable('SMAW', material.id, shielding.id);
+    }
+  } else if (allowedCons.length) {
+    const validIds = allowedCons.map((c) => c.id);
+    consumableId = validIds.includes(params.consumable)
+      ? params.consumable
+      : getDefaultConsumable(method.id, material.id, shielding.id);
+  }
+  const consumable = consumableId ? CONSUMABLES[consumableId] : null;
+  const tungstenResolved = method.id === 'TIG' ? resolveTungsten(params.tungsten || 'AUTO', polarity.id) : null;
+  let tungstenMelting = false;
+  let tungstenOverheated = false;
 
   const rawCurrent = Number(params.current ?? method.currentRange.default);
   const current = clamp(Number.isFinite(rawCurrent) ? rawCurrent : method.currentRange.default, 1, 2000);
@@ -2306,14 +2611,15 @@ export function evaluateWeld(params) {
       );
     }
     if (method.id === 'TIG' && polarity.id === 'DCEP') {
-      if (current > 155) {
+      const effW = tungstenResolved?.effectiveId;
+      if (effW === 'W_40' && current > 185) {
         addDefect(
           'oxide_defect',
-          'Kırılgan Tungsten (W) Kalıntısı Riski (TIG-DCEP)',
+          'Yüksek Akımda Tungsten Aşınması Riski (TIG-DCEP)',
           'warning',
-          'TIG-DCEP\'de ısının %70\'i harcanmayan tungsten elektrota gider ve boşa harcanır; yüksek akımda veya ince W elektrotta uç parçalanıp havuza düşer (Alüminyumda MIG-DCEP çok daha verimlidir).'
+          'TIG-DCEP\'de ısının %70\'i harcanmayan tungsten elektrota gider ve boşa harcanır; çok yüksek akımda kalın tungstende dahi uç aşınması başlar (Alüminyumda MIG-DCEP çok daha verimlidir).'
         );
-      } else if (depthMm < 2.0) {
+      } else if (depthMm < 2.0 && effW === 'W_40') {
         addDefect(
           'lack_of_fusion',
           'TIG-DCEP Düşük Isıl Verim (Sığ Nüfuziyet)',
@@ -2409,17 +2715,73 @@ export function evaluateWeld(params) {
     } else if (shielding.id === 'CELLULOSIC_FLUX') {
       addDefect(
         'cold_crack',
-        'Selülozik Örtü Yüksek Hidrojen Tuzağı',
+        'Selülozik Örtü (E6010) Yüksek Hidrojen Tuzağı',
         'critical',
-        'Selülozik örtü (C₆H₁₀O₅) yoğun atomik H₂ salarak sertleşebilir yüksek C_eş çelikte gecikmeli soğuk çatlağa yol açar; mutlaka fırınlanmış Bazik (Low-Hydrogen) elektrot seçilmelidir.'
+        'Selülozik örtü (E6010 — C₆H₁₀O₅) yoğun atomik H₂ salarak sertleşebilir yüksek C_eş çelikte gecikmeli soğuk çatlağa yol açar; mutlaka fırınlanmış Bazik (E7018, Low-Hydrogen) elektrot seçilmelidir.'
       );
-    } else if (shielding.id === 'RUTILE_FLUX' && preheat < 210) {
+    } else if (shielding.id === 'RUTILE_FLUX') {
       addDefect(
         'cold_crack',
-        'Rutil Örtü Orta Hidrojen Riski',
-        'warning',
-        'Rutil (TiO₂) örtü orta düzeyde H₂ içerir; yüksek C_eş kritik yapılarda Bazik (Low-Hydrogen) elektrot ve ≥ 215°C ön ısıtma önerilir.'
+        'Rutil Örtü (E6013) Yüksek Hidrojen Riski',
+        preheat < 195 ? 'critical' : 'warning',
+        'Rutil (E6013 — TiO₂) örtü yüksek hidrojen içeriği nedeniyle sertleşebilir yüksek C_eş çeliklerde soğuk çatlak riski taşır; Bazik (E7018 — CaCO₃/CaF₂) elektrot ve ≥ 215°C ön ısıtma seçilmelidir.'
       );
+    }
+  }
+
+  // 10a-bis. SAW Rutil Toz — Yüksek C_eş Çelikte Hidrojen/Oksijen & Tokluk Riski
+  if (method.id === 'SAW' && consumableId === 'SAW_RUTILE' && material.id === 'HIGH_CE_STEEL') {
+    addDefect(
+      'cold_crack',
+      'Rutil SAW Tozu — Yüksek C_eş Çelikte Tokluk & H₂ Riski',
+      'warning',
+      'Rutil/asit toz (TiO₂/SiO₂) kaynak metalinde daha yüksek O₂ ve H₂ bırakır; yüksek C_eş kritik çeliklerde yüksek darbe tokluğu için Bazik Toz tercih edilmelidir.'
+    );
+  }
+
+  // 10a-ter. TIG (GTAW) — Kutuplamaya Göre Tungsten Çapı ve Uç Geometrisi Kuralları
+  if (method.id === 'TIG' && tungstenResolved) {
+    const effW = tungstenResolved.effectiveId;
+    if (polarity.id === 'DCEP') {
+      if (effW === 'W_16') {
+        tungstenMelting = true;
+        tungstenOverheated = true;
+        addDefect(
+          'tungsten_inclusion',
+          'Tungsten Ucu Erimesi & Tungsten Kalıntısı (DCEP + 1,6 mm İnce W)',
+          'critical',
+          'DCEP kutuplamada ark ısısının ~%70\'i elektrot ucunda toplanır. 1,6 mm ince ve sivri tungsten bu ısı yüküne dayanamayıp aşırı ısınır, ucundan eriyerek kaynak havuzuna damlar ve kırılgan/radyopak tungsten kalıntısı (W inclusion) oluşturur! DCEP\'te 4,0–6,4 mm kalın tungsten kullanın veya DCEN/AC\'ye geçin.'
+        );
+      } else if (effW === 'W_24') {
+        tungstenOverheated = true;
+        if (current >= 85) {
+          addDefect(
+            'tungsten_inclusion',
+            'DCEP\'te Orta Tungsten (2,4 mm) Aşırı Isınma & Kalıntı Riski',
+            'warning',
+            'DCEP kutuplamada ark ısısının ~%70\'i tungsten uca aktarılır; 2,4 mm elektrot bu akımda uç erimesi ve tungsten kalıntısı riski taşır. DCEP\'te 4,0–6,4 mm kalın künt tungsten seçilmelidir.'
+          );
+        }
+      }
+    } else if (polarity.id === 'DCEN') {
+      if (effW === 'W_40' && current <= 220) {
+        addDefect(
+          'lack_of_fusion',
+          'DCEN\'de Aşırı Kalın/Künt Tungsten (4,0–6,4 mm) — Ark Gezinmesi',
+          'warning',
+          'DCEN\'de ısının %70\'i iş parçasına aktarıldığından 1,6–2,4 mm ince ve sivri taşlanmış tungsten odaklanmış, kararlı ark verir; 4,0–6,4 mm künt uç ark odağını dağıtır ve sığ/kararsız dikiş üretir.'
+        );
+      }
+    } else if (polarity.id === 'AC') {
+      if (effW === 'W_16' && current >= 115) {
+        tungstenOverheated = true;
+        addDefect(
+          'tungsten_inclusion',
+          'AC-TIG\'de İnce (1,6 mm) Tungsten Aşırı Isınma Riski',
+          'warning',
+          'AC kutuplamada ısının %50\'si elektrota gider; yüksek akımda 1,6 mm ince uç aşırı ısınıp topaklanabilir. AC-TIG için 2,4 mm orta çap + yuvarlatılmış uç idealdir.'
+        );
+      }
     }
   }
 
@@ -2546,6 +2908,161 @@ export function evaluateWeld(params) {
         heatInputKjMm > 1.80 || preheat > 220 ? 'critical' : 'warning',
         `Yüksek ısı girdisi (${heatInputKjMm} kJ/mm) veya yüksek ön ısıtma (${preheat}°C) karbon çeliğinden paslanmaza karbon göçünü ve 304 ITAB'ında Cr₂₃C₆ çökelmesini hızlandırır.`
       );
+    }
+  }
+
+  // 10d-bis. İlave Tel / Dolgu Metali Uyumluluk Kontrolü (MIG/MAG, TIG, FCAW)
+  let fillerMartensiteBoost = 0;
+  if (consumable && consumable.kind === 'filler_wire') {
+    const wf = consumable.wireFamily;
+    if (material.id === 'AL_2024_T6') {
+      if (consumable.id === 'ER5356') {
+        addDefect(
+          'hot_crack',
+          'ER5356 (Al-Mg) Dolgu Uyumsuzluğu — 2024-T6 Sıcak Çatlak Riski',
+          heatInputKjMm > 0.75 ? 'critical' : 'warning',
+          'Geniş katılaşma aralıklı Al–Cu (2024-T6) alaşımında Al–Mg esaslı ER5356 teli ötektik besleme sağlayamaz ve kırılgan Al–Cu–Mg fazlarıyla katılaşma (sıcak) çatlağını tetikler; 577°C ötektikli ER4043 (Al-Si) seçilmelidir.'
+        );
+      } else if (consumable.id !== 'ER4043') {
+        addDefect(
+          'hot_crack',
+          `Uyumsuz Dolgu (${consumable.shortName}) — Alüminyumda Kırılgan İntermetalik & Sıcak Çatlak`,
+          'critical',
+          `${consumable.name} teli Alüminyum 2024-T6 ile metalurjik olarak uyumsuzdur; kırılgan intermetalik bileşikler ve anında sıcak çatlak oluşturur. ER4043 (Al-Si Ötektik) seçilmelidir.`
+        );
+      }
+    } else if (material.id === 'DISSIMILAR_CS_304') {
+      if (consumable.id === 'ER308L') {
+        fillerMartensiteBoost = 95;
+        schaefflerZone = 'Martenzit (ER308L Yetersiz Cr/Ni — Gevrek!)';
+        addDefect(
+          'cold_crack',
+          'Uyumsuz Dolgu (ER308L) — Schaeffler Martenzit & Gevreklik Riski',
+          'critical',
+          'Karbon Çeliği + AISI 304 birleştirmesinde ER308L yeterli Cr/Ni fazlasına sahip değildir; seyrelme bileşimi Schaeffler–Bystram diyagramında sert/kırılgan martenzit bölgesine düşürür. Aşırı alaşımlı ER309L (23Cr-13Ni) geçiş teli kullanılmalıdır!'
+        );
+      } else if (consumable.id === 'ER70S_6') {
+        fillerMartensiteBoost = 145;
+        schaefflerZone = 'Martenzit (SG2 Karbon Çeliği Teli — Şiddetli Gevreklik!)';
+        addDefect(
+          'cold_crack',
+          'Uyumsuz Dolgu (ER70S-6 / SG2) — Şiddetli Martenzit & Korozyon Kaybı',
+          'critical',
+          'Karbon çeliği teli (SG2) AISI 304 paslanmaz tarafında Cr/Ni oranını hızla seyreltip kırılgan martenzitik çatlama ve paslanmazlık kaybı yaratır; ER309L geçiş teli şarttır!'
+        );
+      } else if (consumable.id !== 'ER309L') {
+        addDefect(
+          'hot_crack',
+          `Uyumsuz Dolgu (${consumable.shortName}) — Farklı Metal Gevrekliği`,
+          'critical',
+          `${consumable.name} teli Karbon Çeliği + AISI 304 birleştirmesinde kırılgan intermetalik fazlar ve çatlak oluşturur; ER309L seçilmelidir.`
+        );
+      }
+    } else if (material.id === 'AUSTENITIC_SS') {
+      if (consumable.id === 'ER70S_6') {
+        addDefect(
+          'cold_crack',
+          'Uyumsuz Dolgu (ER70S-6 / SG2) — AISI 304 Martenzit & Korozyon Kaybı',
+          'critical',
+          'Östenitik AISI 304\'te karbon çeliği teli kullanılması havuzda Cr/Ni düşüşüne, kırılgan martenzit oluşumuna ve korozyon direncinin kaybına yol açar; ER308L (veya ER309L) seçilmelidir.'
+        );
+      } else if (wf !== 'austenitic_ss' && wf !== 'overalloyed_ss' && wf !== 'duplex_ss') {
+        addDefect(
+          'hot_crack',
+          `Uyumsuz Dolgu (${consumable.shortName}) — Paslanmaz Çelikte Gevreklik`,
+          'critical',
+          `${consumable.shortName} teli östenitik paslanmaz çelikte kırılgan intermetalik fazlar ve sıcak çatlak oluşturur; ER308L seçilmelidir.`
+        );
+      }
+    } else if (material.id === 'DUPLEX_SS_2205') {
+      if (consumable.id === 'ER70S_6') {
+        addDefect(
+          'cold_crack',
+          'Uyumsuz Dolgu (ER70S-6 / SG2) — Dubleks 2205 Faz Dengesi Çöküşü',
+          'critical',
+          'Dubleks 2205\'te karbon çeliği teli %50 δ + %50 γ faz dengesini ve korozyon direncini bozar; Ni zengin ER2209 (veya ER309L) seçilmelidir.'
+        );
+      } else if (consumable.id === 'ER308L') {
+        addDefect(
+          'cold_crack',
+          'Düşük Alaşımlı Dolgu (ER308L) — Dubleks 2205 Dayanım/Korozyon Kaybı',
+          'warning',
+          'ER308L, Dubleks 2205 için yetersiz Cr/Mo/N içerir; Ni zenginleştirilmiş ER2209 dolgu teli tercih edilmelidir.'
+        );
+      } else if (wf !== 'duplex_ss' && wf !== 'overalloyed_ss') {
+        addDefect(
+          'hot_crack',
+          `Uyumsuz Dolgu (${consumable.shortName}) — Dubleks 2205 Çatlak Riski`,
+          'critical',
+          `${consumable.shortName} teli Dubleks 2205 ile metalurjik olarak uyumsuzdur; ER2209 seçilmelidir.`
+        );
+      }
+    } else if (material.id === 'FERRITIC_SS_430') {
+      if (consumable.id === 'ER70S_6') {
+        addDefect(
+          'cold_crack',
+          'Karbon Çeliği Teli (SG2) — AISI 430 Korozyon & Süneklik Kaybı',
+          'warning',
+          'Ferritik AISI 430 kaynağında sünekliği artırmak ve korozyon direncini korumak için östenitik ER309L veya ER308L dolgu teli tercih edilmelidir.'
+        );
+      } else if (wf !== 'austenitic_ss' && wf !== 'overalloyed_ss' && wf !== 'duplex_ss') {
+        addDefect(
+          'hot_crack',
+          `Uyumsuz Dolgu (${consumable.shortName}) — AISI 430 Gevrekliği`,
+          'critical',
+          `${consumable.shortName} teli AISI 430\'da kırılgan faz ve sıcak çatlak oluşturur; ER309L veya ER308L seçilmelidir.`
+        );
+      }
+    } else if (material.id === 'LOW_CARBON_STEEL' || material.id === 'HIGH_CE_STEEL') {
+      if (wf === 'al_si' || wf === 'al_mg' || wf === 'titanium') {
+        addDefect(
+          'hot_crack',
+          `Uyumsuz Dolgu (${consumable.shortName}) — Çelikte Kırılgan İntermetalik Çatlak`,
+          'critical',
+          `Çelik kaynağında ${consumable.shortName} kullanılması kırılgan Fe–Al / Fe–Ti intermetalik bileşikleri ve anında sıcak çatlak oluşturur; ER70S-6 / SG2 seçilmelidir.`
+        );
+      } else if (consumable.id === 'ER308L') {
+        addDefect(
+          'cold_crack',
+          'ER308L Dolgu — Karbon Çeliğinde Seyrelme Martenziti Riski',
+          'warning',
+          'Karbon çeliğinde ER308L seyrelmeyle kırılgan martenzitik bant oluşturabilir; standart birleştirmede ER70S-6 / SG2 (veya geçiş için ER309L) kullanılmalıdır.'
+        );
+      } else if (wf === 'copper') {
+        addDefect(
+          'hot_crack',
+          'Bakır Esaslı Tel — Çelikte Tane Sınırı Sıvı Metal Gevrekliği',
+          'warning',
+          'Yapısal karbon çeliği ergitme kaynağında bakır esaslı tel yerine ER70S-6 / SG2 seçilmelidir.'
+        );
+      }
+    } else if (material.id === 'TI_6AL_4V') {
+      if (consumable.id !== 'ERTI_5') {
+        addDefect(
+          'hot_crack',
+          `Uyumsuz Dolgu (${consumable.shortName}) — Titanyumda Kırılgan İntermetalik Faz`,
+          'critical',
+          `Titanyum Ti–6Al–4V kaynağında yabancı metal teli (${consumable.shortName}) cam gibi kırılgan intermetalik fazlar ve çatlak oluşturur; yalnızca ERTi-5 kullanılmalıdır.`
+        );
+      }
+    } else if (material.id === 'BRASS_CUZN') {
+      if (consumable.id !== 'ERCU_SI') {
+        addDefect(
+          'hot_crack',
+          `Uyumsuz Dolgu (${consumable.shortName}) — Pirinçte Kırılgan Faz Uyumsuzluğu`,
+          'critical',
+          `Pirinç (Cu–Zn) birleştirmesinde ${consumable.shortName} metalurjik olarak uyumsuzdur; bakır alaşımlı ERCuSi-A seçilmelidir.`
+        );
+      }
+    } else if (material.id === 'COLD_WORKED_METAL' || material.id === 'ASYM_COLD_WORKED') {
+      if (wf === 'carbon_steel' || wf === 'austenitic_ss' || wf === 'overalloyed_ss' || wf === 'duplex_ss' || wf === 'titanium') {
+        addDefect(
+          'hot_crack',
+          `Uyumsuz Dolgu (${consumable.shortName}) — Demir Dışı Pekleşmiş Metalde Gevreklik`,
+          'warning',
+          `Soğuk şekillendirilmiş demir dışı (Cu-Ni / Al-5xxx) alaşımda ${consumable.shortName} yerine ERCuSi-A, ER5356 veya ER4043 seçilmelidir.`
+        );
+      }
     }
   }
 
@@ -2721,7 +3238,8 @@ export function evaluateWeld(params) {
     const asymLeftDrop = clamp(24 + heatInputKjMm * 10 + preheat * 0.05, 18, 42);
     const asymRightDrop = clamp(48 + heatInputKjMm * 18 + preheat * 0.09, 40, 72);
     const dil = dilutionPct ?? 25;
-    const fzMartensiteGain = dil > 31 ? clamp((dil - 28) * 7.8, 35, 265) : clamp(28 + (dil - 18) * 1.4, 22, 46);
+    const fzMartensiteGain =
+      (dil > 31 ? clamp((dil - 28) * 7.8, 35, 265) : clamp(28 + (dil - 18) * 1.4, 22, 46)) + fillerMartensiteBoost;
     const csHazGain = clamp(85 * Math.pow(clamp(coolingValue / 40, 0.3, 1.3), 0.5) * (1 - preheat / 480), 30, 145);
 
     const bilateralSamples = 80;
@@ -3021,12 +3539,33 @@ export function evaluateWeld(params) {
   }
 
   // 3B Sahne Görsel İpuçları (scene3d.js için)
+  const slagStyle =
+    method.id === 'SMAW'
+      ? consumable?.slagStyle || (shielding.id === 'CELLULOSIC_FLUX' ? 'cellulosic' : shielding.id === 'RUTILE_FLUX' ? 'rutile' : 'basic')
+      : method.id === 'SAW'
+      ? consumable?.slagStyle || 'saw_basic'
+      : method.id === 'FCAW'
+      ? 'fcaw'
+      : null;
+
   const visualHints = {
     visualType: method.visualType, // 'arc' | 'beam' | 'flame' | 'resistance'
     torchStyle: method.torchStyle,
     flameType: method.id === 'OAW' ? shielding.flameChem || 'neutral' : null,
     hasSlag: Boolean(method.hasSlag && shielding.hasSlag),
-    showSpatter: Boolean(shielding.spatterRisk || defectCodes.has('undercut')),
+    slagStyle,
+    fluxType: consumable?.fluxType || null,
+    coatingColorHex: consumable?.coatingColorHex || null,
+    powderColorHex: consumable?.powderColorHex || null,
+    wireColorHex: consumable?.wireColorHex || null,
+    spatterBoost: consumable?.spatterFactor ?? null,
+    showFillerRod: method.id === 'TIG',
+    tungstenDiameterMm: tungstenResolved?.diameterMm ?? null,
+    tungstenTipShape: tungstenResolved?.tipShape ?? null,
+    tungstenEffectiveId: tungstenResolved?.effectiveId ?? null,
+    tungstenMelting,
+    tungstenOverheated,
+    showSpatter: Boolean(shielding.spatterRisk || defectCodes.has('undercut') || consumableId === 'E6010_CELLULOSIC'),
     showZnFume: defectCodes.has('zn_vaporization'),
     showLaserReflection: laserReflected,
     showCathodicCleaning: Boolean(method.usesPolarity && polarity.cathodicCleaning && material.oxideLayer.tenacious),
@@ -3059,7 +3598,36 @@ export function evaluateWeld(params) {
   };
 
   return {
-    params: { method: method.id, material: material.id, polarity: polarity.id, shielding: shielding.id, current, speed, preheat, thickness },
+    params: {
+      method: method.id,
+      material: material.id,
+      polarity: polarity.id,
+      shielding: shielding.id,
+      consumable: consumableId,
+      tungsten: tungstenResolved ? tungstenResolved.selectedId : null,
+      current,
+      speed,
+      preheat,
+      thickness
+    },
+    consumableInfo: consumable
+      ? {
+          id: consumable.id,
+          name: consumable.name,
+          shortName: consumable.shortName,
+          kind: consumable.kind,
+          fluxType: consumable.fluxType || null,
+          slagStyle: consumable.slagStyle || null,
+          wireFamily: consumable.wireFamily || null
+        }
+      : null,
+    tungstenInfo: tungstenResolved
+      ? {
+          ...tungstenResolved,
+          isMelting: tungstenMelting,
+          isOverheated: tungstenOverheated
+        }
+      : null,
     effectiveMethodLabel,
     heatInputKjMm,
     voltage,
@@ -3162,6 +3730,8 @@ export const EXAM_CASES = [
       material: 'AL_2024_T6',
       polarity: 'DCEN',
       shielding: 'ARGON',
+      consumable: 'ER4043',
+      tungsten: 'AUTO',
       current: 150,
       speed: 4.5,
       preheat: 0
@@ -3171,6 +3741,7 @@ export const EXAM_CASES = [
       material: 'AL_2024_T6',
       polarities: ['DCEP'],
       shieldings: ['ARGON'],
+      consumables: ['ER4043'],
       currentRange: [130, 220],
       speedRange: [6.5, 13.0],
       preheatRange: [0, 30],
@@ -3244,6 +3815,7 @@ export const EXAM_CASES = [
       material: 'HIGH_CE_STEEL',
       polarity: 'DCEP',
       shielding: 'CELLULOSIC_FLUX',
+      consumable: 'E6010_CELLULOSIC',
       current: 150,
       speed: 4.0,
       preheat: 0
@@ -3253,6 +3825,7 @@ export const EXAM_CASES = [
       material: 'HIGH_CE_STEEL',
       polarities: ['DCEP', 'DCEN'],
       shieldings: ['BASIC_FLUX'],
+      consumables: ['E7018_BASIC', 'ER70S_6'],
       currentRange: [120, 210],
       speedRange: [2.5, 6.0],
       preheatRange: [195, 260]
@@ -3393,6 +3966,8 @@ export const EXAM_CASES = [
       material: 'TI_6AL_4V',
       polarity: 'DCEN',
       shielding: 'ARGON',
+      consumable: 'ERTI_5',
+      tungsten: 'AUTO',
       current: 160,
       speed: 4.0,
       preheat: 0
@@ -3465,6 +4040,7 @@ export const EXAM_CASES = [
       material: 'HIGH_CE_STEEL',
       polarity: 'DCEP',
       shielding: 'CO2_100',
+      consumable: 'ER70S_6',
       current: 220,
       speed: 7.0,
       preheat: 0
@@ -3543,6 +4119,7 @@ export const EXAM_CASES = [
       material: 'AUSTENITIC_SS',
       polarity: 'DCEP',
       shielding: 'RUTILE_FLUX',
+      consumable: 'E6013_RUTILE',
       current: 135,
       speed: 3.5,
       preheat: 150
@@ -3552,6 +4129,8 @@ export const EXAM_CASES = [
       material: 'AUSTENITIC_SS',
       polarities: ['DCEN'],
       shieldings: ['ARGON'],
+      consumables: ['ER308L', 'ER309L'],
+      tungsten: 'AUTO',
       currentRange: [55, 115],
       speedRange: [3.5, 9.0],
       preheatRange: [0, 30],
@@ -3629,6 +4208,8 @@ export const EXAM_CASES = [
       material: 'COLD_WORKED_METAL',
       polarities: ['DCEN'],
       shieldings: ['ARGON', 'VACUUM'],
+      consumables: ['ERCU_SI', 'ER5356', 'ER4043'],
+      tungsten: 'AUTO',
       currentRange: [80, 220],
       speedRange: [7.0, 25.0],
       preheatRange: [0, 20],
@@ -3700,6 +4281,7 @@ export const EXAM_CASES = [
       material: 'LOW_CARBON_STEEL',
       polarity: 'DCEP',
       shielding: 'RUTILE_FLUX',
+      consumable: 'E6013_RUTILE',
       current: 160,
       speed: 3.5,
       preheat: 0
@@ -3709,6 +4291,7 @@ export const EXAM_CASES = [
       material: 'LOW_CARBON_STEEL',
       polarities: ['DCEP', 'DCEN', 'AC'],
       shieldings: ['GRANULAR_FLUX'],
+      consumables: ['SAW_BASIC', 'SAW_RUTILE'],
       currentRange: [340, 560],
       speedRange: [4.5, 10.0],
       preheatRange: [0, 100]
@@ -3778,6 +4361,7 @@ export const EXAM_CASES = [
       material: 'LOW_CARBON_STEEL',
       polarity: 'DCEP',
       shielding: 'CO2_100',
+      consumable: 'ER70S_6',
       current: 190,
       speed: 7.0,
       preheat: 0
@@ -3921,6 +4505,7 @@ export const EXAM_CASES = [
       material: 'AUSTENITIC_SS',
       polarity: 'DCEP',
       shielding: 'CO2_100',
+      consumable: 'ER308L',
       current: 255,
       speed: 3.5,
       preheat: 200
@@ -3930,6 +4515,8 @@ export const EXAM_CASES = [
       material: 'AUSTENITIC_SS',
       polarities: ['DCEN', 'DCEP'],
       shieldings: ['ARGON'],
+      consumables: ['ER308L', 'ER309L'],
+      tungsten: 'AUTO',
       currentRange: [95, 175],
       speedRange: [4.5, 11.0],
       preheatRange: [0, 20],
@@ -4064,6 +4651,8 @@ export const EXAM_CASES = [
       material: 'DUPLEX_SS_2205',
       polarity: 'DCEN',
       shielding: 'ARGON',
+      consumable: 'ER2209',
+      tungsten: 'AUTO',
       current: 95,
       speed: 9.0,
       preheat: 0
@@ -4073,6 +4662,8 @@ export const EXAM_CASES = [
       material: 'DUPLEX_SS_2205',
       polarities: ['DCEP', 'DCEN'],
       shieldings: ['ARGON', 'BASIC_FLUX'],
+      consumables: ['ER2209', 'ER309L', 'E7018_BASIC'],
+      tungsten: 'AUTO',
       currentRange: [145, 240],
       speedRange: [2.5, 6.0],
       preheatRange: [50, 130],
@@ -4224,6 +4815,7 @@ export const EXAM_CASES = [
       material: 'AL_2024_T6',
       polarity: 'DCEP',
       shielding: 'ARGON',
+      consumable: 'ER4043',
       current: 310,
       speed: 3.5,
       preheat: 120
@@ -4233,6 +4825,8 @@ export const EXAM_CASES = [
       material: 'AL_2024_T6',
       polarities: ['DCEP', 'AC'],
       shieldings: ['ARGON'],
+      consumables: ['ER4043'],
+      tungsten: 'AUTO',
       currentRange: [140, 210],
       speedRange: [5.5, 12.0],
       preheatRange: [0, 20],
@@ -4498,6 +5092,7 @@ export const EXAM_CASES = [
       material: 'DISSIMILAR_CS_304',
       polarity: 'DCEP',
       shielding: 'GRANULAR_FLUX',
+      consumable: 'SAW_BASIC',
       current: 440,
       speed: 6.0,
       preheat: 0
@@ -4507,6 +5102,8 @@ export const EXAM_CASES = [
       material: 'DISSIMILAR_CS_304',
       polarities: ['DCEP', 'DCEN'],
       shieldings: ['BASIC_FLUX', 'ARGON', 'AR_CO2'],
+      consumables: ['ER309L', 'E7018_BASIC'],
+      tungsten: 'AUTO',
       currentRange: [100, 185],
       speedRange: [3.5, 9.0],
       preheatRange: [0, 140],
@@ -4636,6 +5233,7 @@ export const EXAM_CASES = [
       material: 'FERRITIC_SS_430',
       polarity: 'DCEP',
       shielding: 'CELLULOSIC_FLUX',
+      consumable: 'E6010_CELLULOSIC',
       current: 185,
       speed: 2.5,
       preheat: 200
@@ -4645,6 +5243,8 @@ export const EXAM_CASES = [
       material: 'FERRITIC_SS_430',
       polarities: ['DCEN', 'DCEP'],
       shieldings: ['ARGON', 'VACUUM'],
+      consumables: ['ER309L', 'ER308L'],
+      tungsten: 'AUTO',
       currentRange: [70, 145],
       speedRange: [4.0, 14.0],
       preheatRange: [0, 60],
@@ -4780,6 +5380,7 @@ export const EXAM_CASES = [
       material: 'AL_2024_T6',
       polarity: 'DCEP',
       shielding: 'ARGON',
+      consumable: 'ER4043',
       current: 220,
       speed: 5.5,
       preheat: 0
@@ -4928,6 +5529,7 @@ export const EXAM_CASES = [
       material: 'STEEL_AL_CLAD',
       polarity: 'DCEP',
       shielding: 'ARGON',
+      consumable: 'ER4043',
       current: 200,
       speed: 6.0,
       preheat: 0
@@ -5076,6 +5678,7 @@ export const EXAM_CASES = [
       material: 'LOW_CARBON_STEEL',
       polarity: 'DCEP',
       shielding: 'RUTILE_FLUX',
+      consumable: 'E6013_RUTILE',
       current: 165,
       speed: 3.5,
       preheat: 0

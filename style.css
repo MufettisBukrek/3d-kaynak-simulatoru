@@ -1193,6 +1193,15 @@ select:disabled {
   min-height: 13px;
 }
 
+.field-hint.warn {
+  color: #fbbf24;
+}
+
+.field-hint.danger {
+  color: #f87171;
+  font-weight: 600;
+}
+
 .slider-divider {
   height: 1px;
   background: var(--border-subtle);

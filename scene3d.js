@@ -79,7 +79,7 @@ const COOL_TIME = { very_fast: 0.9, fast: 1.5, medium: 2.4, slow: 3.6 };
 const DEFECT_COLORS = {
   porosity: '#38bdf8', hot_crack: '#ff3030', cold_crack: '#ff2d6f', lack_of_fusion: '#22d3ee',
   undercut: '#ff9f1a', slag: '#c08a4a', oxide_defect: '#cbd5e1', zn_vaporization: '#a7f3d0',
-  haz_softening: '#38bdf8',
+  haz_softening: '#38bdf8', tungsten_inclusion: '#f8fafc',
   tunnel_void: '#22d3ee', kissing_bond: '#f87171', fsw_overheat: '#f59e0b', excessive_flash: '#fb923c', fsw_tool_limit: '#ef4444',
   exw_weak_bond: '#fbbf24', exw_imc_pockets: '#ef4444', exw_brittle_fracture: '#ef4444',
   frw_cold_bond: '#ef4444', frw_excess_flash: '#f59e0b', frw_unsuitable: '#ef4444',
@@ -126,7 +126,11 @@ function hashStr(s) {
 function spatterLevel(h) {
   const s = h.torchStyle;
   let lv = { stick: 0.55, fcaw: 0.5, mig: 0.22, ofw: 0.04 }[s] ?? 0;
-  if (h.showSpatter && !['tig', 'paw', 'ebw', 'lbw', 'saw', 'rsw'].includes(s)) lv = Math.max(lv, 1.0);
+  if (s === 'stick' && Number.isFinite(h.spatterBoost)) lv = h.spatterBoost;
+  if (h.showSpatter && !['tig', 'paw', 'ebw', 'lbw', 'saw', 'rsw'].includes(s)) {
+    lv = Math.max(lv, h.fluxType === 'cellulosic' ? 1.45 : 1.0);
+  }
+  if (s === 'tig' && h.tungstenMelting) lv = Math.max(lv, 0.36);
   return lv;
 }
 
@@ -186,11 +190,14 @@ function mesh(geo, mat, parent, x = 0, y = 0, z = 0) {
   return m;
 }
 
-function disposeTree(obj) {
+function disposeTree(obj, keepMat = null) {
+  if (!obj) return;
   obj.traverse((o) => {
     if (o.geometry) o.geometry.dispose();
     if (o.material && o.userData.ownMat) {
-      (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.dispose());
+      (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => {
+        if (m && m !== keepMat) m.dispose();
+      });
     }
   });
 }
@@ -436,12 +443,14 @@ export class WeldScene3D {
     const T = fz?.T ?? this.plateT ?? PLATE_T_DEFAULT;
     this.plateT = T;
     if (this.plateGroup) {
+      this._forgetThermalTree?.(this.plateGroup);
       this.scene.remove(this.plateGroup);
-      disposeTree(this.plateGroup);
+      disposeTree(this.plateGroup, this.thermalMat);
     }
     if (this.ghostGroup) {
+      this._forgetThermalTree?.(this.ghostGroup);
       this.scene.remove(this.ghostGroup);
-      disposeTree(this.ghostGroup);
+      disposeTree(this.ghostGroup, this.thermalMat);
       this.ghostGroup = null;
     }
     if (!this.plateMat) {
@@ -463,7 +472,9 @@ export class WeldScene3D {
       const geo = new THREE.ExtrudeGeometry(shape, { depth: PLATE_L, bevelEnabled: false });
       geo.rotateY(-Math.PI / 2);
       geo.translate(PLATE_L / 2, 0, 0);
-      const m = new THREE.Mesh(geo, avgZ >= 0 ? this.plateMat : this.plateMatRight);
+      const mat = avgZ >= 0 ? this.plateMat : this.plateMatRight;
+      const m = new THREE.Mesh(geo, mat);
+      m.userData.origMat = mat;
       m.castShadow = m.receiveShadow = true;
       m.renderOrder = 1;
       g.add(m);
@@ -519,9 +530,9 @@ export class WeldScene3D {
     this.beadHeatAttr = new THREE.InstancedBufferAttribute(this.beadHeat, 1);
     this.beadHeatAttr.setUsage(THREE.DynamicDrawUsage);
     beadGeo.setAttribute('aHeat', this.beadHeatAttr);
-    const beadMat = new THREE.MeshStandardMaterial({
+    const beadMat = (this.beadMat = new THREE.MeshStandardMaterial({
       color: 0x9aa7b8, metalness: 0.8, roughness: 0.32, clippingPlanes: this.clips, envMapIntensity: 1.1
-    });
+    }));
     beadMat.onBeforeCompile = (sh) => {
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', '#include <common>\nattribute float aHeat;\nvarying float vHeat;')
@@ -545,11 +556,12 @@ export class WeldScene3D {
     s.add(this.bead);
 
     // --- Cüruf kabuğu ---
+    this.slagMat = new THREE.MeshStandardMaterial({
+      color: 0x2e2620, metalness: 0.15, roughness: 0.92, transparent: true, opacity: 0.9, clippingPlanes: this.clips
+    });
     this.slag = new THREE.InstancedMesh(
       new THREE.SphereGeometry(1, 14, 8),
-      new THREE.MeshStandardMaterial({
-        color: 0x2e2620, metalness: 0.15, roughness: 0.92, transparent: true, opacity: 0.9, clippingPlanes: this.clips
-      }),
+      this.slagMat,
       BEAD_N
     );
     this.slag.count = 0;
@@ -557,32 +569,35 @@ export class WeldScene3D {
     s.add(this.slag);
 
     // --- SAW granüler toz yığını ---
+    this.fluxMat = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.05, roughness: 0.95, clippingPlanes: this.clips });
     this.flux = new THREE.InstancedMesh(
       new THREE.IcosahedronGeometry(1, 0),
-      new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.05, roughness: 0.95, clippingPlanes: this.clips }),
+      this.fluxMat,
       FLUX_N
     );
     this.flux.frustumCulled = false;
     this.flux.count = 0;
     this.fluxX = new Float32Array(FLUX_N);
+    this._fluxShade = new Float32Array(FLUX_N);
+    this._fluxTintKey = null;
     {
       const rnd = mulberry32(42);
       const d = new THREE.Object3D();
-      const col = new THREE.Color();
-      const xs = Array.from({ length: FLUX_N }, () => lerp(WELD_X0 + 0.05, WELD_X1 - 0.05, rnd())).sort((a, b) => a - b);
+      const xs = Array.from({ length: FLUX_N }, () => lerp(WELD_X0 + 0.04, WELD_X1 - 0.04, rnd())).sort((a, b) => a - b);
       xs.forEach((x, i) => {
-        const z = (rnd() + rnd() + rnd() - 1.5) * 0.32;
-        const hMax = 0.2 * Math.max(0, 1 - Math.pow(z / 0.5, 2));
-        d.position.set(x, rnd() * hMax + 0.01, z);
+        const z = (rnd() + rnd() + rnd() - 1.5) * 0.36;
+        const hMax = 0.24 * Math.max(0, 1 - Math.pow(z / 0.54, 2));
+        d.position.set(x, rnd() * hMax + 0.012, z);
         d.rotation.set(rnd() * 6, rnd() * 6, rnd() * 6);
-        d.scale.setScalar(0.018 + rnd() * 0.02);
+        d.scale.setScalar(0.020 + rnd() * 0.022);
         d.updateMatrix();
         this.flux.setMatrixAt(i, d.matrix);
-        col.setHSL(0.09 + rnd() * 0.03, 0.25 + rnd() * 0.2, 0.32 + rnd() * 0.22);
-        this.flux.setColorAt(i, col);
+        this._fluxShade[i] = rnd();
         this.fluxX[i] = x;
       });
+      this.flux.instanceMatrix.needsUpdate = true;
     }
+    this._updateSawFluxColors('saw_basic');
     s.add(this.flux);
 
     // --- Erimiş kaynak havuzu + ark parlaması ---
@@ -789,12 +804,75 @@ export class WeldScene3D {
       const arcLen = paw ? 0.15 : 0.09;
       t.tip = arcLen;
       t.tilt = 0.26;
-      mesh(cyl(0.016, 0.016, 0.55, 12), M.tungsten, g, 0, arcLen + 0.05 + 0.275, 0);
-      const tipC = mesh(new THREE.ConeGeometry(0.016, 0.05, 12), M.tungsten, g, 0, arcLen + 0.025, 0);
-      tipC.rotation.x = Math.PI;
-      const ny = arcLen + 0.12;
+      if (paw) {
+        mesh(cyl(0.016, 0.016, 0.55, 12), M.tungsten, g, 0, arcLen + 0.05 + 0.275, 0);
+        const tipC = mesh(new THREE.ConeGeometry(0.016, 0.05, 12), M.tungsten, g, 0, arcLen + 0.025, 0);
+        tipC.rotation.x = Math.PI;
+      } else {
+        // Dinamik 3B Tungsten Elektrot (çap & uç geometrisi DCEN / AC / DCEP seçimine göre canlı değişir!)
+        t.tungstenMat = new THREE.MeshStandardMaterial({
+          color: 0xb4bcc6, metalness: 0.94, roughness: 0.24, emissive: 0xff6a1a, emissiveIntensity: 0
+        });
+        const shaftLen = 0.54;
+        t.tungstenShaft = mesh(cyl(1, 1, shaftLen, 18), t.tungstenMat, g, 0, arcLen + 0.075 + shaftLen / 2, 0);
+        t.tungstenShaft.scale.set(0.014, 1, 0.014);
+
+        // 1) 1.6 mm İnce — Sivri Konik Uç (DCEN ideal)
+        t.tipPointed = new THREE.Group();
+        const pCone = mesh(new THREE.ConeGeometry(0.014, 0.082, 16), t.tungstenMat, t.tipPointed, 0, arcLen + 0.041, 0);
+        pCone.rotation.x = Math.PI;
+        g.add(t.tipPointed);
+
+        // 2) 2.4 mm Orta — Hafif Yuvarlatılmış Uç (AC ideal)
+        t.tipRounded = new THREE.Group();
+        mesh(cyl(0.026, 0.016, 0.058, 18), t.tungstenMat, t.tipRounded, 0, arcLen + 0.049, 0);
+        mesh(new THREE.SphereGeometry(0.016, 16, 12), t.tungstenMat, t.tipRounded, 0, arcLen + 0.018, 0);
+        t.tipRounded.visible = false;
+        g.add(t.tipRounded);
+
+        // 3) 4.0–6.4 mm Kalın — Künt / Topaklanmış Uç (DCEP ideal)
+        t.tipBalled = new THREE.Group();
+        mesh(cyl(0.046, 0.044, 0.048, 20), t.tungstenMat, t.tipBalled, 0, arcLen + 0.060, 0);
+        mesh(new THREE.SphereGeometry(0.052, 18, 14), t.tungstenMat, t.tipBalled, 0, arcLen + 0.044, 0);
+        t.tipBalled.visible = false;
+        g.add(t.tipBalled);
+
+        // DCEP + 1.6 mm ince tungsten uç erimesi akkor parlaması ve damlayan eriyik W damlası
+        t.meltTipGlow = new THREE.Mesh(
+          new THREE.SphereGeometry(0.032, 14, 10),
+          addMat(0xffbb55, 0.92)
+        );
+        t.meltTipGlow.position.set(0, arcLen + 0.014, 0);
+        t.meltTipGlow.visible = false;
+        g.add(t.meltTipGlow);
+
+        t.tungstenDrop = new THREE.Mesh(
+          new THREE.SphereGeometry(0.022, 14, 10),
+          new THREE.MeshBasicMaterial({ color: new THREE.Color(3.6, 2.3, 1.0) })
+        );
+        t.tungstenDrop.position.set(0, arcLen, 0);
+        t.tungstenDrop.visible = false;
+        g.add(t.tungstenDrop);
+
+        // Yan açıdan beslenen ince TIG ilave tel çubuğu
+        t.fillerMat = new THREE.MeshStandardMaterial({ color: 0xd0dae4, metalness: 0.92, roughness: 0.25 });
+        const fillerPivot = (t.fillerPivot = new THREE.Group());
+        fillerPivot.position.set(0.06, 0.024, 0.02);
+        fillerPivot.rotation.set(0, -0.34, 0.22); // +X ekseni plaka üstünden ~27° yukarı öne uzanır
+        const fGeo = cyl(0.010, 0.010, 1.45, 10);
+        fGeo.rotateZ(-Math.PI / 2);
+        fGeo.translate(0.725, 0, 0);
+        t.fillerRod = mesh(fGeo, t.fillerMat, fillerPivot, 0, 0, 0);
+        t.fillerRod.castShadow = false;
+        g.add(fillerPivot);
+      }
+
+      const ny = arcLen + (paw ? 0.12 : 0.17);
       if (paw) mesh(cyl(0.08, 0.042, 0.13), M.copper, g, 0, ny + 0.02, 0);
-      mesh(cyl(0.13, 0.085, 0.32, 28, true), paw ? M.copperDark : M.ceramic, g, 0, ny + 0.16 + (paw ? 0.06 : 0), 0);
+      const tigCeramic = paw
+        ? M.copperDark
+        : new THREE.MeshStandardMaterial({ color: 0xd99b8c, metalness: 0.04, roughness: 0.46, side: THREE.DoubleSide });
+      mesh(cyl(0.135, 0.09, 0.32, 28, true), tigCeramic, g, 0, ny + 0.16 + (paw ? 0.06 : 0), 0);
       mesh(cyl(0.14, 0.135, 0.34, 28), M.black, g, 0, ny + 0.5, 0);
       mesh(cyl(0.06, 0.06, 0.55, 16), M.black, g, 0, ny + 0.92, 0);
       const handle = mesh(cyl(0.075, 0.09, 0.85, 16), M.rubber, g, -0.34, ny + 0.78, 0);
@@ -814,7 +892,8 @@ export class WeldScene3D {
       const stick = 0.16;
       t.tip = arcLen;
       t.tilt = 0.3;
-      mesh(cyl(0.011, 0.011, stick + 0.1, 10), M.wire, g, 0, arcLen + (stick + 0.1) / 2, 0);
+      t.wireMat = new THREE.MeshStandardMaterial({ color: 0xb98a52, metalness: 0.94, roughness: 0.30 });
+      mesh(cyl(0.011, 0.011, stick + 0.1, 10), t.wireMat, g, 0, arcLen + (stick + 0.1) / 2, 0);
       mesh(cyl(0.032, 0.022, 0.1, 16), M.copper, g, 0, arcLen + stick + 0.05, 0);
       const nTop = arcLen + stick - 0.04 + 0.42;
       mesh(cyl(0.12, 0.1, 0.42, 28, true), style === 'fcaw' ? M.steel : M.brass, g, 0, nTop - 0.21, 0);
@@ -833,19 +912,35 @@ export class WeldScene3D {
       const arcLen = 0.06;
       t.tip = arcLen;
       t.tilt = -0.25;
-      const rodGeo = cyl(0.034, 0.034, 1, 14);
+      t.fluxMat = new THREE.MeshStandardMaterial({ color: 0xbcb5a6, metalness: 0.02, roughness: 0.94 });
+      t.idBandMat = new THREE.MeshStandardMaterial({ color: 0x3b82f6, metalness: 0.1, roughness: 0.6 });
+      // İç metalik çekirdek tel (penseden ark ucuna kadar kesintisiz)
+      const coreGeo = cyl(0.015, 0.015, 1, 12);
+      coreGeo.translate(0, 0.5, 0);
+      t.coreRod = mesh(coreGeo, M.tungsten, g, 0, arcLen - 0.008, 0);
+      // Dış flux örtü kaplaması (Bazik / Rutil / Selülozik rengi ve kalınlığı dinamik değişir!)
+      const rodGeo = cyl(1, 1, 1, 18);
       rodGeo.translate(0, 0.5, 0);
-      t.rod = mesh(rodGeo, M.flux, g, 0, arcLen, 0);
-      const coreTip = mesh(cyl(0.016, 0.016, 0.02, 10), M.tungsten, g, 0, arcLen - 0.005, 0);
-      coreTip.castShadow = false;
+      t.rod = mesh(rodGeo, t.fluxMat, g, 0, arcLen + 0.012, 0);
+      t.rod.scale.set(0.042, 0.96, 0.042);
+      t.fluxRadius = 0.042;
+      // Elektrot üst tanımlama halkası
+      t.idBand = mesh(cyl(1.04, 1.04, 0.045, 18), t.idBandMat, g, 0, arcLen + 0.93, 0);
+      t.idBand.scale.set(0.042, 1, 0.042);
+
+      // Açılı elektrot pensesi (bakır çene + izole sap + kırmızı mandal kolu)
       const holder = (t.holder = new THREE.Group());
-      mesh(cyl(0.016, 0.016, 0.1, 10), M.steel, holder, 0, 0.04, 0);
-      mesh(new THREE.BoxGeometry(0.14, 0.09, 0.1), M.copperDark, holder, 0, 0.11, 0);
-      const body = mesh(cyl(0.07, 0.06, 0.62, 16), M.black, holder, 0.22, 0.3, 0);
+      mesh(cyl(0.016, 0.016, 0.11, 10), M.steel, holder, 0, 0.04, 0);
+      mesh(new THREE.BoxGeometry(0.15, 0.095, 0.11), M.copperDark, holder, 0, 0.11, 0);
+      const jawTop = mesh(new THREE.BoxGeometry(0.16, 0.045, 0.085), M.copper, holder, 0.03, 0.165, 0);
+      jawTop.rotation.z = -0.18;
+      const body = mesh(cyl(0.072, 0.062, 0.66, 16), M.black, holder, 0.24, 0.31, 0);
       body.rotation.z = -1.0;
-      mesh(cyl(0.075, 0.075, 0.04, 16), M.red, holder, 0.12, 0.23, 0).rotation.z = -1.0;
+      mesh(cyl(0.078, 0.078, 0.045, 16), M.red, holder, 0.13, 0.24, 0).rotation.z = -1.0;
+      const lever = mesh(new THREE.BoxGeometry(0.32, 0.038, 0.05), M.red, holder, 0.22, 0.42, 0);
+      lever.rotation.z = -0.82;
       g.add(holder);
-      t.rodLen = 1.0;
+      t.rodLen = 1.08;
       t.arcs.push(this._arcCone(g, 0.065, arcLen, 0xffc27a, 0.7), this._arcCone(g, 0.025, arcLen, 0xffffff, 0.85));
     } else if (style === 'saw') {
       t.tip = 0.2;
@@ -855,11 +950,20 @@ export class WeldScene3D {
       mesh(new THREE.BoxGeometry(0.32, 0.36, 0.3), M.steelDark, g, 0, 1.0, 0);
       const spool = mesh(new THREE.TorusGeometry(0.22, 0.06, 10, 28), M.wire, g, -0.32, 1.45, 0);
       spool.rotation.y = Math.PI / 2;
+      // Toz besleme hunisi + içinde seçili Bazik/Rutil tonda görünür kaynak tozu dolumu
       mesh(cyl(0.34, 0.07, 0.48, 24), M.steel, g, 0.38, 1.42, 0);
       mesh(cyl(0.345, 0.345, 0.04, 24), M.steelDark, g, 0.38, 1.67, 0);
+      t.hopperPowderMat = new THREE.MeshStandardMaterial({ color: 0xcfc9bc, metalness: 0.04, roughness: 0.95 });
+      t.hopperPowder = mesh(new THREE.ConeGeometry(0.31, 0.12, 24), t.hopperPowderMat, g, 0.38, 1.71, 0);
       const hose = mesh(cyl(0.04, 0.04, 1.0, 12), M.rubber, g, 0.35, 0.7, 0);
       hose.rotation.z = 0.04;
       mesh(cyl(0.065, 0.05, 0.14, 16), M.steel, g, 0.33, 0.27, 0);
+      // Huni ucundan dökülen granüler kaynak tozu akışı
+      t.fluxStreamMat = new THREE.MeshStandardMaterial({
+        color: 0xcfc9bc, metalness: 0.04, roughness: 0.95, transparent: true, opacity: 0.86
+      });
+      t.fluxStream = mesh(cyl(0.035, 0.12, 0.22, 16), t.fluxStreamMat, g, 0.33, 0.11, 0);
+      t.fluxStream.visible = false;
     } else if (style === 'ofw') {
       t.tilt = 0.62;
       const fl = (t.flame = new THREE.Group());
@@ -1056,20 +1160,14 @@ export class WeldScene3D {
     const look = MATERIAL_LOOK[ev.params.material] || MATERIAL_LOOK.LOW_CARBON_STEEL;
     const leftLook = look.left || look;
     const rightLook = look.right || look;
-    this.plateMat.color.setHex(leftLook.color);
-    this.plateMat.metalness = leftLook.metalness;
-    this.plateMat.roughness = leftLook.roughness;
-    this.plateMat.transparent = false;
-    this.plateMat.opacity = 1;
-    this.plateMat.depthWrite = true;
-    if (this.plateMatRight) {
-      this.plateMatRight.color.setHex(rightLook.color);
-      this.plateMatRight.metalness = rightLook.metalness;
-      this.plateMatRight.roughness = rightLook.roughness;
-      this.plateMatRight.transparent = false;
-      this.plateMatRight.opacity = 1;
-      this.plateMatRight.depthWrite = true;
-    }
+    this._setMatPbr(this.plateMat, {
+      color: leftLook.color, metalness: leftLook.metalness, roughness: leftLook.roughness,
+      transparent: false, opacity: 1, depthWrite: true
+    });
+    this._setMatPbr(this.plateMatRight, {
+      color: rightLook.color, metalness: rightLook.metalness, roughness: rightLook.roughness,
+      transparent: false, opacity: 1, depthWrite: true
+    });
 
     // 3) Torç
     Object.values(this.torches).forEach((t) => { t.group.visible = false; });
@@ -1081,20 +1179,23 @@ export class WeldScene3D {
     }
     this._syncTorchVisibility();
     if (style === 'ofw') this._applyFlame(h.flameType || 'neutral');
+    this._applyTorchConsumables(h);
     if (this.torch.refl) this.torch.refl.visible = false;
     this.chamber.visible = style === 'ebw';
 
     const arcCol = style === 'ofw' && h.flameType === 'reducing' ? 0xffc070 : ARC_COLORS[style] || 0xffd08a;
     this.arcLight.color.setHex(arcCol);
-    this.glowCore.material.color.setHex(arcCol);
-    this.glowHalo.material.color.setHex(arcCol);
+    this._setMatColor(this.glowCore?.material, arcCol);
+    this._setMatColor(this.glowHalo?.material, arcCol);
 
     // 4) Kaynak metali, üst dikiş dalgaları ve yüzey ısı renklenmesi
     const beadHex = parseHex(h.beadColorHex);
-    this.bead.material.color.setHex(beadHex);
-    this.weldBodyMat.color.setHex(mixHex(beadHex, look.color, 0.15));
-    this.weldBodyMat.metalness = Math.min(0.92, Math.max(0.72, look.metalness * 0.94));
-    this.weldBodyMat.roughness = Math.max(0.24, Math.min(0.42, look.roughness * 0.72));
+    this._setMatColor(this.beadMat, beadHex);
+    this._setMatPbr(this.weldBodyMat, {
+      color: mixHex(beadHex, look.color, 0.15),
+      metalness: Math.min(0.92, Math.max(0.72, look.metalness * 0.94)),
+      roughness: Math.max(0.24, Math.min(0.42, look.roughness * 0.72))
+    });
     this.heatU.uHazTint.value.setHex(parseHex(h.hazTintHex, 0xf97316));
     this.heatU.uWidth.value = layout === 'lap' ? Math.max(fz.nw * 1.4, 0.15) : Math.max(fz.cw2 + fz.hazU, 0.22);
     this.heatU.uBeadHalf.value = layout === 'lap' ? 0.0 : fz.cw2;
@@ -1107,6 +1208,7 @@ export class WeldScene3D {
     this.spatter = spatterLevel(h);
     this.smokeLevel = h.showZnFume ? 1 : style === 'stick' || style === 'fcaw' ? 0.35 : style === 'ofw' ? 0.12 : 0;
 
+    this._applySlagStyle(h);
     this._buildWeldBody();
     this._layoutBead();
     if (layout === 'lap') {
@@ -1118,6 +1220,9 @@ export class WeldScene3D {
     this._buildSectionCaps();
     this._drawSection();
     this._syncThermalMaterials();
+    if (wasSS && this.sectionOn && this.preset === 'section') {
+      this.setCameraPreset('section');
+    }
   }
 
   _computeGeometry(ev, layout = this.layout) {
@@ -1341,6 +1446,7 @@ export class WeldScene3D {
 
   _buildWeldBody() {
     if (this.weldBody) {
+      this._thermalSaved?.delete(this.weldBody);
       this.scene.remove(this.weldBody);
       this.weldBody.geometry.dispose();
       this.weldBody = null;
@@ -1362,6 +1468,122 @@ export class WeldScene3D {
     this.weldBody = m;
   }
 
+  _updateSawFluxColors(fluxType = 'saw_basic') {
+    const key = fluxType === 'saw_rutile' ? 'saw_rutile' : 'saw_basic';
+    if (!this.flux || !this._fluxShade || this._fluxTintKey === key) return;
+    this._fluxTintKey = key;
+    const col = new THREE.Color();
+    for (let i = 0; i < FLUX_N; i++) {
+      const r = this._fluxShade[i];
+      if (key === 'saw_rutile') {
+        // Rutil SAW tozu: sıcak altın-bej / açık kahve granüller
+        col.setHSL(0.08 + r * 0.025, 0.36 + r * 0.16, 0.42 + r * 0.18);
+      } else {
+        // Bazik SAW tozu: serin mineral krem-gri granüller
+        col.setHSL(0.11 + r * 0.02, 0.10 + r * 0.08, 0.48 + r * 0.16);
+      }
+      this.flux.setColorAt(i, col);
+    }
+    if (this.flux.instanceColor) this.flux.instanceColor.needsUpdate = true;
+  }
+
+  _applyTorchConsumables(h) {
+    const t = this.torch;
+    if (!t || !h) return;
+
+    // 1) SMAW — Seçili örtü (flux) tipine göre dış örtü rengi, dokusu ve çapı
+    if (this.style === 'stick' && t.fluxMat) {
+      const ft = h.fluxType || 'basic';
+      if (ft === 'cellulosic') {
+        this._setMatPbr(t.fluxMat, { color: 0x6f3628, roughness: 0.90, metalness: 0.03 });
+        this._setMatColor(t.idBandMat, 0xdc2626);
+        t.fluxRadius = 0.033;
+      } else if (ft === 'rutile') {
+        this._setMatPbr(t.fluxMat, { color: 0xd6d1c6, roughness: 0.70, metalness: 0.04 });
+        this._setMatColor(t.idBandMat, 0xf59e0b);
+        t.fluxRadius = 0.038;
+      } else {
+        // Bazik (E7018): mat krem-gri, daha kalın kaplama
+        this._setMatPbr(t.fluxMat, { color: 0xbcb5a6, roughness: 0.95, metalness: 0.02 });
+        this._setMatColor(t.idBandMat, 0x3b82f6);
+        t.fluxRadius = 0.044;
+      }
+      if (t.rod) t.rod.scale.set(t.fluxRadius, Math.max(0.2, (t.rodLen || 1.08) - 0.10), t.fluxRadius);
+      if (t.idBand) t.idBand.scale.set(t.fluxRadius, 1, t.fluxRadius);
+    }
+
+    // 2) TIG — Kutuplama ve kullanıcı seçimine göre 3B tungsten çapı, uç geometrisi, erime ve ilave tel rengi
+    if (this.style === 'tig' && t.tungstenShaft) {
+      const eff = h.tungstenEffectiveId || 'W_16';
+      const isThick = eff === 'W_40';
+      const isMid = eff === 'W_24';
+      const rShaft = isThick ? 0.046 : isMid ? 0.026 : 0.014;
+      t.tungstenShaft.scale.set(rShaft, 1, rShaft);
+      if (t.tipPointed) t.tipPointed.visible = !isMid && !isThick;
+      if (t.tipRounded) t.tipRounded.visible = isMid;
+      if (t.tipBalled) t.tipBalled.visible = isThick;
+
+      if (h.tungstenMelting) {
+        this._setMatEmissive(t.tungstenMat, 0xff6b1a, 1.35);
+        if (t.meltTipGlow) t.meltTipGlow.visible = true;
+        if (t.tungstenDrop) {
+          t.tungstenDrop.visible = true;
+          t.tungstenDrop.position.set(0, t.tip - 0.004, 0);
+        }
+      } else if (h.tungstenOverheated) {
+        this._setMatEmissive(t.tungstenMat, 0xff4500, 0.55);
+        if (t.meltTipGlow) t.meltTipGlow.visible = false;
+        if (t.tungstenDrop) t.tungstenDrop.visible = false;
+      } else {
+        this._setMatEmissive(t.tungstenMat, 0xff6a1a, 0);
+        if (t.meltTipGlow) t.meltTipGlow.visible = false;
+        if (t.tungstenDrop) t.tungstenDrop.visible = false;
+      }
+
+      if (t.fillerMat && h.wireColorHex) {
+        this._setMatColor(t.fillerMat, parseHex(h.wireColorHex, 0xd0dae4));
+      }
+      if (t.fillerPivot) {
+        t.fillerPivot.visible = h.showFillerRod !== false;
+      }
+    }
+
+    // 3) MIG / FCAW — İlave tel rengi
+    if ((this.style === 'mig' || this.style === 'fcaw') && t.wireMat && h.wireColorHex) {
+      this._setMatColor(t.wireMat, parseHex(h.wireColorHex, 0xb98a52));
+    }
+
+    // 4) SAW — Granüler toz ve huni dolum rengi (Bazik vs Rutil)
+    if (this.style === 'saw') {
+      const fType = h.fluxType === 'saw_rutile' ? 'saw_rutile' : 'saw_basic';
+      this._updateSawFluxColors(fType);
+      const powHex = parseHex(h.powderColorHex, fType === 'saw_rutile' ? 0xcca774 : 0xcfc9bc);
+      this._setMatColor(t.hopperPowderMat, powHex);
+      this._setMatColor(t.fluxStreamMat, powHex);
+    }
+  }
+
+  _applySlagStyle(h) {
+    if (!this.slagMat || !h) return;
+    const st = h.slagStyle || 'basic';
+    if (st === 'basic') {
+      // Bazik (E7018): kalın, koyu mat koruyucu cüruf
+      this._setMatPbr(this.slagMat, { color: 0x1e1916, metalness: 0.06, roughness: 0.96, opacity: 0.96, transparent: true });
+    } else if (st === 'rutile') {
+      // Rutil (E6013): orta kalınlıkta pürüzsüz, yarı parlak camsı cüruf
+      this._setMatPbr(this.slagMat, { color: 0x3f352e, metalness: 0.28, roughness: 0.34, opacity: 0.88, transparent: true });
+    } else if (st === 'cellulosic') {
+      // Selülozik (E6010): çok ince ve seyrek/parçalı cüruf
+      this._setMatPbr(this.slagMat, { color: 0x523f32, metalness: 0.12, roughness: 0.78, opacity: 0.58, transparent: true });
+    } else if (st === 'saw_rutile') {
+      this._setMatPbr(this.slagMat, { color: 0x3b2d22, metalness: 0.24, roughness: 0.36, opacity: 0.90, transparent: true });
+    } else if (st === 'saw_basic') {
+      this._setMatPbr(this.slagMat, { color: 0x221f1c, metalness: 0.10, roughness: 0.78, opacity: 0.92, transparent: true });
+    } else {
+      this._setMatPbr(this.slagMat, { color: 0x2e2620, metalness: 0.15, roughness: 0.88, opacity: 0.90, transparent: true });
+    }
+  }
+
   _layoutBead() {
     const fz = this.fz;
     const d = new THREE.Object3D();
@@ -1370,6 +1592,8 @@ export class WeldScene3D {
     const seg = (xEnd - xStart) / (BEAD_N - 1);
     const bw = this.layout === 'lap' ? 0.01 : fz.cw2 * 0.94;
     const bh = this.layout === 'lap' ? 0.01 : Math.max(fz.crownH * 0.92, 0.014);
+    const slagSt = this.hints?.slagStyle || 'basic';
+    const slagRnd = mulberry32(1337);
     for (let i = 0; i < BEAD_N; i++) {
       const x = lerp(xStart, xEnd, i / (BEAD_N - 1));
       const rip = 1 + 0.045 * Math.sin(i * 1.65);
@@ -1378,8 +1602,28 @@ export class WeldScene3D {
       d.scale.set(seg * 1.75, bh * rip, bw * (1 + 0.025 * Math.sin(i * 0.9)));
       d.updateMatrix();
       this.bead.setMatrixAt(i, d.matrix);
-      d.position.set(x, bh * 0.18, 0);
-      d.scale.set(seg * 1.85, bh * rip * 1.12 + 0.004, bw * 1.05);
+
+      // Örtü tipine göre 3B cüruf kabuğu kalınlık, genişlik ve süreklilik profili
+      if (slagSt === 'cellulosic') {
+        const keep = slagRnd() > 0.48;
+        if (!keep) {
+          d.position.set(x, -10, 0);
+          d.scale.set(0.0001, 0.0001, 0.0001);
+        } else {
+          d.position.set(x, bh * 0.16, (slagRnd() - 0.5) * bw * 0.25);
+          d.scale.set(seg * 1.15, bh * 0.62 + 0.002, bw * 0.82);
+        }
+      } else if (slagSt === 'basic') {
+        const lump = 1 + 0.10 * Math.sin(i * 0.95);
+        d.position.set(x, bh * 0.24, 0);
+        d.scale.set(seg * 1.95, bh * rip * 1.38 * lump + 0.009, bw * 1.16);
+      } else if (slagSt === 'rutile') {
+        d.position.set(x, bh * 0.19, 0);
+        d.scale.set(seg * 1.85, bh * 1.08 + 0.004, bw * 1.05);
+      } else {
+        d.position.set(x, bh * 0.18, 0);
+        d.scale.set(seg * 1.85, bh * rip * 1.12 + 0.004, bw * 1.05);
+      }
       d.updateMatrix();
       this.slag.setMatrixAt(i, d.matrix);
     }
@@ -1408,18 +1652,47 @@ export class WeldScene3D {
     this.torchParkAnim = null;
     this.fluxRemoveAt = -1;
     this.reachX = WELD_X0 - 0.05;
-    this.spotMarks.forEach((m) => { m.visible = false; m.userData.heat = 0; m.userData.disc.material.emissiveIntensity = 0; });
+    this.spotMarks.forEach((m) => {
+      m.visible = false;
+      m.userData.heat = 0;
+      const dm = m.userData.disc?.material;
+      if (dm && 'emissiveIntensity' in dm) dm.emissiveIntensity = 0;
+    });
     this._setArcVisible(false);
     const startX = this.layout === 'lap' ? CUT_X - 2 * RSW_PITCH : WELD_X0;
     this._setTorchX(startX);
     if (this.torch?.upper) this.torch.upper.position.y = RSW_OPEN;
     if (this.torch?.rod) {
-      this.torch.rodLen = 1.0;
-      this.torch.rod.scale.y = 1.0;
-      this.torch.holder.position.y = this.torch.tip + 1.0;
+      const r = this.torch.fluxRadius || 0.042;
+      this.torch.rodLen = 1.08;
+      this.torch.rod.scale.set(r, 0.98, r);
+      if (this.torch.coreRod) this.torch.coreRod.scale.y = 1.16;
+      if (this.torch.idBand) {
+        this.torch.idBand.scale.set(r, 1, r);
+        this.torch.idBand.position.y = this.torch.tip + 0.95;
+      }
+      this.torch.holder.position.y = this.torch.tip + this.torch.rodLen;
       this.torch.group.rotation.z = this.torch.tilt;
     }
+    if (this.torch?.fillerRod) {
+      this.torch.fillerRod.position.x = 0;
+    }
+    if (this.torch?.fluxStream) {
+      this.torch.fluxStream.visible = false;
+    }
+    if (this.style === 'saw') {
+      // SAW başlangıçta huni önünde hazır küçük bir granüler toz tepeciği görünsün
+      let lo = 0;
+      let hi = FLUX_N;
+      const lim = WELD_X0 + 0.65;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (this.fluxX[mid] < lim) lo = mid + 1; else hi = mid;
+      }
+      this.flux.count = lo;
+    }
     if (this.torch?.nugget) this.torch.nugget.visible = false;
+    this._applyTorchConsumables(this.hints);
     this._updateWeldReach();
   }
 
@@ -1452,6 +1725,15 @@ export class WeldScene3D {
       if (t.keyhole) t.keyhole.visible = on && !!this.hints?.showKeyhole;
       if (t.flame) t.flame.visible = true;
       if (t.refl) t.refl.visible = on && !!this.hints?.showLaserReflection;
+      if (t.fluxStream) t.fluxStream.visible = on && this.style === 'saw';
+      if (!on && this.style === 'tig') {
+        const melting = Boolean(this.hints?.tungstenMelting);
+        if (t.meltTipGlow) t.meltTipGlow.visible = melting;
+        if (t.tungstenDrop) {
+          t.tungstenDrop.visible = melting;
+          t.tungstenDrop.position.set(0, t.tip - 0.004, 0);
+        }
+      }
     }
     this.pool.visible = on && this.layout !== 'lap';
     this.glowCore.visible = this.glowHalo.visible = on;
@@ -1792,6 +2074,32 @@ export class WeldScene3D {
           fl.rotation.x = (rng() - 0.5) * 0.8;
           fl.renderOrder = 7;
           wg.add(fl);
+          if (i === 0) this._defectAnchors[d.code] = [z, y];
+        }
+      } else if (d.code === 'tungsten_inclusion') {
+        // Kesitte parlak gri-beyaz yüksek yoğunluklu tungsten kalıntısı noktaları
+        const n = crit ? 8 : 5;
+        const radBase = clamp(T * 0.036, 0.011, 0.026);
+        for (let i = 0; i < n; i++) {
+          const [z, y] = sampleFZ(0.14, 0.72, 0.62);
+          const r = radBase * (0.65 + rng() * 0.65);
+          const speck = own(new THREE.Mesh(
+            new THREE.OctahedronGeometry(r, 1),
+            new THREE.MeshStandardMaterial({
+              color: 0xf1f5f9, emissive: 0xcbd5e1, emissiveIntensity: 0.6, metalness: 0.96, roughness: 0.16
+            })
+          ));
+          speck.scale.set(0.45, 1.0, 1.15);
+          speck.position.set(CUT_X + 0.0115, y, z);
+          speck.renderOrder = 8;
+          const halo = own(new THREE.Mesh(
+            new THREE.TorusGeometry(r * 1.18, Math.max(0.0022, r * 0.2), 8, 18),
+            new THREE.MeshBasicMaterial({ color: 0xf8fafc, toneMapped: false })
+          ));
+          halo.rotation.y = Math.PI / 2;
+          halo.position.set(CUT_X + 0.0128, y, z);
+          halo.renderOrder = 9;
+          wg.add(speck, halo);
           if (i === 0) this._defectAnchors[d.code] = [z, y];
         }
       } else if (d.code === 'haz_softening') {
@@ -2279,10 +2587,44 @@ export class WeldScene3D {
     }
     if (t.refl) t.refl.visible = !!h.showLaserReflection;
     if (t.rod) {
-      t.rodLen = 1.0 - 0.55 * p;
-      t.rod.scale.y = t.rodLen;
+      const r = t.fluxRadius || 0.042;
+      t.rodLen = 1.08 - 0.60 * p;
+      const coatLen = Math.max(0.20, t.rodLen - 0.10);
+      t.rod.scale.set(r, coatLen, r);
+      if (t.coreRod) t.coreRod.scale.y = t.rodLen + 0.08;
+      if (t.idBand) t.idBand.position.y = t.tip + Math.max(0.16, coatLen - 0.03);
       t.holder.position.y = t.tip + t.rodLen;
       t.group.rotation.z = -(0.2 + 0.22 * p) + Math.sin(this.time * 9) * 0.015;
+    }
+    if (this.style === 'tig') {
+      // Yan açıdan beslenen ilave telin hafif ileri-geri (dabbing) besleme hareketi
+      if (t.fillerRod) {
+        t.fillerRod.position.x = 0.035 * (0.5 + 0.5 * Math.sin(this.time * 10));
+      }
+      // DCEP + 1.6 mm ince tungsten: uç parlak beyaz-turuncu akkorlaşır ve eriyip havuza damlar!
+      if (h.tungstenMelting) {
+        const pulse = 3.2 + Math.sin(this.time * 28) * 1.1 + Math.random() * 1.2;
+        this._setMatEmissive(t.tungstenMat, 0xffaa33, pulse);
+        if (t.meltTipGlow) {
+          t.meltTipGlow.visible = true;
+          t.meltTipGlow.scale.setScalar(0.9 + Math.random() * 0.45);
+        }
+        if (t.tungstenDrop) {
+          t.tungstenDrop.visible = true;
+          const dropPhase = (this.time * 2.8) % 1;
+          t.tungstenDrop.position.set(0, lerp(t.tip, 0.008, dropPhase * dropPhase), 0);
+          t.tungstenDrop.scale.setScalar(dropPhase > 0.88 ? 1.35 : 0.92);
+        }
+      } else if (h.tungstenOverheated) {
+        this._setMatEmissive(t.tungstenMat, 0xff5a1a, 1.4 + Math.random() * 0.5);
+        if (t.meltTipGlow) t.meltTipGlow.visible = false;
+        if (t.tungstenDrop) t.tungstenDrop.visible = false;
+      } else {
+        this._setMatEmissive(t.tungstenMat, 0xff6a1a, 0.45);
+      }
+    }
+    if (t.fluxStream) {
+      t.fluxStream.visible = this.style === 'saw';
     }
     if (t.flame) {
       const fp = t.flameP;
@@ -2520,7 +2862,8 @@ export class WeldScene3D {
       if (!this.weld || this.weld.rsw) {
         if (!(this.weld && u.heat >= 0.99)) u.heat = Math.max(0, u.heat - dt / (this.coolTime * 1.2));
       }
-      u.disc.material.emissiveIntensity = u.heat * u.heat * 3.5;
+      const dm = u.disc?.material;
+      if (dm && 'emissiveIntensity' in dm) dm.emissiveIntensity = u.heat * u.heat * 3.5;
     }
     if (this.fluxRemoveAt > 0 && this.time >= this.fluxRemoveAt) {
       this.flux.count = Math.max(0, this.flux.count - Math.ceil(FLUX_N * dt * 1.2));
@@ -2868,10 +3211,58 @@ export class WeldScene3D {
       : 0.99;
   }
 
+  // -------------------------------------------------------------------------
+  // Güvenli PBR Materyal Yardımcıları (Termal IR ShaderMaterial çakışma koruması)
+  // -------------------------------------------------------------------------
+  _setMatColor(mat, hex) {
+    if (!mat || mat === this.thermalMat) return;
+    if (mat.color && typeof mat.color.setHex === 'function') mat.color.setHex(hex);
+  }
+
+  _setMatEmissive(mat, hex, intensity) {
+    if (!mat || mat === this.thermalMat) return;
+    if (hex != null && mat.emissive && typeof mat.emissive.setHex === 'function') mat.emissive.setHex(hex);
+    if (intensity != null && 'emissiveIntensity' in mat) mat.emissiveIntensity = intensity;
+  }
+
+  _setMatPbr(mat, props = {}) {
+    if (!mat || mat === this.thermalMat) return;
+    if (props.color != null && mat.color && typeof mat.color.setHex === 'function') mat.color.setHex(props.color);
+    if (props.emissive != null && mat.emissive && typeof mat.emissive.setHex === 'function') mat.emissive.setHex(props.emissive);
+    if (props.emissiveIntensity != null && 'emissiveIntensity' in mat) mat.emissiveIntensity = props.emissiveIntensity;
+    if (props.metalness != null && 'metalness' in mat) mat.metalness = props.metalness;
+    if (props.roughness != null && 'roughness' in mat) mat.roughness = props.roughness;
+    if (props.opacity != null && 'opacity' in mat) mat.opacity = props.opacity;
+    if (props.transparent != null && 'transparent' in mat) mat.transparent = props.transparent;
+    if (props.depthWrite != null && 'depthWrite' in mat) mat.depthWrite = props.depthWrite;
+  }
+
+  _forgetThermalTree(obj) {
+    if (!obj || !this._thermalSaved) return;
+    obj.traverse((o) => {
+      if (o.isMesh) this._thermalSaved.delete(o);
+    });
+  }
+
+  _isAttachedToScene(obj) {
+    let cur = obj;
+    while (cur) {
+      if (cur === this.scene) return true;
+      cur = cur.parent;
+    }
+    return false;
+  }
+
   _syncThermalMaterials() {
     if (!this._thermalOn) return;
+    // Sahne dışına çıkarılmış / imha edilmiş eski mesh kayıtlarını temizle
+    for (const meshObj of Array.from(this._thermalSaved.keys())) {
+      if (!meshObj || !this._isAttachedToScene(meshObj)) {
+        this._thermalSaved.delete(meshObj);
+      }
+    }
     for (const m of this._collectThermalMeshes()) {
-      if (m.material !== this.thermalMat) {
+      if (m && m.material && m.material !== this.thermalMat) {
         if (!this._thermalSaved.has(m)) this._thermalSaved.set(m, m.material);
         m.material = this.thermalMat;
       }
@@ -2890,9 +3281,23 @@ export class WeldScene3D {
       if (this.scene.fog) this.scene.fog.color.setHex(0x060412);
     } else {
       for (const [meshObj, origMat] of this._thermalSaved.entries()) {
-        if (meshObj && origMat) meshObj.material = origMat;
+        if (meshObj && origMat && origMat !== this.thermalMat) {
+          meshObj.material = origMat;
+          origMat.needsUpdate = true;
+        }
       }
       this._thermalSaved.clear();
+      // Kalıcı temel mesh'lerde PBR materyallerinin eksiksiz geri döndüğünü garanti et
+      if (this.bead && this.beadMat && this.bead.material === this.thermalMat) this.bead.material = this.beadMat;
+      if (this.slag && this.slagMat && this.slag.material === this.thermalMat) this.slag.material = this.slagMat;
+      if (this.weldBody && this.weldBodyMat && this.weldBody.material === this.thermalMat) this.weldBody.material = this.weldBodyMat;
+      if (this.plateGroup && this.plateMat) {
+        this.plateGroup.traverse((o) => {
+          if (o.isMesh && o.material === this.thermalMat) {
+            o.material = o.userData.origMat || this.plateMat;
+          }
+        });
+      }
       if (this.heatPlane) this.heatPlane.visible = !this.isSolidState;
       this.scene.background.setHex(0x0a0e14);
       if (this.scene.fog) this.scene.fog.color.setHex(0x0a0e14);

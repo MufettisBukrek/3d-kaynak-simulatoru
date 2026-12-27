@@ -106,6 +106,21 @@ export function buildNdtIndications(evalResult) {
         depthMm: thickness * 0.84, // Kök bölgesinde
         echoAmp: 82
       });
+    } else if (code === 'tungsten_inclusion') {
+      const n = 4;
+      for (let i = 0; i < n; i++) {
+        const xMm = 20 + i * 20 + (rnd() - 0.5) * 8;
+        items.push({
+          type: 'tungsten',
+          code,
+          title: d.title,
+          xMm: clamp(xMm, 12, 88),
+          spanMm: 5.5,
+          yOffsetNorm: (rnd() - 0.5) * 0.34,
+          depthMm: thickness * (0.28 + rnd() * 0.36),
+          echoAmp: 79
+        });
+      }
     } else if (code === 'slag' || code === 'oxide_defect' || code === 'exw_imc_pockets') {
       const n = 2;
       for (let i = 0; i < n; i++) {
@@ -264,6 +279,19 @@ function drawRadiograph(canvas, evalResult, indications, probeMm) {
       const x1 = xOf(ind.xEnd);
       ctx.fillStyle = 'rgba(6, 9, 13, 0.90)';
       ctx.fillRect(x0, midY - 2.3 * dpr, x1 - x0, 4.6 * dpr);
+    } else if (ind.type === 'tungsten') {
+      // Tungsten yüksek yoğunluklu (radyopak) olduğundan negatif RT filminde PARLAK BEYAZ nokta olarak görünür!
+      const cx = xOf(ind.xMm);
+      const count = 3;
+      for (let k = 0; k < count; k++) {
+        const tx = cx + (rnd() - 0.5) * 10 * dpr;
+        const ty = y + (rnd() - 0.5) * beadHalfH * 0.45;
+        const tr = (1.8 + rnd() * 2.0) * dpr;
+        ctx.fillStyle = 'rgba(246, 251, 255, 0.96)';
+        ctx.beginPath();
+        ctx.arc(tx, ty, tr, 0, Math.PI * 2);
+        ctx.fill();
+      }
     } else if (ind.type === 'slag') {
       const cx = xOf(ind.xMm);
       const rx = (ind.spanMm / 100) * filmW * 0.55;

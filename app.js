@@ -2,7 +2,11 @@
  * app.js — Uygulama & Sınav Vaka Kontrolcüsü (Aşama 2)
  * DOM (index.html) ↔ data.js (evaluateWeld, EXAM_CASES) ↔ charts.js ↔ scene3d.js
  */
-import { METHODS, MATERIALS, POLARITIES, SHIELDING, evaluateWeld, EXAM_CASES, DETECTIVE_CASES } from './data.js';
+import {
+  METHODS, MATERIALS, POLARITIES, SHIELDING, CONSUMABLES, TUNGSTEN_ELECTRODES,
+  getConsumablesForMethod, getDefaultConsumable, resolveTungsten,
+  evaluateWeld, EXAM_CASES, DETECTIVE_CASES
+} from './data.js';
 import { drawHardnessChart } from './charts.js';
 import { WeldScene3D } from './scene3d.js';
 import { WeldingAudioEngine } from './audio.js';
@@ -85,6 +89,13 @@ const els = {
   groupShielding: $('group-shielding'),
   selShielding: $('select-shielding'),
   shieldingHint: $('shielding-hint'),
+  groupConsumable: $('group-consumable'),
+  labelConsumable: $('label-consumable'),
+  selConsumable: $('select-consumable'),
+  consumableHint: $('consumable-hint'),
+  groupTungsten: $('group-tungsten'),
+  selTungsten: $('select-tungsten'),
+  tungstenHint: $('tungsten-hint'),
   groupCurrent: $('group-slider-current'),
   labelCurrent: $('label-current'),
   slCurrent: $('slider-current'),
@@ -269,6 +280,12 @@ function populateStaticSelects() {
 
   els.selMaterial.innerHTML = '';
   Object.values(MATERIALS).forEach((m) => els.selMaterial.appendChild(option(m.id, m.name)));
+
+  if (els.selTungsten) {
+    els.selTungsten.innerHTML = '';
+    Object.values(TUNGSTEN_ELECTRODES).forEach((w) => els.selTungsten.appendChild(option(w.id, w.name)));
+    els.selTungsten.value = 'AUTO';
+  }
   if (els.examCountPill) els.examCountPill.textContent = String(EXAM_CASES.length);
   if (els.detectiveCountPill) els.detectiveCountPill.textContent = String(DETECTIVE_CASES.length);
   els.selectCaseFill = () => {
@@ -308,6 +325,56 @@ function rebuildMethodDependentSelects(method) {
   );
 }
 
+const CONSUMABLE_LABELS = {
+  SMAW: 'Örtülü Elektrot / Örtü (Flux) Tipi',
+  SAW: 'Kaynak Tozu (Flaks) Tipi',
+  TIG: 'İlave Tel / Dolgu Metali',
+  MIG_MAG: 'Sürekli Kaynak Teli (Dolgu)',
+  FCAW: 'Özlü Tel / Dolgu Metali'
+};
+
+function rebuildConsumableSelect(methodId, materialId, shieldingId, { resetToDefault = false } = {}) {
+  const m = METHODS[methodId] || METHODS.SMAW;
+  const isSS = Boolean(m.solidState);
+  const list = isSS ? [] : getConsumablesForMethod(methodId);
+  const showCons = list.length > 0;
+  const showTung = !isSS && methodId === 'TIG';
+
+  els.groupConsumable?.classList.toggle('hidden', !showCons);
+  els.groupTungsten?.classList.toggle('hidden', !showTung);
+  if (els.labelConsumable) {
+    els.labelConsumable.textContent = CONSUMABLE_LABELS[methodId] || 'Elektrot / Örtü / Dolgu';
+  }
+  if (!showCons || !els.selConsumable) return;
+
+  const prev = els.selConsumable.value;
+  const validIds = list.map((c) => c.id);
+  els.selConsumable.innerHTML = '';
+
+  if (methodId === 'MIG_MAG' || methodId === 'TIG' || methodId === 'FCAW') {
+    const okGrp = document.createElement('optgroup');
+    okGrp.label = 'Bu malzeme için uygun';
+    const otherGrp = document.createElement('optgroup');
+    otherGrp.label = 'Diğer dolgu telleri (uyumsuzluk denemesi)';
+    list.forEach((item) => {
+      const ok = Array.isArray(item.compatibleMaterials) && item.compatibleMaterials.includes(materialId);
+      (ok ? okGrp : otherGrp).appendChild(option(item.id, item.name));
+    });
+    if (okGrp.children.length) els.selConsumable.appendChild(okGrp);
+    if (otherGrp.children.length) els.selConsumable.appendChild(otherGrp);
+  } else {
+    list.forEach((item) => els.selConsumable.appendChild(option(item.id, item.name)));
+  }
+
+  if (!resetToDefault && prev && validIds.includes(prev)) {
+    els.selConsumable.value = prev;
+  } else {
+    const defId = getDefaultConsumable(methodId, materialId, shieldingId);
+    if (defId && validIds.includes(defId)) els.selConsumable.value = defId;
+    else if (validIds.length) els.selConsumable.value = validIds[0];
+  }
+}
+
 function setSliderRange(slider, range, value) {
   slider.min = range.min;
   slider.max = range.max;
@@ -338,6 +405,12 @@ function applyMethod(methodId, { resetDefaults }) {
   const shOk = (m.allowedShielding || []).includes(els.selShielding.value);
   if (shouldResetValues || !polOk) els.selPolarity.value = m.defaultPolarity || (m.allowedPolarities || ['DCEN'])[0] || 'DCEN';
   if (shouldResetValues || !shOk) els.selShielding.value = m.defaultShielding || (m.allowedShielding || ['ARGON'])[0];
+
+  const activeMat = state.mode === 'exam' ? currentCase().material : els.selMaterial.value;
+  rebuildConsumableSelect(m.id, activeMat, els.selShielding.value, { resetToDefault: shouldResetValues });
+  if (els.selTungsten && (shouldResetValues || !TUNGSTEN_ELECTRODES[els.selTungsten.value])) {
+    els.selTungsten.value = 'AUTO';
+  }
 
   // Dinamik sağ panel: Katı hal modunda kutuplama/gaz gizlenir, kaydırıcı etiketleri uyarlanır
   els.groupPolarity?.classList.toggle('hidden', isSS);
@@ -376,11 +449,25 @@ function refreshPolarityField(m) {
 
 function applyParamsToForm(p) {
   if (!p) return;
+  if (p.material) els.selMaterial.value = p.material;
   els.selMethod.value = p.method;
   applyMethod(p.method, { resetDefaults: false });
   if (p.material) els.selMaterial.value = p.material;
   if (p.polarity && POLARITIES[p.polarity]) els.selPolarity.value = p.polarity;
   if (p.shielding && SHIELDING[p.shielding]) els.selShielding.value = p.shielding;
+  rebuildConsumableSelect(p.method, els.selMaterial.value, els.selShielding.value, { resetToDefault: true });
+  if (els.selConsumable) {
+    const validIds = getConsumablesForMethod(p.method).map((c) => c.id);
+    if (p.consumable && validIds.includes(p.consumable)) {
+      els.selConsumable.value = p.consumable;
+    } else {
+      const defC = getDefaultConsumable(p.method, els.selMaterial.value, els.selShielding.value);
+      if (defC && validIds.includes(defC)) els.selConsumable.value = defC;
+    }
+  }
+  if (els.selTungsten) {
+    els.selTungsten.value = p.tungsten && TUNGSTEN_ELECTRODES[p.tungsten] ? p.tungsten : 'AUTO';
+  }
   const m = METHODS[p.method] || METHODS.SMAW;
   const pRange = m.preheatRange || DEFAULT_PREHEAT_RANGE;
   setSliderRange(els.slCurrent, m.currentRange, p.current ?? m.currentRange.default);
@@ -411,11 +498,14 @@ function readParams() {
   }
   const c = state.mode === 'exam' ? currentCase() : null;
   const method = els.selMethod.value;
+  const hasCons = !METHODS[method]?.solidState && getConsumablesForMethod(method).length > 0;
   return {
     method,
     material: c ? c.material : els.selMaterial.value,
     polarity: els.selPolarity.value,
     shielding: els.selShielding.value,
+    consumable: hasCons && els.selConsumable?.value ? els.selConsumable.value : null,
+    tungsten: method === 'TIG' ? (els.selTungsten?.value || 'AUTO') : null,
     current: Number(els.slCurrent.value),
     speed: Number(els.slSpeed.value),
     preheat: Number(els.slPreheat.value),
@@ -471,6 +561,51 @@ function renderHints(p) {
   if (sh) {
     const ok = (m?.allowedShielding || []).includes(sh.id);
     els.shieldingHint.textContent = `${firstSentence(sh.description)}${ok ? '' : ' ⚠ Bu yöntem için tipik değil.'}`;
+  }
+  if (els.consumableHint) {
+    els.consumableHint.classList.remove('warn', 'danger');
+    const cons = p.consumable ? CONSUMABLES[p.consumable] : null;
+    if (cons) {
+      let note = firstSentence(cons.description);
+      if (cons.kind === 'filler_wire' && Array.isArray(cons.compatibleMaterials) && !cons.compatibleMaterials.includes(p.material)) {
+        note += ' ⚠ Seçili ana malzeme ile uyumsuz dolgu!';
+        els.consumableHint.classList.add('danger');
+      } else if (cons.id === 'E6010_CELLULOSIC' && p.material === 'HIGH_CE_STEEL') {
+        note += ' ⚠ Yüksek H₂ — soğuk çatlak riski!';
+        els.consumableHint.classList.add('danger');
+      } else if (cons.id === 'E6013_RUTILE' && p.material === 'HIGH_CE_STEEL') {
+        note += ' ⚠ Yüksek C_eş çelikte Bazik (E7018) önerilir.';
+        els.consumableHint.classList.add('warn');
+      }
+      els.consumableHint.textContent = note;
+    } else {
+      els.consumableHint.textContent = '';
+    }
+  }
+  if (els.tungstenHint) {
+    els.tungstenHint.classList.remove('warn', 'danger');
+    if (p.method === 'TIG') {
+      const w = resolveTungsten(p.tungsten || 'AUTO', p.polarity);
+      if (w.isAuto) {
+        els.tungstenHint.textContent = `Otomatik → ${p.polarity} için ${w.shortName} aktif.`;
+      } else if (p.polarity === 'DCEP' && w.effectiveId === 'W_16') {
+        els.tungstenHint.textContent = '⛔ DCEP (~%70 ısı uçta) + 1,6 mm ince tungsten: Uç erimesi ve havuzda tungsten kalıntısı oluşur!';
+        els.tungstenHint.classList.add('danger');
+      } else if (p.polarity === 'DCEP' && w.effectiveId === 'W_24') {
+        els.tungstenHint.textContent = '⚠ DCEP için 4,0–6,4 mm kalın künt tungsten önerilir; 2,4 mm aşırı ısınabilir.';
+        els.tungstenHint.classList.add('warn');
+      } else if (p.polarity === 'DCEN' && w.effectiveId === 'W_40') {
+        els.tungstenHint.textContent = '⚠ DCEN için 1,6 mm ince sivri tungsten idealdir; 4,0–6,4 mm künt uç arkı dağıtır.';
+        els.tungstenHint.classList.add('warn');
+      } else if (p.polarity === 'AC' && w.effectiveId === 'W_16') {
+        els.tungstenHint.textContent = '⚠ AC-TIG için 2,4 mm orta çap + yuvarlatılmış uç idealdir.';
+        els.tungstenHint.classList.add('warn');
+      } else {
+        els.tungstenHint.textContent = firstSentence(TUNGSTEN_ELECTRODES[w.effectiveId]?.description || '');
+      }
+    } else {
+      els.tungstenHint.textContent = '';
+    }
   }
 }
 
@@ -585,6 +720,14 @@ function renderAnalysis(ev) {
     }
     if (ev.dilutionPct != null) {
       html += `<li>Seyrelme (Schaeffler–Bystram): <strong>%${fmt(ev.dilutionPct, 1)}</strong> — ${esc(ev.schaefflerZone || '')}</li>`;
+    }
+    if (ev.consumableInfo) {
+      html += `<li>Sarf Malzeme: <strong>${esc(ev.consumableInfo.name)}</strong></li>`;
+    }
+    if (ev.tungstenInfo) {
+      const ti = ev.tungstenInfo;
+      const wWarn = ti.isMelting ? ' — <strong style="color:#f87171">UÇ ERİMESİ / W KALINTISI!</strong>' : '';
+      html += `<li>Tungsten Elektrot: <strong>${esc(ti.shortName)}${ti.isAuto ? ' (Oto)' : ''}</strong>${wWarn}</li>`;
     }
   }
   html += `<li>Distorsiyon: <strong>${esc(ev.distortionLevel)}</strong> • Kalite skoru: <strong>${ev.qualityScore}/100</strong></li>`;
@@ -754,7 +897,7 @@ function setWelding(on) {
   state.welding = on;
   const lockMat = state.mode === 'exam' || state.mode === 'detective';
   [
-    els.selMethod, els.selShielding, els.slCurrent, els.slSpeed, els.slPreheat,
+    els.selMethod, els.selShielding, els.selConsumable, els.selTungsten, els.slCurrent, els.slSpeed, els.slPreheat,
     els.selectCase, els.btnPrevCase, els.btnNextCase, els.btnEvaluate,
     els.selectDetCase, els.btnPrevDet, els.btnNextDet, els.btnSubmitDet,
     els.btnModeLab, els.btnModeExam, els.btnModeDetective
@@ -779,20 +922,26 @@ async function runWeld() {
   renderThermalLegendMeta(ev);
   setWelding(true);
   els.progressFill.style.width = '0%';
-  audio.start(ev);
   let res = { cancelled: false };
-  if (scene) {
-    state.lastConfigKey = key;
-    res = await scene.startWeld(ev, (prog, label) => {
-      els.progressFill.style.width = `${(prog * 100).toFixed(1)}%`;
-      if (label) els.phaseLabel.textContent = label;
-      audio.updateProgress(prog, label);
-    });
-  } else {
-    els.progressFill.style.width = '100%';
+  try {
+    audio.start(ev);
+    if (scene) {
+      state.lastConfigKey = key;
+      res = await scene.startWeld(ev, (prog, label) => {
+        els.progressFill.style.width = `${(prog * 100).toFixed(1)}%`;
+        if (label) els.phaseLabel.textContent = label;
+        audio.updateProgress(prog, label);
+      });
+    } else {
+      els.progressFill.style.width = '100%';
+    }
+  } catch (err) {
+    console.error('[Kaynak Animasyonu]', err);
+    res = { cancelled: true, error: err };
+  } finally {
+    audio.stop();
+    setWelding(false);
   }
-  audio.stop();
-  setWelding(false);
   if (res.cancelled) {
     els.phaseLabel.textContent = 'Kaynak durduruldu — parametreleri düzenleyip yeniden başlatabilirsiniz.';
     renderTelemetry(ev, 'preview');
@@ -1229,7 +1378,31 @@ function bindEvents() {
     applyMethod(els.selMethod.value, { resetDefaults: state.mode === 'lab' });
     update();
   });
-  [els.selMaterial, els.selPolarity, els.selShielding].forEach((el) => el.addEventListener('change', () => update()));
+  els.selMaterial.addEventListener('change', () => {
+    const mId = els.selMethod.value;
+    if (mId === 'MIG_MAG' || mId === 'TIG' || mId === 'FCAW') {
+      rebuildConsumableSelect(mId, els.selMaterial.value, els.selShielding.value, { resetToDefault: true });
+    }
+    update();
+  });
+  els.selPolarity.addEventListener('change', () => update());
+  els.selShielding.addEventListener('change', () => {
+    if (els.selMethod.value === 'SMAW' && els.selConsumable) {
+      const synced = getDefaultConsumable('SMAW', els.selMaterial.value, els.selShielding.value);
+      if (synced) els.selConsumable.value = synced;
+    }
+    update();
+  });
+  els.selConsumable?.addEventListener('change', () => {
+    if (els.selMethod.value === 'SMAW') {
+      const c = CONSUMABLES[els.selConsumable.value];
+      if (c?.shieldingId && SHIELDING[c.shieldingId]) {
+        els.selShielding.value = c.shieldingId;
+      }
+    }
+    update();
+  });
+  els.selTungsten?.addEventListener('change', () => update());
   [els.slCurrent, els.slSpeed, els.slPreheat].forEach((el) => {
     el.addEventListener('input', () => {
       renderReadouts(readParams());
