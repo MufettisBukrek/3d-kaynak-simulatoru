@@ -46,7 +46,8 @@ html, body {
   margin: 0;
   padding: 0;
   width: 100%;
-  height: 100%;
+  height: 100vh;
+  height: 100dvh;
   overflow: hidden;
   background: var(--bg-root);
   color: var(--text-primary);
@@ -66,8 +67,14 @@ html, body {
 #app-shell {
   display: flex;
   flex-direction: column;
-  width: 100vw;
+  width: 100%;
   height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
   overflow: hidden;
 }
 
@@ -238,6 +245,7 @@ html, body {
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+  overflow: hidden;
   background: var(--bg-root);
 }
 
@@ -247,7 +255,7 @@ html, body {
 #stage-viewport-wrap {
   position: relative;
   flex: 1 1 auto;
-  min-height: 180px;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -256,7 +264,7 @@ html, body {
 #viewport-area {
   position: relative;
   flex: 1 1 auto;
-  min-height: 180px;
+  min-height: 0;
   overflow: hidden;
   background:
     radial-gradient(circle at 50% 42%, #182334 0%, #0d121a 68%, #090c12 100%);
@@ -775,6 +783,7 @@ html, body {
 
 .analysis-log {
   flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
   padding: 8px 12px 10px 12px;
   font-size: 12px;
@@ -853,6 +862,7 @@ html, body {
 
 .panel-scroll {
   flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
   padding: 12px 14px 16px 14px;
   display: flex;
@@ -1452,6 +1462,29 @@ input[type="range"]::-moz-range-thumb {
 .audio-vol::-moz-range-thumb {
   width: 11px !important;
   height: 11px !important;
+}
+
+.cam-btn.fullscreen-btn {
+  border-color: rgba(56, 189, 248, 0.42);
+  background: rgba(14, 20, 29, 0.9);
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.cam-btn.fullscreen-btn:hover {
+  border-color: var(--accent-cyan-bright);
+  color: var(--accent-cyan-bright);
+}
+
+.cam-btn.fullscreen-btn.active {
+  background: rgba(249, 115, 22, 0.2);
+  border-color: var(--accent-orange-bright);
+  color: var(--accent-orange-bright);
+  box-shadow: 0 0 10px var(--accent-orange-glow);
 }
 
 /* FLIR Termal Sıcaklık Skalası */
@@ -2296,41 +2329,107 @@ input[type="range"]::-moz-range-thumb {
 }
 
 /* ============================================================================
-   RESPONSIVE BREAKPOINTS (1920x1080, 1366x768, 768px Tablet/Mobil)
+   RESPONSIVE BREAKPOINTS (1920x1080, 1366x768, Yatay Tablet 1280x620/1024x600, 390x844 Mobil)
    ============================================================================ */
 @media (max-width: 1400px) {
   #top-bar {
     padding: 0 8px;
     gap: 6px;
   }
+  .brand-mark {
+    width: 26px;
+    height: 26px;
+  }
   .brand-text h1 {
-    font-size: 11.5px;
+    font-size: 11px;
+    letter-spacing: 0.05em;
   }
   .brand-sub {
     display: none;
   }
   .mode-btn {
-    font-size: 10.8px;
-    padding: 4.5px 8px;
+    font-size: 10.6px;
+    padding: 4.5px 7.5px;
+  }
+  .topbar-right {
+    gap: 6px;
   }
   .camera-group {
-    gap: 4px;
+    gap: 3.5px;
   }
   .cam-btn {
-    font-size: 10.6px;
-    padding: 4px 6.5px;
+    font-size: 10.4px;
+    padding: 4px 6px;
   }
   .group-label {
     display: none;
   }
   .audio-vol {
-    width: 40px !important;
+    width: 38px !important;
   }
 }
 
-@media (max-width: 1160px) {
+@media (max-width: 1320px) and (min-width: 901px) {
+  #top-bar {
+    padding: 0 7px;
+    gap: 5px;
+  }
+  .brand-group {
+    gap: 6px;
+  }
+  .brand-mark {
+    width: 24px;
+    height: 24px;
+  }
+  .brand-text h1 {
+    font-size: 10.3px;
+    letter-spacing: 0.03em;
+  }
+  .mode-btn {
+    font-size: 10.2px;
+    padding: 4px 6.5px;
+    gap: 4px;
+  }
+  .topbar-right {
+    gap: 5px;
+  }
+  .camera-group {
+    gap: 3px;
+  }
+  .cam-btn {
+    font-size: 10px;
+    padding: 3.5px 5.5px;
+  }
+  .audio-control {
+    padding: 2px 5px;
+    gap: 4px;
+  }
+  .audio-vol {
+    width: 32px !important;
+  }
+}
+
+@media (max-width: 1160px) and (min-width: 901px) {
   :root {
-    --sidebar-w: 320px;
+    --sidebar-w: 312px;
+  }
+  #top-bar {
+    height: auto;
+    flex: 0 0 auto;
+    flex-wrap: wrap;
+    padding: 5px 8px;
+    gap: 4px 8px;
+  }
+  .topbar-right {
+    width: 100%;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .camera-group {
+    flex-wrap: wrap;
+  }
+  .drawer-body {
+    grid-template-columns: minmax(0, 1.35fr) minmax(210px, 1fr);
   }
   .viewport-hint {
     display: none;
@@ -2339,56 +2438,166 @@ input[type="range"]::-moz-range-thumb {
     flex-wrap: wrap;
   }
   .microscope-panel {
-    width: 240px;
+    width: 236px;
   }
   .microscope-lens-wrap {
-    width: 158px;
-    height: 158px;
+    width: 148px;
+    height: 148px;
   }
   .microscope-toolbar {
-    max-width: calc(100% - 260px);
+    max-width: calc(100% - 254px);
   }
 }
 
 @media (max-height: 820px) and (min-width: 901px) {
   :root {
-    --drawer-h: 222px;
+    --topbar-h: 48px;
+    --drawer-h: 210px;
+  }
+  #telemetry-strip {
+    top: 7px;
+    left: 10px;
+    right: 10px;
+    gap: 7px;
+  }
+  .metric-chip {
+    padding: 3px 7px;
+    min-width: 84px;
+  }
+  .metric-label {
+    font-size: 8.6px;
+  }
+  .metric-value {
+    font-size: 12px;
+  }
+  .status-badge {
+    font-size: 10.2px;
+    padding: 3.5px 8px;
+  }
+  .defect-pill {
+    font-size: 9.6px;
+    padding: 2px 7px;
+  }
+  #viewport-hud-bottom {
+    left: 10px;
+    right: 10px;
+    bottom: 8px;
+    gap: 8px;
+  }
+  .progress-wrap {
+    padding: 4.5px 9px;
+    min-width: 210px;
+  }
+  #weld-phase-label {
+    font-size: 9.8px;
+    margin-bottom: 3px;
+  }
+  .drawer-header {
+    height: 32px;
+    flex: 0 0 32px;
+    padding: 0 10px;
+    gap: 8px;
+  }
+  #bottom-drawer.collapsed {
+    flex-basis: 32px;
+    height: 32px;
+  }
+  .drawer-title-group h2 {
+    font-size: 10.4px;
+  }
+  .behavior-pill {
+    font-size: 9.8px;
+    padding: 1.5px 7px;
+    max-width: 200px;
+  }
+  .ref-btn,
+  .drawer-toggle-btn {
+    font-size: 10.4px;
+    padding: 2.5px 8px;
+  }
+  .chart-panel {
+    padding: 5px 8px 6px 10px;
+    gap: 4px;
+  }
+  .analysis-header {
+    padding: 5px 10px 4px 10px;
+    font-size: 9.5px;
+  }
+  .analysis-log {
+    padding: 6px 10px 8px 10px;
+    font-size: 11.4px;
+  }
+  .panel-scroll {
+    padding: 9px 11px 12px 11px;
+    gap: 10px;
+  }
+  .params-section {
+    gap: 8px;
+  }
+  .form-field {
+    gap: 3px;
+  }
+  .form-field label {
+    font-size: 11px;
+  }
+  select {
+    padding: 5.5px 8px;
+    font-size: 11.5px;
+  }
+  .field-hint {
+    font-size: 10px;
+    min-height: 11px;
+  }
+  .panel-actions {
+    padding: 8px 11px;
+    gap: 5px;
+  }
+  .btn-primary {
+    padding: 8px 12px;
+    font-size: 12.2px;
+  }
+  .panel-actions-grid {
+    gap: 5px;
+  }
+  .btn-secondary {
+    padding: 6.5px 9px;
+    font-size: 11.4px;
   }
   .thermal-legend {
-    top: 108px;
-    padding: 6px 8px;
-    min-width: 90px;
+    top: 94px;
+    padding: 5px 7px;
+    min-width: 86px;
   }
   .thermal-legend-body {
-    height: 96px;
+    height: 92px;
   }
   .microscope-panel {
-    width: 244px;
-    bottom: 42px;
+    width: 238px;
+    bottom: 40px;
     padding: 6px 8px 7px 8px;
     gap: 3px;
   }
   .microscope-lens-wrap {
-    width: 118px;
-    height: 118px;
+    width: 114px;
+    height: 114px;
   }
   .microscope-phase-title {
-    font-size: 10.6px;
+    font-size: 10.5px;
   }
   .microscope-caption {
     padding: 4px 6px;
     font-size: 9.8px;
     line-height: 1.28;
-    max-height: 86px;
+    max-height: 82px;
     overflow-y: auto;
   }
   .microscope-toolbar {
-    bottom: 66px;
+    bottom: 60px;
     padding: 4px 7px;
-    max-width: calc(100% - 270px);
+    max-width: calc(100% - 262px);
   }
   .scope-zone-btn {
-    font-size: 10.4px;
+    font-size: 10.2px;
     padding: 3px 7px;
   }
   .ndt-modal {
@@ -2410,8 +2619,297 @@ input[type="range"]::-moz-range-thumb {
   }
 }
 
+@media (max-height: 680px) and (min-width: 901px) {
+  :root {
+    --topbar-h: 42px;
+    --drawer-h: 164px;
+    --sidebar-w: 316px;
+  }
+  #top-bar {
+    padding: 0 7px;
+    gap: 5px;
+  }
+  .brand-mark {
+    width: 22px;
+    height: 22px;
+  }
+  .spark-dot {
+    width: 8px;
+    height: 8px;
+  }
+  .mode-switcher {
+    padding: 2px;
+    gap: 2px;
+  }
+  .mode-btn {
+    font-size: 10px;
+    padding: 3.5px 6.5px;
+  }
+  .cam-btn {
+    font-size: 9.8px;
+    padding: 3px 5.5px;
+  }
+  .audio-control {
+    padding: 1.5px 5px;
+  }
+  .audio-btn {
+    font-size: 12px;
+    padding: 1px 2px;
+  }
+  #telemetry-strip {
+    top: 5px;
+    left: 8px;
+    right: 8px;
+    gap: 5px;
+  }
+  .telemetry-metrics {
+    gap: 4px;
+  }
+  .metric-chip {
+    padding: 2px 6px;
+    min-width: 72px;
+  }
+  .metric-label {
+    font-size: 8px;
+  }
+  .metric-value {
+    font-size: 11px;
+    margin-top: 0;
+  }
+  .status-badge {
+    font-size: 9.6px;
+    padding: 2.5px 7px;
+  }
+  .defect-pill {
+    font-size: 9.2px;
+    padding: 1.5px 6px;
+    max-width: 220px;
+  }
+  #viewport-hud-bottom {
+    left: 8px;
+    right: 8px;
+    bottom: 6px;
+    gap: 6px;
+  }
+  .progress-wrap {
+    padding: 3.5px 8px;
+    min-width: 185px;
+    max-width: 310px;
+  }
+  #weld-phase-label {
+    font-size: 9.3px;
+    margin-bottom: 2.5px;
+  }
+  #weld-progress-bar {
+    height: 4px;
+  }
+  .viewport-hint {
+    display: none;
+  }
+  .thermal-legend {
+    top: 58px;
+    right: 8px;
+    padding: 4px 6px;
+    min-width: 78px;
+  }
+  #app-shell.microscope-open #thermal-legend,
+  #stage-viewport-wrap:has(#microscope-panel:not(.hidden)) #thermal-legend {
+    right: 232px;
+  }
+  .thermal-legend-title {
+    font-size: 8.8px;
+    margin-bottom: 3px;
+  }
+  .thermal-legend-body {
+    height: 74px;
+    gap: 5px;
+  }
+  .thermal-ticks {
+    font-size: 8.6px;
+  }
+  .thermal-legend-meta {
+    margin-top: 4px;
+    padding-top: 3px;
+    font-size: 8.4px;
+  }
+  .microscope-toolbar {
+    left: 8px;
+    bottom: 44px;
+    padding: 3px 6px;
+    gap: 4px;
+    max-width: calc(100% - 236px);
+  }
+  .scope-bar-label {
+    font-size: 9px;
+  }
+  .scope-zone-btn {
+    font-size: 9.6px;
+    padding: 2.5px 6px;
+  }
+  .microscope-panel {
+    width: 216px;
+    right: 8px;
+    bottom: 34px;
+    padding: 5px 7px 6px 7px;
+    gap: 2.5px;
+  }
+  .microscope-lens-wrap {
+    width: 92px;
+    height: 92px;
+  }
+  .microscope-zone-label {
+    font-size: 9px;
+  }
+  .microscope-phase-title {
+    font-size: 10px;
+  }
+  .microscope-caption {
+    padding: 3.5px 5px;
+    font-size: 9.2px;
+    line-height: 1.24;
+    max-height: 62px;
+  }
+  .drawer-header {
+    height: 28px;
+    flex: 0 0 28px;
+    padding: 0 8px;
+    gap: 6px;
+  }
+  #bottom-drawer.collapsed {
+    flex-basis: 28px;
+    height: 28px;
+  }
+  .accent-bar {
+    height: 12px;
+  }
+  .drawer-title-group h2 {
+    font-size: 9.8px;
+  }
+  .behavior-pill {
+    font-size: 9.2px;
+    padding: 1px 6px;
+    max-width: 155px;
+  }
+  .drawer-actions {
+    gap: 4px;
+  }
+  .ref-btn,
+  .drawer-toggle-btn {
+    font-size: 9.8px;
+    padding: 2px 6.5px;
+  }
+  .chart-panel {
+    padding: 3.5px 7px 4.5px 8px;
+    gap: 3px;
+  }
+  .chart-ab-badge {
+    padding: 2px 6px;
+    font-size: 9px;
+  }
+  .analysis-header {
+    padding: 4px 8px 3px 8px;
+    font-size: 9px;
+  }
+  .analysis-log {
+    padding: 5px 8px 6px 8px;
+    font-size: 10.8px;
+  }
+  .analysis-summary {
+    font-size: 10.6px;
+  }
+  .analysis-metrics {
+    font-size: 10.4px;
+    margin-bottom: 5px;
+  }
+  .panel-scroll {
+    padding: 7px 9px 9px 9px;
+    gap: 8px;
+  }
+  .exam-card,
+  .detective-card {
+    padding: 8px 9px;
+    gap: 6px;
+  }
+  .params-section {
+    gap: 6px;
+  }
+  .section-heading {
+    font-size: 9.8px;
+    padding-bottom: 3px;
+  }
+  .form-field {
+    gap: 2px;
+  }
+  .form-field label {
+    font-size: 10.5px;
+  }
+  select {
+    padding: 4.5px 7px;
+    font-size: 11px;
+  }
+  .field-hint {
+    font-size: 9.5px;
+    min-height: 10px;
+  }
+  .slider-readout {
+    font-size: 11px;
+  }
+  .slider-readout strong {
+    font-size: 12px;
+  }
+  .panel-actions {
+    padding: 6px 9px;
+    gap: 4px;
+  }
+  .btn-primary {
+    padding: 6.5px 10px;
+    font-size: 11.6px;
+  }
+  .panel-actions-grid {
+    gap: 4px;
+  }
+  .btn-secondary {
+    padding: 5px 7px;
+    font-size: 10.6px;
+  }
+  .ndt-modal {
+    padding: 6px;
+  }
+  .ndt-dialog {
+    max-height: calc(100dvh - 12px);
+    padding: 8px 10px 10px 10px;
+    gap: 6px;
+  }
+  .ndt-canvas-wrap {
+    height: min(168px, 26dvh);
+  }
+  .met-canvas-wrap {
+    height: min(260px, 40dvh);
+  }
+  .mech-canvas-wrap {
+    height: min(240px, 37dvh);
+  }
+}
+
+@media (max-width: 1160px) and (max-height: 680px) and (min-width: 901px) {
+  :root {
+    --sidebar-w: 294px;
+    --drawer-h: 156px;
+  }
+  #top-bar {
+    padding: 3.5px 7px;
+    gap: 3px 6px;
+  }
+  .drawer-body {
+    grid-template-columns: minmax(0, 1.38fr) minmax(200px, 1fr);
+  }
+}
+
 @media (max-width: 900px) {
   html, body {
+    height: auto;
+    min-height: 100vh;
+    min-height: 100dvh;
     overflow-x: hidden;
     overflow-y: auto;
   }
@@ -2419,9 +2917,10 @@ input[type="range"]::-moz-range-thumb {
     width: 100%;
     max-width: 100%;
     height: auto;
+    min-height: 100vh;
     min-height: 100dvh;
     overflow: visible;
-    padding-bottom: 68px;
+    padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
   }
   #top-bar {
     height: auto;
@@ -2544,6 +3043,13 @@ input[type="range"]::-moz-range-thumb {
     max-width: none;
     flex: 1 1 auto;
     padding: 5px 8px;
+  }
+  .viewport-hint {
+    display: none;
+  }
+  .cam-btn.fullscreen-btn {
+    min-height: 38px;
+    padding: 6px 10px;
   }
   .touch-orbit-btn {
     display: inline-flex;

@@ -1,0 +1,47 @@
+{
+  "id": "./",
+  "name": "3B Kaynak Teknolojileri Laboratuvarı",
+  "short_name": "3B Kaynak Lab",
+  "description": "19 kaynak yöntemi, 13 malzeme, 25 sınav vakası, 8 Arıza Dedektifi, canlı Schaeffler–Bystram ve CCT diyagramları, sanal mekanik test, NDT (RT/UT), mikroskop ve FLIR termal kamera içeren etkileşimli 3B kaynak simülatörü.",
+  "lang": "tr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": [
+    "fullscreen",
+    "standalone"
+  ],
+  "orientation": "any",
+  "background_color": "#0b0f15",
+  "theme_color": "#0b0f15",
+  "categories": [
+    "education",
+    "utilities"
+  ],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

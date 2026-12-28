@@ -2,8 +2,13 @@
 <html lang="tr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0b0f15" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
   <meta name="description" content="19 kaynak yöntemi, 13 malzeme ve heterojen çift, 25 sınav vakası, 8 Arıza Dedektifi, sarf malzemeler, PWHT, canlı Schaeffler–Bystram ve CCT diyagramları, sanal Çekme/Charpy testi, NDT (RT/UT), optik metalografi mikroskobu ve FLIR termal kamera içeren etkileşimli 3B kaynak simülatörü." />
   <meta property="og:title" content="3B Kaynak Teknolojileri Laboratuvarı &amp; Sınav Vaka Simülatörü" />
   <meta property="og:description" content="Tarayıcı tabanlı 3B kaynak ve metalurji laboratuvarı: 19 yöntem, 25 sınav vakası, 8 Arıza Dedektifi, PWHT, Schaeffler/CCT diyagramları, sanal Çekme/Charpy testi, NDT (RT/UT), mikroskop ve FLIR termal kamera." />
@@ -83,6 +88,10 @@
           </button>
           <input id="slider-audio-vol" class="audio-vol" type="range" min="0" max="100" step="5" value="55" aria-label="Ses Seviyesi" title="Ses Seviyesi" />
         </div>
+
+        <button id="btn-fullscreen" class="cam-btn fullscreen-btn" type="button" aria-pressed="false" title="Tam ekran moduna geç (tarayıcı çubuklarını gizle)">
+          ⛶ Tam Ekran
+        </button>
       </div>
     </header>
 

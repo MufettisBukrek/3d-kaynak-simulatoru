@@ -48,6 +48,7 @@ const els = {
   ],
   btnAudioToggle: $('btn-audio-toggle'),
   sliderAudioVol: $('slider-audio-vol'),
+  btnFullscreen: $('btn-fullscreen'),
   canvasContainer: $('canvas-container'),
   lblTelHeat: $('lbl-tel-heat'),
   lblTelPen: $('lbl-tel-pen'),
@@ -1713,6 +1714,84 @@ function syncAudioUi() {
   els.btnAudioToggle.setAttribute('aria-pressed', String(!muted));
 }
 
+function isFullscreenSupported() {
+  const doc = document;
+  const root = doc.documentElement;
+  if (!root) return false;
+  const hasRequest =
+    typeof root.requestFullscreen === 'function' ||
+    typeof root.webkitRequestFullscreen === 'function';
+  if (!hasRequest) return false;
+  if (doc.fullscreenEnabled === false || doc.webkitFullscreenEnabled === false) return false;
+  return true;
+}
+
+function getFullscreenElement() {
+  return document.fullscreenElement || document.webkitFullscreenElement || null;
+}
+
+function syncFullscreenUi() {
+  const btn = els.btnFullscreen;
+  if (!btn) return;
+  if (!isFullscreenSupported()) {
+    btn.classList.add('hidden');
+    return;
+  }
+  btn.classList.remove('hidden');
+  const active = Boolean(getFullscreenElement());
+  btn.classList.toggle('active', active);
+  btn.setAttribute('aria-pressed', String(active));
+  btn.textContent = active ? '✕ Çık' : '⛶ Tam Ekran';
+  btn.title = active
+    ? 'Tam ekrandan çık (Esc)'
+    : 'Tam ekran moduna geç (tarayıcı çubuklarını gizle)';
+}
+
+let viewportResizeTimers = [];
+function scheduleViewportResize() {
+  const apply = () => {
+    scene?.resize();
+    redrawChart();
+  };
+  apply();
+  requestAnimationFrame(apply);
+  viewportResizeTimers.forEach((id) => clearTimeout(id));
+  viewportResizeTimers = [
+    setTimeout(apply, 100),
+    setTimeout(apply, 280)
+  ];
+}
+
+async function toggleFullscreen() {
+  if (!isFullscreenSupported()) return false;
+  const root = document.documentElement;
+  try {
+    if (getFullscreenElement()) {
+      if (typeof document.exitFullscreen === 'function') {
+        await document.exitFullscreen();
+      } else if (typeof document.webkitExitFullscreen === 'function') {
+        document.webkitExitFullscreen();
+      }
+    } else if (typeof root.requestFullscreen === 'function') {
+      try {
+        await root.requestFullscreen({ navigationUI: 'hide' });
+      } catch (optErr) {
+        if (!getFullscreenElement()) {
+          await root.requestFullscreen();
+        }
+      }
+    } else if (typeof root.webkitRequestFullscreen === 'function') {
+      root.webkitRequestFullscreen();
+    }
+    syncFullscreenUi();
+    scheduleViewportResize();
+    return Boolean(getFullscreenElement());
+  } catch (err) {
+    syncFullscreenUi();
+    return false;
+  }
+}
+
 function toggleDrawer(forceOpen) {
   const collapsed = els.drawer.classList.contains('collapsed');
   const open = typeof forceOpen === 'boolean' ? forceOpen : collapsed;
@@ -1752,6 +1831,9 @@ function bindEvents() {
     audio.unlock();
     audio.setVolume(Number(els.sliderAudioVol.value) / 100);
     syncAudioUi();
+  });
+  els.btnFullscreen?.addEventListener('click', () => {
+    toggleFullscreen();
   });
 
   els.selMethod.addEventListener('change', () => {
@@ -1881,7 +1963,7 @@ function bindEvents() {
     }
   });
 
-  // Grafik yeniden boyutlandırma
+  // Grafik ve 3B sahne yeniden boyutlandırma (tam ekran & yön değişikliği dahil)
   const wrap = els.chart?.parentElement;
   if (wrap && 'ResizeObserver' in window) {
     let raf = 0;
@@ -1890,7 +1972,25 @@ function bindEvents() {
       raf = requestAnimationFrame(redrawChart);
     }).observe(wrap);
   }
-  window.addEventListener('resize', () => requestAnimationFrame(redrawChart));
+  const onViewportChange = () => {
+    syncFullscreenUi();
+    scheduleViewportResize();
+  };
+  window.addEventListener('resize', () => {
+    requestAnimationFrame(() => {
+      scene?.resize();
+      redrawChart();
+    });
+  });
+  document.addEventListener('fullscreenchange', onViewportChange);
+  document.addEventListener('webkitfullscreenchange', onViewportChange);
+  window.addEventListener('orientationchange', onViewportChange);
+  window.visualViewport?.addEventListener('resize', () => {
+    requestAnimationFrame(() => {
+      scene?.resize();
+      redrawChart();
+    });
+  });
 
   // Klavye kısayolları (form alanı dışında): Boşluk = kaynak, K = kesit, T = termal, Esc = modal kapat, 1/2/3 = kamera
   window.addEventListener('keydown', (e) => {
@@ -1923,6 +2023,7 @@ function init() {
   applyMethod(startMethod, { resetDefaults: true });
   els.slPreheat.value = '0';
   syncAudioUi();
+  syncFullscreenUi();
   syncDistortionUi();
   syncMobileOrbitMode();
   bindEvents();
@@ -1937,6 +2038,7 @@ function init() {
     state, scene, audio, microscope, ndt, metallurgy, mechtest,
     update, runWeld, runExamAttempt, setMode, setSection, setCamera,
     setThermal, toggleThermal, setDistortion, cycleDistortion, chipSlag, computeThermalScale,
+    toggleFullscreen, syncFullscreenUi, scheduleViewportResize,
     loadCase, loadDetectiveCase, submitDetectiveCase,
     pinRefA, clearRefA, compareWithIdealCaseSolution, resetExamProgress, openMicroscopeInteractive
   };
