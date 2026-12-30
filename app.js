@@ -31,6 +31,19 @@ const els = {
   btnModeLab: $('btn-mode-lab'),
   btnModeExam: $('btn-mode-exam'),
   btnModeDetective: $('btn-mode-detective'),
+  btnUiSimple: $('btn-ui-simple'),
+  btnUiExpert: $('btn-ui-expert'),
+  btnTheme: $('btn-theme-toggle'),
+  btnLabMenu: $('btn-lab-menu'),
+  labMenu: $('lab-menu'),
+  labMenuWrap: $('lab-menu-wrap'),
+  modeChip: $('mode-chip'),
+  modeChipLabel: $('mode-chip-label'),
+  btnModeChipExit: $('btn-mode-chip-exit'),
+  onboardStrip: $('onboard-strip'),
+  btnOnboardClose: $('btn-onboard-close'),
+  btnResetParams: $('btn-reset-params'),
+  advSettings: $('advanced-settings'),
   examCountPill: $('exam-count-pill'),
   detectiveCountPill: $('detective-count-pill'),
   camBtns: { overview: $('btn-cam-overview'), arc: $('btn-cam-arc'), section: $('btn-cam-section') },
@@ -55,6 +68,7 @@ const els = {
   lblTelHaz: $('lbl-tel-haz'),
   lblTelCool: $('lbl-tel-cool'),
   telHeat: $('tel-heat-input'),
+  telPeak: $('tel-peak-temp'),
   telPen: $('tel-penetration'),
   telHaz: $('tel-haz-width'),
   telCool: $('tel-cooling'),
@@ -190,6 +204,15 @@ const els = {
 // ---------------------------------------------------------------------------
 const STORAGE_KEY = 'kaynakSim3d.examResults.v1';
 const DETECTIVE_STORAGE_KEY = 'kaynakSim3d.detectiveResults.v1';
+const UI_MODE_KEY = 'kaynakSim3d.ui.mode.v3';
+const THEME_KEY = 'kaynakSim3d.ui.theme.v3';
+const ONBOARD_KEY = 'kaynakSim3d.ui.onboarded.v3';
+function safeGet(key) {
+  try { return localStorage.getItem(key); } catch (e) { return null; }
+}
+function safeSet(key, val) {
+  try { localStorage.setItem(key, val); } catch (e) { /* özel/kısıtlı depolama */ }
+}
 const state = {
   mode: 'lab',
   caseIndex: 0,
@@ -1048,6 +1071,9 @@ function scheduleUpdate() {
 function renderThermalLegendMeta(ev) {
   if (!ev) return;
   const sc = computeThermalScale(ev);
+  if (els.telPeak) {
+    els.telPeak.textContent = `${sc.tMax} °C`;
+  }
   if (els.thermalLegend) {
     els.thermalLegend.dataset.tmax = String(sc.tMax);
     els.thermalLegend.dataset.mode = sc.mode;
@@ -1117,6 +1143,7 @@ function update() {
     }
   }
   syncSlagUi();
+  syncContextControls();
 }
 
 // ---------------------------------------------------------------------------
@@ -1129,7 +1156,7 @@ function setWelding(on) {
     els.selMethod, els.selShielding, els.selConsumable, els.selTungsten, els.selPwht, els.slCurrent, els.slSpeed, els.slPreheat,
     els.selectCase, els.btnPrevCase, els.btnNextCase, els.btnEvaluate, els.btnCompareIdeal, els.btnResetProgress,
     els.selectDetCase, els.btnPrevDet, els.btnNextDet, els.btnSubmitDet,
-    els.btnModeLab, els.btnModeExam, els.btnModeDetective
+    els.btnModeLab, els.btnModeExam, els.btnModeDetective, els.btnResetParams
   ].forEach((el) => { if (el) el.disabled = on; });
   els.selMaterial.disabled = on || lockMat;
   refreshPolarityField(METHODS[els.selMethod.value] || METHODS.SMAW);
@@ -1144,6 +1171,7 @@ function setWelding(on) {
 
 async function runWeld() {
   if (state.welding) return null;
+  dismissOnboarding();
   const p = readParams();
   const ev = evaluateWeld(p);
   state.ev = ev;
@@ -1579,6 +1607,105 @@ function setMode(mode) {
     state.lastWeldKey = null;
     update();
   }
+  syncModeChip();
+}
+
+// ---------------------------------------------------------------------------
+// v3.0 Arayüz Modu (Sade/Uzman), Açık/Koyu Tema, Menü & İlk Açılış Rehberi
+// ---------------------------------------------------------------------------
+function syncAdvancedSettings() {
+  if (!els.advSettings) return;
+  const ui = document.documentElement.dataset.ui || 'simple';
+  els.advSettings.open = ui === 'expert' || state.mode === 'exam';
+}
+
+function syncContextControls() {
+  const m = METHODS[els.selMethod.value] || METHODS.SMAW;
+  els.btnChipSlag?.classList.toggle('is-ctx-hidden', !m.hasSlag);
+  els.btnDistortion?.classList.toggle('is-ctx-hidden', Boolean(m.solidState || m.hideArcControls));
+}
+
+function setUiMode(mode) {
+  const normalized = mode === 'expert' ? 'expert' : 'simple';
+  document.documentElement.dataset.ui = normalized;
+  if (els.btnUiSimple) {
+    els.btnUiSimple.classList.toggle('active', normalized === 'simple');
+    els.btnUiSimple.setAttribute('aria-pressed', String(normalized === 'simple'));
+  }
+  if (els.btnUiExpert) {
+    els.btnUiExpert.classList.toggle('active', normalized === 'expert');
+    els.btnUiExpert.setAttribute('aria-pressed', String(normalized === 'expert'));
+  }
+  safeSet(UI_MODE_KEY, normalized);
+  syncAdvancedSettings();
+  syncContextControls();
+  scheduleViewportResize();
+  return normalized;
+}
+
+function setTheme(theme) {
+  const normalized = theme === 'light' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = normalized;
+  const metaTheme = document.querySelector('meta[name="theme-color"]');
+  if (metaTheme) metaTheme.setAttribute('content', normalized === 'light' ? '#f4f6f9' : '#0f1216');
+  if (els.btnTheme) {
+    if (normalized === 'dark') {
+      els.btnTheme.innerHTML = '<span class="ico" aria-hidden="true">☀</span><span class="lbl">Açık</span>';
+      els.btnTheme.setAttribute('aria-label', 'Açık temaya geç');
+      els.btnTheme.title = 'Açık temaya geç (Projektör için)';
+    } else {
+      els.btnTheme.innerHTML = '<span class="ico" aria-hidden="true">☾</span><span class="lbl">Koyu</span>';
+      els.btnTheme.setAttribute('aria-label', 'Koyu temaya geç');
+      els.btnTheme.title = 'Koyu temaya geç';
+    }
+  }
+  safeSet(THEME_KEY, normalized);
+  redrawChart();
+  return normalized;
+}
+
+function toggleLabMenu(force) {
+  if (!els.labMenu || !els.btnLabMenu) return false;
+  const isClosed = els.labMenu.classList.contains('hidden');
+  const open = typeof force === 'boolean' ? force : isClosed;
+  els.labMenu.classList.toggle('hidden', !open);
+  els.btnLabMenu.setAttribute('aria-expanded', String(open));
+  return open;
+}
+
+function syncModeChip() {
+  document.documentElement.dataset.appMode = state.mode;
+  if (els.modeChip && els.modeChipLabel) {
+    if (state.mode === 'lab') {
+      els.modeChip.classList.add('hidden');
+    } else {
+      els.modeChip.classList.remove('hidden');
+      els.modeChipLabel.textContent = state.mode === 'exam' ? 'Sınav Vaka Modu' : 'Arıza Dedektifi';
+    }
+  }
+  syncAdvancedSettings();
+}
+
+function dismissOnboarding() {
+  if (!els.onboardStrip) return;
+  els.onboardStrip.classList.add('hidden');
+  safeSet(ONBOARD_KEY, '1');
+}
+
+function resetParams() {
+  if (state.welding) return;
+  if (state.mode === 'exam') {
+    loadCase(state.caseIndex);
+  } else if (state.mode === 'detective') {
+    loadDetectiveCase(state.detectiveIndex);
+  } else {
+    applyMethod(els.selMethod.value, { resetDefaults: true });
+    state.lastConfigKey = null;
+    update();
+  }
+  setThermal(false);
+  setSection(false);
+  setCamera('overview');
 }
 
 function setCamera(name) {
@@ -1741,7 +1868,9 @@ function syncFullscreenUi() {
   const active = Boolean(getFullscreenElement());
   btn.classList.toggle('active', active);
   btn.setAttribute('aria-pressed', String(active));
-  btn.textContent = active ? '✕ Çık' : '⛶ Tam Ekran';
+  btn.innerHTML = active
+    ? '<span class="ico" aria-hidden="true">✕</span><span class="lbl">Çık</span>'
+    : '<span class="ico" aria-hidden="true">⛶</span><span class="lbl">Tam Ekran</span>';
   btn.title = active
     ? 'Tam ekrandan çık (Esc)'
     : 'Tam ekran moduna geç (tarayıcı çubuklarını gizle)';
@@ -1796,7 +1925,7 @@ function toggleDrawer(forceOpen) {
   const collapsed = els.drawer.classList.contains('collapsed');
   const open = typeof forceOpen === 'boolean' ? forceOpen : collapsed;
   els.drawer.classList.toggle('collapsed', !open);
-  els.btnDrawer.textContent = open ? 'Paneli Gizle ▾' : 'Paneli Göster ▴';
+  els.btnDrawer.textContent = open ? 'Grafiği Gizle ▾' : 'Grafiği Göster ▴';
   els.btnDrawer.setAttribute('aria-expanded', String(open));
   const after = () => {
     scene?.resize();
@@ -1813,6 +1942,29 @@ function bindEvents() {
   els.btnModeLab.addEventListener('click', () => setMode('lab'));
   els.btnModeExam.addEventListener('click', () => setMode('exam'));
   els.btnModeDetective?.addEventListener('click', () => setMode('detective'));
+  els.btnUiSimple?.addEventListener('click', () => setUiMode('simple'));
+  els.btnUiExpert?.addEventListener('click', () => setUiMode('expert'));
+  els.btnTheme?.addEventListener('click', () => {
+    setTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
+  });
+  els.btnLabMenu?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    toggleLabMenu();
+  });
+  els.labMenu?.addEventListener('click', (e) => {
+    if (e.target.closest('button')) toggleLabMenu(false);
+  });
+  document.addEventListener('pointerdown', (e) => {
+    if (els.labMenu && !els.labMenu.classList.contains('hidden') && els.labMenuWrap && !els.labMenuWrap.contains(e.target)) {
+      toggleLabMenu(false);
+    }
+  });
+  els.btnModeChipExit?.addEventListener('click', () => setMode('lab'));
+  els.btnOnboardClose?.addEventListener('click', dismissOnboarding);
+  els.btnResetParams?.addEventListener('click', resetParams);
+  document.querySelectorAll('[data-proxy]').forEach((b) => {
+    b.addEventListener('click', () => document.getElementById(b.dataset.proxy)?.click());
+  });
   Object.entries(els.camBtns).forEach(([name, b]) =>
     b?.addEventListener('click', () => {
       if (name === 'section' && !state.section) setSection(true);
@@ -1995,6 +2147,10 @@ function bindEvents() {
   // Klavye kısayolları (form alanı dışında): Boşluk = kaynak, K = kesit, T = termal, Esc = modal kapat, 1/2/3 = kamera
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
+      if (els.labMenu && !els.labMenu.classList.contains('hidden')) {
+        toggleLabMenu(false);
+        return;
+      }
       if (mechtest.isOpen) mechtest.close();
       else if (metallurgy.isOpen) metallurgy.close();
       else if (ndt.isOpen) ndt.close();
@@ -2027,10 +2183,16 @@ function init() {
   syncDistortionUi();
   syncMobileOrbitMode();
   bindEvents();
+  setUiMode(document.documentElement.dataset.ui || 'simple');
+  setTheme(document.documentElement.dataset.theme || 'dark');
+  syncModeChip();
+  if (els.onboardStrip) {
+    els.onboardStrip.classList.toggle('hidden', safeGet(ONBOARD_KEY) === '1');
+  }
   update();
   syncSlagUi();
   setStatusBadge('idle', 'HAZIR');
-  els.phaseLabel.textContent = 'Beklemede — Parametreleri seçip kaynağı başlatın (Boşluk: Başlat • K: Kesit • T: Termal • 1/2/3: Kamera)';
+  els.phaseLabel.textContent = 'Beklemede — Parametreleri seçip kaynağı başlatın';
   els.drawer.classList.contains('collapsed') && toggleDrawer(false);
   if (scene) setCamera('overview');
   // Hata ayıklama / otomatik test erişimi
@@ -2040,7 +2202,8 @@ function init() {
     setThermal, toggleThermal, setDistortion, cycleDistortion, chipSlag, computeThermalScale,
     toggleFullscreen, syncFullscreenUi, scheduleViewportResize,
     loadCase, loadDetectiveCase, submitDetectiveCase,
-    pinRefA, clearRefA, compareWithIdealCaseSolution, resetExamProgress, openMicroscopeInteractive
+    pinRefA, clearRefA, compareWithIdealCaseSolution, resetExamProgress, openMicroscopeInteractive,
+    setUiMode, setTheme, toggleLabMenu, applyParamsToForm, readParams, resetParams, dismissOnboarding, syncContextControls
   };
 }
 

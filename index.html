@@ -1,25 +1,26 @@
 <!DOCTYPE html>
-<html lang="tr">
+<html lang="tr" data-theme="dark" data-ui="simple">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#0b0f15" />
+  <meta name="theme-color" content="#0f1216" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./icons/icon-192.png" />
-  <meta name="description" content="19 kaynak yöntemi, 13 malzeme ve heterojen çift, 25 sınav vakası, 8 Arıza Dedektifi, sarf malzemeler, PWHT, canlı Schaeffler–Bystram ve CCT diyagramları, sanal Çekme/Charpy testi, NDT (RT/UT), optik metalografi mikroskobu ve FLIR termal kamera içeren etkileşimli 3B kaynak simülatörü." />
+  <meta name="description" content="v3.0 — 19 kaynak yöntemi, 13 malzeme ve heterojen çift, 25 sınav vakası, 8 Arıza Dedektifi, Sade/Uzman modu, Açık/Koyu tema, sarf malzemeler, PWHT, canlı Schaeffler–Bystram ve CCT diyagramları, sanal Çekme/Charpy testi, NDT (RT/UT), optik metalografi mikroskobu ve FLIR termal kamera içeren etkileşimli 3B kaynak simülatörü." />
   <meta property="og:title" content="3B Kaynak Teknolojileri Laboratuvarı &amp; Sınav Vaka Simülatörü" />
-  <meta property="og:description" content="Tarayıcı tabanlı 3B kaynak ve metalurji laboratuvarı: 19 yöntem, 25 sınav vakası, 8 Arıza Dedektifi, PWHT, Schaeffler/CCT diyagramları, sanal Çekme/Charpy testi, NDT (RT/UT), mikroskop ve FLIR termal kamera." />
+  <meta property="og:description" content="Tarayıcı tabanlı 3B kaynak ve metalurji laboratuvarı: 19 yöntem, 25 sınav vakası, 8 Arıza Dedektifi, Sade/Uzman modu, Açık/Koyu tema, PWHT, Schaeffler/CCT diyagramları, sanal Çekme/Charpy testi, NDT (RT/UT), mikroskop ve FLIR termal kamera." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://mufettisbukrek.github.io/3d-kaynak-simulatoru/" />
   <meta property="og:locale" content="tr_TR" />
   <meta name="twitter:card" content="summary" />
   <meta name="twitter:title" content="3B Kaynak Teknolojileri Laboratuvarı &amp; Sınav Vaka Simülatörü" />
-  <meta name="twitter:description" content="19 yöntem, 25 sınav vakası, 8 Arıza Dedektifi, Schaeffler/CCT diyagramları, PWHT, sanal Çekme/Charpy testi, NDT ve FLIR termal kamera." />
+  <meta name="twitter:description" content="19 yöntem, 25 sınav vakası, 8 Arıza Dedektifi, Sade/Uzman modu, Açık/Koyu tema, Schaeffler/CCT diyagramları, PWHT, sanal Çekme/Charpy testi, NDT ve FLIR termal kamera." />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%231e293b'/%3E%3Cstop offset='100%25' stop-color='%230b0f15'/%3E%3C/linearGradient%3E%3CradialGradient id='arc' cx='50%25' cy='50%25' r='50%25'%3E%3Cstop offset='0%25' stop-color='%23ffffff'/%3E%3Cstop offset='40%25' stop-color='%23fb923c'/%3E%3Cstop offset='100%25' stop-color='%23f97316' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='url(%23g)' stroke='%23f97316' stroke-width='2.5'/%3E%3Cpath d='M16 20 C16 11 48 11 48 20 L50 40 C50 49 41 55 32 56 C23 55 14 49 14 40 Z' fill='%23171f2b' stroke='%2338bdf8' stroke-width='2.2'/%3E%3Crect x='20' y='23' width='24' height='11' rx='3.5' fill='%23090d14' stroke='%2322d3ee' stroke-width='1.8'/%3E%3Ccircle cx='32' cy='28.5' r='9' fill='url(%23arc)'/%3E%3Ccircle cx='32' cy='28.5' r='3.2' fill='%23ffffff'/%3E%3Cpath d='M25 44 L39 44 M28 49 L36 49' stroke='%2364748b' stroke-width='2' stroke-linecap='round'/%3E%3Cpath d='M48 14 L53 9 M52 21 L58 19 M16 14 L11 9' stroke='%23fb923c' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E" />
   <title>3B Kaynak Teknolojileri Laboratuvarı &amp; Sınav Vaka Simülatörü</title>
+  <script>(function(){var d=document.documentElement;try{var t=localStorage.getItem('kaynakSim3d.ui.theme.v3'),u=localStorage.getItem('kaynakSim3d.ui.mode.v3');d.dataset.theme=(t==='light'||t==='dark')?t:'dark';d.dataset.ui=(u==='expert')?'expert':'simple';}catch(e){}})();</script>
   <link rel="stylesheet" href="./style.css" />
   <script type="importmap">
     {
@@ -34,7 +35,7 @@
 <body>
   <div id="app-shell">
     <!-- ================================================================
-         ÜST BAR (HEADER): Başlık, Mod Seçici ve 3B Kamera Kısayolları
+         ÜST BAR (HEADER): Marka, Aktif Mod Rozeti, Sade/Uzman, Menü & Tema
          ================================================================ -->
     <header id="top-bar">
       <div class="brand-group">
@@ -42,197 +43,100 @@
           <span class="spark-dot"></span>
         </div>
         <div class="brand-text">
-          <h1>3B KAYNAK TEKNOLOJİLERİ LAB</h1>
-          <span class="brand-sub">Metalurji &amp; Sınav Vaka Simülatörü</span>
+          <h1>Kaynak Teknolojileri Lab</h1>
+          <span class="brand-sub">3B Metalurji &amp; Sınav Simülatörü</span>
         </div>
+        <span id="app-version" class="version-pill" title="Sürüm 3.0 — Modern Arayüz &amp; Akademik Revizyon">v3.0</span>
       </div>
 
-      <nav class="mode-switcher" aria-label="Çalışma Modu">
-        <button id="btn-mode-lab" class="mode-btn active" type="button" data-mode="lab">
-          Serbest 3B Laboratuvar
-        </button>
-        <button id="btn-mode-exam" class="mode-btn" type="button" data-mode="exam">
-          Sınav Vaka Modu <span id="exam-count-pill" class="count-pill">25</span>
-        </button>
-        <button id="btn-mode-detective" class="mode-btn" type="button" data-mode="detective">
-          Arıza Dedektifi <span id="detective-count-pill" class="count-pill">8</span>
-        </button>
-      </nav>
+      <div id="mode-chip" class="mode-chip hidden" aria-live="polite">
+        <span id="mode-chip-label">Sınav Vaka Modu</span>
+        <button id="btn-mode-chip-exit" type="button" title="Serbest 3B Laboratuvara dön" aria-label="Serbest Laboratuvara dön">✕</button>
+      </div>
 
       <div class="topbar-right">
-        <div class="camera-group" role="group" aria-label="Kamera ve Görünüm">
-          <span class="group-label">KAMERA</span>
-          <button id="btn-cam-overview" class="cam-btn active" type="button" data-cam="overview" title="Genel izometrik görünüm">
-            Genel
-          </button>
-          <button id="btn-cam-arc" class="cam-btn" type="button" data-cam="arc" title="Torç ve ark/keyhole yakın plan">
-            Ark Yakın
-          </button>
-          <button id="btn-cam-section" class="cam-btn" type="button" data-cam="section" title="Canlı enine kesit / röntgen görünümü">
-            Canlı Kesit
-          </button>
-          <button id="btn-cam-thermal" class="cam-btn thermal-btn" type="button" aria-pressed="false" title="FLIR Termal Kamera (IR) ısı haritası görünümü">
-            Termal (IR)
-          </button>
-          <button id="btn-distortion-mode" class="cam-btn dist-btn" type="button" data-dist="1x" title="3B Açısal Çarpılma (Termal Distorsiyon): 1× Gerçekçi / 5× Öğretici / Kapalı (Kelepçeli)">
-            📐 Çarpılma: 1×
-          </button>
-          <button id="btn-chip-slag" class="cam-btn slag-btn" type="button" disabled title="SMAW / FCAW / SAW kaynağı tamamlandıktan sonra cüruf kabuğunu kırın (veya 3B dikiş üstüne tıklayın)">
-            🔨 Cüruf Kır
-          </button>
+        <div id="ui-mode-toggle" class="segmented" role="group" aria-label="Arayüz Modu">
+          <button id="btn-ui-simple" class="seg-btn active" type="button" aria-pressed="true" title="Ders ve ilk kullanım için sade, ferah görünüm">Sade</button>
+          <button id="btn-ui-expert" class="seg-btn" type="button" aria-pressed="false" title="Tüm metalurji, PWHT, kamera ve telemetri kontrollerini göster">Uzman</button>
         </div>
 
-        <div class="audio-control" role="group" aria-label="Kaynak Sesi Kontrolü">
-          <button id="btn-audio-toggle" class="audio-btn" type="button" aria-pressed="true" title="Kaynak Sesi Açık / Kapalı (Mute)">
-            🔊
+        <div class="menu-wrap" id="lab-menu-wrap">
+          <button id="btn-lab-menu" class="menu-trigger" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="lab-menu">
+            <span class="ico" aria-hidden="true">🧪</span>
+            <span class="lbl">Analiz &amp; Laboratuvar</span>
+            <span class="caret" aria-hidden="true">▾</span>
           </button>
-          <input id="slider-audio-vol" class="audio-vol" type="range" min="0" max="100" step="5" value="55" aria-label="Ses Seviyesi" title="Ses Seviyesi" />
+          <div id="lab-menu" class="lab-menu hidden" role="menu" aria-label="Analiz Araçları ve Çalışma Modu">
+            <div class="menu-group">
+              <div class="menu-group-label">Analiz Araçları</div>
+              <button id="btn-open-microscope" class="menu-item btn-tool-scope" type="button" role="menuitem" title="Sanal Metalografi Mikroskobunu Aç">
+                <span class="menu-ico" aria-hidden="true">🔬</span>
+                <span class="menu-text"><strong>Mikroskop</strong><small>Optik metalografi (200× / 500×)</small></span>
+              </button>
+              <button id="btn-open-ndt" class="menu-item btn-tool-ndt" type="button" role="menuitem" title="Tahribatsız Muayene: Röntgen (RT) ve Ultrasonik (UT A-Scan)">
+                <span class="menu-ico" aria-hidden="true">📡</span>
+                <span class="menu-text"><strong>NDT (RT / UT)</strong><small>Radyografi ve ultrasonik A-Scan</small></span>
+              </button>
+              <button id="btn-open-metallurgy" class="menu-item btn-tool-met" type="button" role="menuitem" title="İleri Metalurji Diyagramları: Canlı Schaeffler–Bystram &amp; CCT (Δt8/5)">
+                <span class="menu-ico" aria-hidden="true">📈</span>
+                <span class="menu-text"><strong>Diyagramlar</strong><small>Schaeffler–Bystram &amp; CCT (Δt 8/5)</small></span>
+              </button>
+              <button id="btn-open-mechtest" class="menu-item btn-tool-mech" type="button" role="menuitem" title="Sanal Tahribatlı Mekanik Test İstasyonu: Çekme &amp; Charpy Darbe">
+                <span class="menu-ico" aria-hidden="true">⚙</span>
+                <span class="menu-text"><strong>Mekanik Test</strong><small>Sanal Çekme (σ–ε) &amp; Charpy (J)</small></span>
+              </button>
+            </div>
+
+            <div class="menu-sep" role="separator"></div>
+
+            <div class="menu-group">
+              <div class="menu-group-label">Çalışma Modu</div>
+              <nav class="mode-switcher" aria-label="Çalışma Modu">
+                <button id="btn-mode-lab" class="menu-item mode-btn active" type="button" role="menuitem" data-mode="lab">
+                  <span class="menu-ico" aria-hidden="true">🧊</span>
+                  <span class="menu-text"><strong>Serbest 3B Laboratuvar</strong><small>19 yöntem &amp; 13 malzeme</small></span>
+                </button>
+                <button id="btn-mode-exam" class="menu-item mode-btn" type="button" role="menuitem" data-mode="exam">
+                  <span class="menu-ico" aria-hidden="true">📝</span>
+                  <span class="menu-text"><strong>Sınav Vakaları</strong><small>Puanlı mühendislik senaryoları</small></span>
+                  <span id="exam-count-pill" class="count-pill">25</span>
+                </button>
+                <button id="btn-mode-detective" class="menu-item mode-btn" type="button" role="menuitem" data-mode="detective">
+                  <span class="menu-ico" aria-hidden="true">🕵</span>
+                  <span class="menu-text"><strong>Arıza Dedektifi</strong><small>Adli metalurji teşhis vakaları</small></span>
+                  <span id="detective-count-pill" class="count-pill">8</span>
+                </button>
+              </nav>
+            </div>
+          </div>
         </div>
 
-        <button id="btn-fullscreen" class="cam-btn fullscreen-btn" type="button" aria-pressed="false" title="Tam ekran moduna geç (tarayıcı çubuklarını gizle)">
-          ⛶ Tam Ekran
-        </button>
+        <div class="topbar-icons">
+          <div class="audio-control" role="group" aria-label="Kaynak Sesi Kontrolü">
+            <button id="btn-audio-toggle" class="icon-btn-top audio-btn" type="button" aria-pressed="true" title="Kaynak Sesi Açık / Kapalı (Mute)" aria-label="Kaynak Sesi Açık / Kapalı">
+              🔊
+            </button>
+            <input id="slider-audio-vol" class="audio-vol expert-only" type="range" min="0" max="100" step="5" value="55" aria-label="Ses Seviyesi" title="Ses Seviyesi" />
+          </div>
+
+          <button id="btn-theme-toggle" class="icon-btn-top" type="button" aria-label="Açık temaya geç" title="Açık / Koyu Tema (Projektör için)">
+            <span class="ico" aria-hidden="true">☀</span>
+            <span class="lbl">Açık</span>
+          </button>
+
+          <button id="btn-fullscreen" class="icon-btn-top fullscreen-btn" type="button" aria-pressed="false" title="Tam ekran moduna geç (tarayıcı çubuklarını gizle)">
+            <span class="ico" aria-hidden="true">⛶</span>
+            <span class="lbl">Tam Ekran</span>
+          </button>
+        </div>
       </div>
     </header>
 
     <!-- ================================================================
-         ANA ÇALIŞMA ALANI: Sol (3B Sahne + Alt Grafik Çekmecesi) | Sağ Panel
+         ANA ÇALIŞMA ALANI: Sol Kontrol Paneli | Sağ (3B Sahne + Alt Grafik)
          ================================================================ -->
     <div id="workspace-grid">
-      <main id="left-stage">
-        <!-- 3B SAHNE ALANI & CANLI TELEMETRİ ŞERİDİ -->
-        <div id="stage-viewport-wrap">
-          <section id="viewport-area" aria-label="3B Kaynak Sahnesi">
-            <div id="canvas-container"></div>
-
-            <!-- Üst Canlı Telemetri Şeridi -->
-            <div id="telemetry-strip" aria-live="polite">
-              <div class="telemetry-metrics">
-                <div class="metric-chip">
-                  <span id="lbl-tel-heat" class="metric-label">ISI GİRDİSİ (E)</span>
-                  <span id="tel-heat-input" class="metric-value cyan">0.80 kJ/mm</span>
-                </div>
-                <div class="metric-chip">
-                  <span id="lbl-tel-pen" class="metric-label">NÜFUZİYET (D × G)</span>
-                  <span id="tel-penetration" class="metric-value orange">3.4 × 5.8 mm</span>
-                </div>
-                <div class="metric-chip">
-                  <span id="lbl-tel-haz" class="metric-label">ITAB (HAZ) GENİŞLİĞİ</span>
-                  <span id="tel-haz-width" class="metric-value">4.2 mm</span>
-                </div>
-                <div class="metric-chip">
-                  <span id="lbl-tel-cool" class="metric-label">SOĞUMA HIZI</span>
-                  <span id="tel-cooling" class="metric-value">Orta</span>
-                </div>
-              </div>
-
-              <div class="telemetry-status">
-                <span id="tel-status-badge" class="status-badge badge-idle">HAZIR</span>
-                <div id="tel-defect-badges" class="defect-badges"></div>
-              </div>
-            </div>
-
-            <!-- FLIR TERMAL KAMERA SICAKLIK SKALASI (Sadece Termal IR Açıkken) -->
-            <div id="thermal-legend" class="thermal-legend hidden" aria-label="FLIR Sıcaklık Skalası">
-              <div class="thermal-legend-title">FLIR IR (°C)</div>
-              <div class="thermal-legend-body">
-                <div class="thermal-colorbar"></div>
-                <div class="thermal-ticks">
-                  <span id="thermal-tick-max">1900 °C</span>
-                  <span id="thermal-tick-75">1430</span>
-                  <span id="thermal-tick-50">960</span>
-                  <span id="thermal-tick-25">490</span>
-                  <span id="thermal-tick-min">25 °C</span>
-                </div>
-              </div>
-              <div id="thermal-legend-meta" class="thermal-legend-meta">T_ön: 0 °C</div>
-            </div>
-
-            <!-- Alt Sol Kaynak İlerleme HUD Şeridi -->
-            <div id="viewport-hud-bottom">
-              <div class="progress-wrap">
-                <span id="weld-phase-label">Beklemede — Parametreleri seçip kaynağı başlatın</span>
-                <div id="weld-progress-bar">
-                  <div id="weld-progress-fill" style="width: 0%;"></div>
-                </div>
-              </div>
-              <div class="viewport-hint">Sol tık: Döndür • Tekerlek: Yakınlaştır • Sağ tık: Kaydır</div>
-              <button id="btn-touch-orbit-lock" class="touch-orbit-btn" type="button" aria-pressed="false" title="Sayfa kaydırma açık (3B döndürme kilitli) — 3B döndürmek için dokunun">
-                🔒 Kaydırma
-              </button>
-            </div>
-          </section>
-
-          <!-- CANLI KESİT BÖLGE / MİKROSKOP ARAÇ ÇUBUĞU -->
-          <div id="microscope-toolbar" class="microscope-toolbar hidden" role="toolbar" aria-label="Kesit Metalografi Bölgeleri">
-            <span class="scope-bar-label">🔬 MİKROSKOP:</span>
-            <button class="scope-zone-btn" type="button" data-zone="fz">Kaynak Metali / NZ</button>
-            <button class="scope-zone-btn" type="button" data-zone="cghaz">İri Taneli ITAB / TMAZ</button>
-            <button class="scope-zone-btn" type="button" data-zone="fghaz">İnce Taneli ITAB</button>
-            <button class="scope-zone-btn" type="button" data-zone="bm">Ana Metal</button>
-          </div>
-
-          <!-- SANAL OPTİK METALOGRAFİ MİKROSKOBU PENCERESİ -->
-          <div id="microscope-panel" class="microscope-panel hidden" aria-label="Optik Metalografi Mikroskobu">
-            <div class="microscope-head">
-              <span class="scope-title">🔬 OPTİK METALOGRAFİ</span>
-              <div class="scope-head-controls">
-                <button class="scope-mag-btn active" type="button" data-mag="200">200×</button>
-                <button class="scope-mag-btn" type="button" data-mag="500">500×</button>
-                <button id="btn-close-microscope" class="scope-close-btn" type="button" title="Mikroskobu Kapat">✕</button>
-              </div>
-            </div>
-            <div class="microscope-lens-wrap">
-              <canvas id="microscope-canvas"></canvas>
-            </div>
-            <div id="microscope-zone-label" class="microscope-zone-label">İri Taneli ITAB</div>
-            <div id="microscope-phase-title" class="microscope-phase-title">Mikroyapı</div>
-            <div id="microscope-caption" class="microscope-caption"></div>
-          </div>
-        </div>
-
-        <!-- ALT KATLANABİLİR PANEL: 2B SERTLİK-MESAFE GRAFİĞİ + ANALİZ ÖZETİ -->
-        <section id="bottom-drawer" aria-label="Metalurjik Analiz ve Sertlik Profili">
-          <div class="drawer-header">
-            <div class="drawer-title-group">
-              <span class="accent-bar"></span>
-              <h2>CANLI ITAB (HAZ) SERTLİK–MESAFE PROFİLİ &amp; METALURJİK ANALİZ</h2>
-              <span id="chart-behavior-pill" class="behavior-pill">Martenzit Piki (HMK → HMT)</span>
-            </div>
-            <div class="drawer-actions">
-              <button id="btn-pin-ref-a" class="ref-btn" type="button" title="Mevcut sertlik eğrisini Referans A olarak sabitle">
-                Referans Sabitle (A)
-              </button>
-              <button id="btn-clear-ref-a" class="ref-btn ref-clear-btn" type="button" disabled title="Sabitlenmiş Referans A eğrisini temizle">
-                Temizle
-              </button>
-              <button id="btn-toggle-drawer" class="drawer-toggle-btn" type="button" aria-expanded="true">
-                Paneli Gizle ▾
-              </button>
-            </div>
-          </div>
-
-          <div class="drawer-body">
-            <div class="chart-panel">
-              <div id="chart-ab-badge" class="chart-ab-badge hidden" aria-live="polite"></div>
-              <div class="chart-wrapper">
-                <canvas id="hardness-chart"></canvas>
-              </div>
-            </div>
-
-            <div class="analysis-panel">
-              <div class="analysis-header">ANLIK METALURJİK ANALİZ ÖZETİ</div>
-              <div id="analysis-log" class="analysis-log">
-                <p class="muted-placeholder">Kaynak parametreleri seçildiğinde ısı girdisi, nüfuziyet geometrisi, ITAB sertlik davranışı ve kaynak hataları burada listelenir.</p>
-              </div>
-            </div>
-          </div>
-        </section>
-      </main>
-
-      <!-- ================================================================
-           SAĞ KONTROL PANELİ: Sınav Vaka Kartı + Proses Parametreleri + Aksiyonlar
-           ================================================================ -->
+      <!-- SOL KONTROL PANELİ: 3 Adımlı Akış + Sınav / Arıza Dedektifi Kartları -->
       <aside id="control-panel" aria-label="Kaynak Parametreleri ve Vaka Kontrolü">
         <div class="panel-scroll">
           <!-- SINAV VAKA KARTI (Sadece Sınav Vaka Modunda Görünür) -->
@@ -332,9 +236,12 @@
             </div>
           </section>
 
-          <!-- PROSES & METALURJİ PARAMETRE KONTROLLERİ -->
+          <!-- ADIM 1 & ADIM 2: PROSES VE MALZEME PARAMETRELERİ -->
           <section id="params-form" class="params-section">
-            <div class="section-heading">PROSES &amp; MALZEME PARAMETRELERİ</div>
+            <div class="step-head">
+              <span class="step-num">1</span>
+              <span>Kurulum</span>
+            </div>
 
             <div class="form-field">
               <label for="select-method">Kaynak Yöntemi</label>
@@ -350,18 +257,6 @@
 
             <div id="solid-state-banner" class="solid-state-banner hidden" role="status"></div>
 
-            <div id="group-polarity" class="form-field">
-              <label for="select-polarity">Kutuplama (Polarite)</label>
-              <select id="select-polarity"></select>
-              <span id="polarity-hint" class="field-hint"></span>
-            </div>
-
-            <div id="group-shielding" class="form-field">
-              <label for="select-shielding">Koruyucu Ortam / Örtü / Alev</label>
-              <select id="select-shielding"></select>
-              <span id="shielding-hint" class="field-hint"></span>
-            </div>
-
             <div id="group-consumable" class="form-field">
               <label id="label-consumable" for="select-consumable">Elektrot / Örtü / Dolgu</label>
               <select id="select-consumable"></select>
@@ -374,7 +269,10 @@
               <span id="tungsten-hint" class="field-hint"></span>
             </div>
 
-            <div class="slider-divider"></div>
+            <div class="step-head">
+              <span class="step-num">2</span>
+              <span>Temel Parametreler</span>
+            </div>
 
             <div id="group-slider-current" class="form-field slider-field">
               <div class="slider-label-row">
@@ -409,38 +307,224 @@
               <input id="slider-preheat" type="range" min="0" max="400" step="10" value="0" />
             </div>
 
-            <div id="group-pwht" class="form-field">
-              <label for="select-pwht">PWHT (Kaynak Sonrası Isıl İşlem)</label>
-              <select id="select-pwht"></select>
-              <span id="pwht-hint" class="field-hint"></span>
-            </div>
+            <details id="advanced-settings" class="adv-settings expert-only">
+              <summary>İleri Ayarlar — Kutuplama, Koruyucu Gaz, PWHT</summary>
+              <div class="adv-settings-body">
+                <div id="group-polarity" class="form-field">
+                  <label for="select-polarity">Kutuplama (Polarite)</label>
+                  <select id="select-polarity"></select>
+                  <span id="polarity-hint" class="field-hint"></span>
+                </div>
+
+                <div id="group-shielding" class="form-field">
+                  <label for="select-shielding">Koruyucu Ortam / Örtü / Alev</label>
+                  <select id="select-shielding"></select>
+                  <span id="shielding-hint" class="field-hint"></span>
+                </div>
+
+                <div id="group-pwht" class="form-field">
+                  <label for="select-pwht">PWHT (Kaynak Sonrası Isıl İşlem)</label>
+                  <select id="select-pwht"></select>
+                  <span id="pwht-hint" class="field-hint"></span>
+                </div>
+              </div>
+            </details>
           </section>
         </div>
 
-        <!-- SABİT ALT AKSİYON BUTONLARI -->
+        <!-- ADIM 3: SABİT ALT AKSİYON VE CANLI DEĞERLER -->
         <div class="panel-actions">
-          <button id="btn-start-weld" class="btn-primary" type="button">
-            ▶ Kaynağı Başlat / Tekrarla
-          </button>
-          <div class="panel-actions-grid">
-            <button id="btn-toggle-section" class="btn-secondary" type="button" aria-pressed="false">
-              ◫ Kesiti Aç / Kapat
+          <div class="step-head step-head-compact">
+            <span class="step-num">3</span>
+            <span>Kaynak &amp; Canlı Değerler</span>
+          </div>
+
+          <div id="telemetry-strip" class="live-card" aria-live="polite">
+            <div class="telemetry-metrics">
+              <div class="metric-chip">
+                <span id="lbl-tel-heat" class="metric-label">ISI GİRDİSİ (E)</span>
+                <span id="tel-heat-input" class="metric-value">0.80 kJ/mm</span>
+              </div>
+              <div class="metric-chip">
+                <span class="metric-label">TEPE SICAKLIK</span>
+                <span id="tel-peak-temp" class="metric-value">— °C</span>
+              </div>
+              <div class="metric-chip expert-only">
+                <span id="lbl-tel-pen" class="metric-label">NÜFUZİYET (D × G)</span>
+                <span id="tel-penetration" class="metric-value">3.4 × 5.8 mm</span>
+              </div>
+              <div class="metric-chip expert-only">
+                <span id="lbl-tel-haz" class="metric-label">ITAB (HAZ) GENİŞLİĞİ</span>
+                <span id="tel-haz-width" class="metric-value">4.2 mm</span>
+              </div>
+              <div class="metric-chip expert-only">
+                <span id="lbl-tel-cool" class="metric-label">SOĞUMA HIZI</span>
+                <span id="tel-cooling" class="metric-value">Orta</span>
+              </div>
+            </div>
+
+            <div class="telemetry-status">
+              <span id="tel-status-badge" class="status-badge badge-idle">HAZIR</span>
+              <div id="tel-defect-badges" class="defect-badges"></div>
+            </div>
+          </div>
+
+          <div class="action-row">
+            <button id="btn-start-weld" class="btn-primary" type="button">
+              ▶ Kaynağı Başlat / Tekrarla
             </button>
-            <button id="btn-open-microscope" class="btn-secondary btn-tool-scope" type="button" title="Sanal Metalografi Mikroskobunu Aç">
-              🔬 Mikroskop
+            <button id="btn-reset-params" class="btn-ghost" type="button" title="Parametreleri yöntem varsayılanına döndür">
+              ↺ Sıfırla
             </button>
-            <button id="btn-open-ndt" class="btn-secondary btn-tool-ndt" type="button" title="Tahribatsız Muayene: Röntgen (RT) ve Ultrasonik (UT A-Scan)">
-              📡 NDT (RT / UT)
-            </button>
-            <button id="btn-open-metallurgy" class="btn-secondary btn-tool-met" type="button" title="İleri Metalurji Diyagramları: Canlı Schaeffler–Bystram &amp; CCT (Δt8/5)">
-              📈 Diyagramlar
-            </button>
-            <button id="btn-open-mechtest" class="btn-secondary btn-tool-mech" type="button" title="Sanal Tahribatlı Mekanik Test İstasyonu: Çekme &amp; Charpy Darbe">
-              ⚙ Mekanik Test
-            </button>
+          </div>
+
+          <div class="expert-shortcuts expert-only" role="group" aria-label="Hızlı Laboratuvar Kısayolları">
+            <button class="btn-secondary proxy-btn" type="button" data-proxy="btn-open-microscope">🔬 Mikroskop</button>
+            <button class="btn-secondary proxy-btn" type="button" data-proxy="btn-open-ndt">📡 NDT</button>
+            <button class="btn-secondary proxy-btn" type="button" data-proxy="btn-open-metallurgy">📈 Diyagram</button>
+            <button class="btn-secondary proxy-btn" type="button" data-proxy="btn-open-mechtest">⚙ Mekanik</button>
           </div>
         </div>
       </aside>
+
+      <!-- SAĞ ANA SAHNE: 3B GÖRÜNÜM + ALT SERTLİK GRAFİĞİ -->
+      <main id="left-stage">
+        <div id="stage-viewport-wrap">
+          <section id="viewport-area" aria-label="3B Kaynak Sahnesi">
+            <div id="canvas-container"></div>
+
+            <!-- İLK AÇILIŞ TEK SATIR REHBER ŞERİDİ (BLOKLAMAYAN) -->
+            <div id="onboard-strip" class="onboard-strip hidden" role="note" aria-label="Hızlı Başlangıç Rehberi">
+              <span class="onboard-text">1. Yöntem &amp; Malzeme seçin → 2. Kaynağı başlatın → 3. Kesit ve Laboratuvar analizlerini inceleyin</span>
+              <button id="btn-onboard-close" class="onboard-close" type="button" aria-label="Rehberi kapat" title="Kapat">×</button>
+            </div>
+
+            <!-- 3B SAHNE ÜSTÜ MİNİMAL YÜZER KONTROL HAPI -->
+            <div id="scene-pill" class="scene-pill" role="toolbar" aria-label="Sahne Görünümü">
+              <div class="pill-group expert-only" role="group" aria-label="Kamera Açıları">
+                <button id="btn-cam-overview" class="pill-btn cam-btn active" type="button" data-cam="overview" title="Genel izometrik görünüm">
+                  Genel
+                </button>
+                <button id="btn-cam-arc" class="pill-btn cam-btn" type="button" data-cam="arc" title="Torç ve ark/keyhole yakın plan">
+                  Ark Yakın
+                </button>
+                <button id="btn-cam-section" class="pill-btn cam-btn" type="button" data-cam="section" title="Canlı enine kesit / röntgen görünümü">
+                  Kesit Kamerası
+                </button>
+              </div>
+              <div class="pill-group" role="group" aria-label="Hızlı Sahne Kontrolleri">
+                <button id="btn-toggle-section" class="pill-btn" type="button" aria-pressed="false" title="Canlı enine kesit görünümünü aç veya kapat">
+                  ◫ Kesit
+                </button>
+                <button id="btn-cam-thermal" class="pill-btn thermal-btn" type="button" aria-pressed="false" title="FLIR Termal Kamera (IR) ısı haritası görünümü">
+                  Termal (IR)
+                </button>
+                <button id="btn-distortion-mode" class="pill-btn dist-btn" type="button" data-dist="1x" title="3B Açısal Çarpılma (Termal Distorsiyon): 1× Gerçekçi / 5× Öğretici / Kapalı (Kelepçeli)">
+                  📐 Çarpılma: 1×
+                </button>
+                <button id="btn-chip-slag" class="pill-btn slag-btn" type="button" disabled title="SMAW / FCAW / SAW kaynağı tamamlandıktan sonra cüruf kabuğunu kırın (veya 3B dikiş üstüne tıklayın)">
+                  🔨 Cüruf Kır
+                </button>
+              </div>
+            </div>
+
+            <!-- FLIR TERMAL KAMERA SICAKLIK SKALASI (Sadece Termal IR Açıkken) -->
+            <div id="thermal-legend" class="thermal-legend hidden" aria-label="FLIR Sıcaklık Skalası">
+              <div class="thermal-legend-title">FLIR IR (°C)</div>
+              <div class="thermal-legend-body">
+                <div class="thermal-colorbar"></div>
+                <div class="thermal-ticks">
+                  <span id="thermal-tick-max">1900 °C</span>
+                  <span id="thermal-tick-75">1430</span>
+                  <span id="thermal-tick-50">960</span>
+                  <span id="thermal-tick-25">490</span>
+                  <span id="thermal-tick-min">25 °C</span>
+                </div>
+              </div>
+              <div id="thermal-legend-meta" class="thermal-legend-meta">T_ön: 0 °C</div>
+            </div>
+
+            <!-- ALT SAHNE İLERLEME HUD ŞERİDİ -->
+            <div id="viewport-hud-bottom">
+              <div class="progress-wrap">
+                <span id="weld-phase-label">Beklemede — Parametreleri seçip kaynağı başlatın</span>
+                <div id="weld-progress-bar">
+                  <div id="weld-progress-fill" style="width: 0%;"></div>
+                </div>
+              </div>
+              <div class="viewport-hint expert-only">Sol tık: Döndür • Tekerlek: Yakınlaştır • Sağ tık: Kaydır</div>
+              <button id="btn-touch-orbit-lock" class="touch-orbit-btn" type="button" aria-pressed="false" title="Sayfa kaydırma açık (3B döndürme kilitli) — 3B döndürmek için dokunun">
+                🔒 Kaydırma
+              </button>
+            </div>
+          </section>
+
+          <!-- CANLI KESİT BÖLGE / MİKROSKOP ARAÇ ÇUBUĞU -->
+          <div id="microscope-toolbar" class="microscope-toolbar hidden" role="toolbar" aria-label="Kesit Metalografi Bölgeleri">
+            <span class="scope-bar-label">🔬 MİKROSKOP:</span>
+            <button class="scope-zone-btn" type="button" data-zone="fz">Kaynak Metali / NZ</button>
+            <button class="scope-zone-btn" type="button" data-zone="cghaz">İri Taneli ITAB / TMAZ</button>
+            <button class="scope-zone-btn" type="button" data-zone="fghaz">İnce Taneli ITAB</button>
+            <button class="scope-zone-btn" type="button" data-zone="bm">Ana Metal</button>
+          </div>
+
+          <!-- SANAL OPTİK METALOGRAFİ MİKROSKOBU PENCERESİ -->
+          <div id="microscope-panel" class="microscope-panel hidden" aria-label="Optik Metalografi Mikroskobu">
+            <div class="microscope-head">
+              <span class="scope-title">🔬 OPTİK METALOGRAFİ</span>
+              <div class="scope-head-controls">
+                <button class="scope-mag-btn active" type="button" data-mag="200">200×</button>
+                <button class="scope-mag-btn" type="button" data-mag="500">500×</button>
+                <button id="btn-close-microscope" class="scope-close-btn" type="button" title="Mikroskobu Kapat">✕</button>
+              </div>
+            </div>
+            <div class="microscope-lens-wrap">
+              <canvas id="microscope-canvas"></canvas>
+            </div>
+            <div id="microscope-zone-label" class="microscope-zone-label">İri Taneli ITAB</div>
+            <div id="microscope-phase-title" class="microscope-phase-title">Mikroyapı</div>
+            <div id="microscope-caption" class="microscope-caption"></div>
+          </div>
+        </div>
+
+        <!-- ALT KATLANABİLİR PANEL: 2B SERTLİK-MESAFE GRAFİĞİ + ANALİZ ÖZETİ -->
+        <section id="bottom-drawer" aria-label="Metalurjik Analiz ve Sertlik Profili">
+          <div class="drawer-header">
+            <div class="drawer-title-group">
+              <span class="accent-bar"></span>
+              <h2>Sertlik–Mesafe Profili (HV)</h2>
+              <span id="chart-behavior-pill" class="behavior-pill">Martenzit Piki (HMK → HMT)</span>
+            </div>
+            <div class="drawer-actions">
+              <button id="btn-pin-ref-a" class="ref-btn expert-only" type="button" title="Mevcut sertlik eğrisini Referans A olarak sabitle">
+                Referans Sabitle (A)
+              </button>
+              <button id="btn-clear-ref-a" class="ref-btn ref-clear-btn expert-only" type="button" disabled title="Sabitlenmiş Referans A eğrisini temizle">
+                Temizle
+              </button>
+              <button id="btn-toggle-drawer" class="drawer-toggle-btn" type="button" aria-expanded="true">
+                Grafiği Gizle ▾
+              </button>
+            </div>
+          </div>
+
+          <div class="drawer-body">
+            <div class="chart-panel">
+              <div id="chart-ab-badge" class="chart-ab-badge hidden" aria-live="polite"></div>
+              <div class="chart-wrapper">
+                <canvas id="hardness-chart"></canvas>
+              </div>
+            </div>
+
+            <div class="analysis-panel expert-only">
+              <div class="analysis-header">Anlık Metalurjik Analiz Özeti</div>
+              <div id="analysis-log" class="analysis-log">
+                <p class="muted-placeholder">Kaynak parametreleri seçildiğinde ısı girdisi, nüfuziyet geometrisi, ITAB sertlik davranışı ve kaynak hataları burada listelenir.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
     </div>
 
     <!-- YALNIZCA MOBİLDE (<= 900px) EKRAN ALTINA YAPIŞIK MİNİ KAYNAK BARI -->
@@ -461,7 +545,7 @@
       <div class="ndt-header">
         <div class="ndt-title-wrap">
           <span class="accent-bar"></span>
-          <h2>TAHRİBATSIZ MUAYENE (NDT) — RÖNTGEN (RT) &amp; ULTRASONİK (UT A-SCAN)</h2>
+          <h2>Tahribatsız Muayene (NDT) — Röntgen (RT) &amp; Ultrasonik (UT A-Scan)</h2>
         </div>
         <button id="btn-close-ndt" class="scope-close-btn" type="button" title="NDT Panelini Kapat">✕</button>
       </div>
@@ -510,7 +594,7 @@
       <div class="ndt-header">
         <div class="ndt-title-wrap">
           <span class="accent-bar"></span>
-          <h2>İLERİ KAYNAK METALURJİSİ DİYAGRAMLARI — SCHAEFFLER–BYSTRAM &amp; CCT (Δt 8/5)</h2>
+          <h2>İleri Metalurji Diyagramları — Schaeffler–Bystram &amp; CCT (Δt 8/5)</h2>
         </div>
         <button id="btn-close-metallurgy" class="scope-close-btn" type="button" title="Diyagram Panelini Kapat">✕</button>
       </div>
@@ -558,7 +642,7 @@
       <div class="ndt-header">
         <div class="ndt-title-wrap">
           <span class="accent-bar"></span>
-          <h2>TAHRİBATLI MEKANİK TEST İSTASYONU — SANAL ÇEKME (σ–ε) &amp; CHARPY DARBE (J)</h2>
+          <h2>Tahribatlı Mekanik Test İstasyonu — Sanal Çekme (σ–ε) &amp; Charpy Darbe (J)</h2>
         </div>
         <div class="mech-header-actions">
           <button id="btn-run-tensile" class="btn-run-tensile" type="button">
