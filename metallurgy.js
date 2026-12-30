@@ -6,7 +6,16 @@
  *
  * Saf HTML5 Canvas — Harici kütüphane gerektirmez.
  */
-import { MATERIALS, CONSUMABLES, PWHT_OPTIONS } from './data.js';
+import {
+  MATERIALS,
+  CONSUMABLES,
+  PWHT_OPTIONS,
+  SCHAEFFLER_LINES,
+  classifySchaefflerPoint,
+  computeSchaefflerAnalysis
+} from './data.js';
+
+export { classifySchaefflerPoint };
 
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 const round = (v, d = 1) => {
@@ -15,376 +24,22 @@ const round = (v, d = 1) => {
 };
 
 // ============================================================================
-// 1. SCHAEFFLER–BYSTRAM KİMYASAL EŞDEĞER VERİ TABANI (Cr_eş, Ni_eş)
+// 1. SCHAEFFLER–BYSTRAM HESAP ÖZETİ (data.js tek kaynak fonksiyonundan)
 // ============================================================================
-const FERROUS_SCHAEFFLER_MATERIALS = new Set([
-  'LOW_CARBON_STEEL',
-  'HIGH_CE_STEEL',
-  'AUSTENITIC_SS',
-  'DUPLEX_SS_2205',
-  'FERRITIC_SS_430',
-  'DISSIMILAR_CS_304'
-]);
-
-const BASE_EQUIVALENTS = {
-  LOW_CARBON_STEEL: {
-    isDissimilar: false,
-    a: { label: 'S235 Düşük C Çelik', short: 'S235', crEq: 0.6, niEq: 3.4, color: '#38bdf8' }
-  },
-  HIGH_CE_STEEL: {
-    isDissimilar: false,
-    a: { label: 'Yüksek C_eş Çelik (0.62)', short: 'Yüksek C_eş', crEq: 1.9, niEq: 8.6, color: '#f97316' }
-  },
-  AUSTENITIC_SS: {
-    isDissimilar: false,
-    a: { label: 'AISI 304 (18Cr-8Ni)', short: 'AISI 304', crEq: 18.8, niEq: 10.4, color: '#22d3ee' }
-  },
-  DUPLEX_SS_2205: {
-    isDissimilar: false,
-    a: { label: 'Dubleks 2205 (22Cr-5.5Ni-3Mo)', short: '2205', crEq: 25.6, niEq: 8.9, color: '#a855f7' }
-  },
-  FERRITIC_SS_430: {
-    isDissimilar: false,
-    a: { label: 'Ferritik AISI 430 (%17 Cr)', short: 'AISI 430', crEq: 17.4, niEq: 2.2, color: '#fbbf24' }
-  },
-  DISSIMILAR_CS_304: {
-    isDissimilar: true,
-    a: { label: 'Ana Metal A: Karbon Çeliği', short: 'AM-A (CS)', crEq: 0.6, niEq: 3.6, color: '#fb923c' },
-    b: { label: 'Ana Metal B: AISI 304', short: 'AM-B (304)', crEq: 18.8, niEq: 10.4, color: '#22d3ee' }
-  }
-};
-
-const FILLER_EQUIVALENTS = {
-  ER309L: { short: 'ER309L (23Cr-13Ni)', crEq: 23.8, niEq: 13.4, isStainless: true },
-  E309LT_1: { short: 'E309LT-1 Özlü (23Cr-13Ni)', crEq: 23.6, niEq: 13.2, isStainless: true },
-  ER308L: { short: 'ER308L (19.5Cr-10Ni)', crEq: 19.8, niEq: 10.5, isStainless: true },
-  E308LT_1: { short: 'E308LT-1 Özlü (19.5Cr-10Ni)', crEq: 19.6, niEq: 10.4, isStainless: true },
-  ER2209: { short: 'ER2209 (22.5Cr-9Ni-3Mo)', crEq: 25.8, niEq: 10.2, isStainless: true },
-  E2209T_1: { short: 'E2209T-1 Özlü (22.5Cr-9Ni)', crEq: 25.5, niEq: 10.1, isStainless: true },
-  ER70S_6: { short: 'ER70S-6 (Karbon Çeliği)', crEq: 1.1, niEq: 3.6, isStainless: false },
-  E71T_8: { short: 'E71T-8 (Bazik Özlü CS)', crEq: 0.9, niEq: 3.8, isStainless: false },
-  E71T_1: { short: 'E71T-1 (Rutil Özlü CS)', crEq: 0.9, niEq: 3.5, isStainless: false },
-  E7018_BASIC: { short: 'E7018 (Bazik Çelik)', crEq: 0.8, niEq: 3.4, isStainless: false },
-  E6013_RUTILE: { short: 'E6013 (Rutil Çelik)', crEq: 0.6, niEq: 3.1, isStainless: false },
-  E6010_CELLULOSIC: { short: 'E6010 (Selülozik Çelik)', crEq: 0.6, niEq: 3.0, isStainless: false },
-  SAW_BASIC: { short: 'SAW S2 + Bazik Toz', crEq: 0.9, niEq: 3.4, isStainless: false },
-  SAW_RUTILE: { short: 'SAW S2 + Rutil Toz', crEq: 0.8, niEq: 3.2, isStainless: false }
-};
-
-const METHOD_NOMINAL_DILUTION = {
-  TIG: 24,
-  MIG_MAG: 28,
-  FCAW: 27,
-  SMAW: 26,
-  SAW: 54,
-  PAW: 62,
-  LBW: 72,
-  EBW: 75,
-  OAW: 38,
-  RSW: 100,
-  ESW: 48
-};
-
-/**
- * Verilen (Cr_eş, Ni_eş) koordinatının Schaeffler diyagramındaki faz bölgesini sınıflandırır.
- */
-export function classifySchaefflerPoint(crEq, niEq) {
-  // Temel sınır fonksiyonları
-  // 1) A / A+M (Martenzit başlangıç sınırı, Cr <= 15.2 için): (0, 21.5) -> (15.2, 9.6)
-  const niAusteniteMartensite = 21.5 - 0.783 * crEq;
-  // 2) 0% δ-Ferrit sınırı (A / A+F): (15.2, 9.6) -> (26.0, 20.1)
-  const niZeroFerrite = 9.6 + 0.972 * (crEq - 15.2);
-  // 3) %5 δ-Ferrit çizgisi: (16.6, 9.4) -> (27.5, 19.2)
-  const ni5Ferrite = 9.4 + 0.899 * (crEq - 16.6);
-  // 4) %10 δ-Ferrit çizgisi: (18.0, 9.1) -> (29.2, 18.7)
-  const ni10Ferrite = 9.1 + 0.857 * (crEq - 18.0);
-  // 5) %100 Ferrit üst sınırı (A+F / F): (19.2, 5.2) -> (32.0, 15.0)
-  const niFullFerrite = 5.2 + 0.766 * (crEq - 19.2);
-  // 6) A+F / A+M+F alt sınırı (15.2, 9.6) -> (19.2, 5.2)
-  const niTripleUpper = 9.6 - 1.10 * (crEq - 15.2);
-  // 7) Saf Martenzit üst sınırı: (0, 13.0) -> (12.2, 6.8) -> (16.5, 0)
-  const niPureMartensite = crEq <= 12.2
-    ? 13.0 - 0.508 * crEq
-    : 6.8 - 1.581 * (crEq - 12.2);
-
-  if (crEq < 15.2) {
-    if (niEq >= niAusteniteMartensite) {
-      return {
-        code: 'A',
-        zone: 'Saf Östenit (A — %0 δ-Ferrit)',
-        ferritePct: 0,
-        riskLevel: 'warn',
-        riskText: 'Tam östenitik katılaşma: S/P safsızlıklarıyla düşük ergimeli tane sınırı filmi ve sıcak çatlak riski taşır.'
-      };
-    }
-    if (niEq <= Math.max(0, niPureMartensite)) {
-      return {
-        code: 'M',
-        zone: 'Martenzit (M — Sert & Gevrek)',
-        ferritePct: 0,
-        riskLevel: 'critical',
-        riskText: 'Yüksek sertlik ve hidrojen kaynaklı soğuk çatlak riski! Düşük Cr/Ni çeliklerde CCT soğuma hızı belirleyicidir.'
-      };
-    }
-    // (12.2, 6.8) - (15.2, 9.6) - (19.2, 5.2) üçgeni kontrolü
-    if (crEq >= 12.2 && niEq <= 6.8 + 0.933 * (crEq - 12.2) && niEq >= 6.8 - 0.228 * (crEq - 12.2)) {
-      return {
-        code: 'AMF',
-        zone: 'Östenit + Martenzit + Ferrit (Ö+M+F)',
-        ferritePct: 4,
-        riskLevel: 'critical',
-        riskText: 'Kısmi martenzit oluşumu nedeniyle füzyon sınırında gevrekleşme ve soğuk çatlak riski mevcuttur.'
-      };
-    }
-    if (crEq >= 12.2 && niEq < 6.8) {
-      return {
-        code: 'MF',
-        zone: 'Martenzit + Ferrit (M+F)',
-        ferritePct: 25,
-        riskLevel: 'critical',
-        riskText: 'Martenzit + iri ferrit karışımı; düşük darbe tokluğu ve çatlama riski.'
-      };
-    }
-    return {
-      code: 'AM',
-      zone: 'Östenit + Martenzit (Ö+M — Gevrek Geçiş)',
-      ferritePct: 0,
-      riskLevel: 'critical',
-      riskText: 'Aşırı seyrelme veya yetersiz Cr/Ni nedeniyle dikişte kırılgan martenzit fazı oluşur!'
-    };
-  }
-
-  // crEq >= 15.2
-  if (niEq >= niZeroFerrite) {
-    return {
-      code: 'A',
-      zone: 'Saf Östenit (A — %0 δ-Ferrit)',
-      ferritePct: 0,
-      riskLevel: 'warn',
-      riskText: 'δ-ferrit içermez (%0 δ-F): Katılaşma (sıcak) çatlağına duyarlı tam östenitik bölge.'
-    };
-  }
-
-  if (crEq <= 19.2 && niEq < niTripleUpper) {
-    if (niEq >= Math.max(0, 6.8 - 0.228 * (crEq - 12.2))) {
-      return {
-        code: 'AMF',
-        zone: 'Östenit + Martenzit + Ferrit (Ö+M+F)',
-        ferritePct: 6,
-        riskLevel: 'critical',
-        riskText: 'Geçiş üçgeni: Dikişte kısmi martenzit oluşumu ve soğuk çatlak tehlikesi!'
-      };
-    }
-    const mLine = 6.8 - 1.581 * (crEq - 12.2);
-    if (niEq < mLine) {
-      return {
-        code: 'M',
-        zone: 'Martenzit (M)',
-        ferritePct: 0,
-        riskLevel: 'critical',
-        riskText: 'Kırılgan martenzitik yapı.'
-      };
-    }
-    return {
-      code: 'MF',
-      zone: 'Martenzit + Ferrit (M+F)',
-      ferritePct: 35,
-      riskLevel: 'critical',
-      riskText: 'Kaba ferrit + martenzit karışımı; düşük tokluk.'
-    };
-  }
-
-  if (niEq <= niFullFerrite) {
-    if (crEq < 19.8 && niEq < 5.2 * (1 - (crEq - 19.2) / 0.6)) {
-      return {
-        code: 'MF',
-        zone: 'Martenzit + Ferrit (M+F)',
-        ferritePct: 60,
-        riskLevel: 'warn',
-        riskText: 'Ferrit ağırlıklı M+F yapısı; iri tane gevrekliği riski.'
-      };
-    }
-    return {
-      code: 'F',
-      zone: 'Ferrit (F — %100 δ/α-Ferrit)',
-      ferritePct: 100,
-      riskLevel: 'warn',
-      riskText: 'Allotropik dönüşümsüz HMK ferritik bölge: Yüksek ısıda iri tane büyümesi ve gevreklik (PWHT ile inceltilemez).'
-    };
-  }
-
-  // A + F bölgesi (niFullFerrite < niEq < niZeroFerrite)
-  if (niEq <= ni5Ferrite && niEq >= ni10Ferrite) {
-    const fEst = round(5 + ((ni5Ferrite - niEq) / Math.max(0.2, ni5Ferrite - ni10Ferrite)) * 5, 1);
-    return {
-      code: 'AF_SAFE',
-      zone: `Östenit + %${fEst} δ-Ferrit (GÜVENLİ PENCERE)`,
-      ferritePct: fEst,
-      riskLevel: 'ok',
-      riskText: 'İdeal paslanmaz dikiş penceresi (%5–10 δ-Ferrit): P/S safsızlıklarını çözerek sıcak çatlağı önler, σ fazı ve martenzit oluşturmaz.'
-    };
-  }
-
-  if (niEq > ni5Ferrite) {
-    const fEst = round(clamp(((niZeroFerrite - niEq) / Math.max(0.2, niZeroFerrite - ni5Ferrite)) * 5, 0.5, 4.9), 1);
-    return {
-      code: 'AF_LOW',
-      zone: `Östenit + %${fEst} δ-Ferrit (Düşük Ferrit)`,
-      ferritePct: fEst,
-      riskLevel: 'ok',
-      riskText: 'Düşük δ-ferritli östenitik yapı; sıcak çatlak direnci sınırda kabul edilebilir.'
-    };
-  }
-
-  // niEq < ni10Ferrite -> %10..%100 arası δ-ferrit
-  const span = Math.max(0.4, ni10Ferrite - niFullFerrite);
-  const fEst = round(clamp(10 + ((ni10Ferrite - niEq) / span) * 85, 10.5, 95), 0);
-  const isDuplexIdeal = fEst >= 35 && fEst <= 65;
-  return {
-    code: isDuplexIdeal ? 'AF_DUPLEX' : 'AF_HIGH',
-    zone: isDuplexIdeal
-      ? `Dubleks Östenit + ~%${fEst} δ-Ferrit`
-      : `Östenit + ~%${fEst} δ-Ferrit (Yüksek Ferrit)`,
-    ferritePct: fEst,
-    riskLevel: fEst > 70 ? 'warn' : 'ok',
-    riskText: isDuplexIdeal
-      ? 'Dubleks 2205 dengeli faz bölgesi; ancak yavaş soğumada 560–980 °C σ (sigma) fazı çökelmesine dikkat edilmelidir.'
-      : fEst > 30
-      ? 'Yüksek δ-ferrit oranı: Uzun süre 560–980 °C bandında kalırsa kırılgan σ fazı riski artar.'
-      : 'Tampon tel / orta δ-ferritli östenitik bölge; seyrelmeye karşı güvenli rezerv sağlar.'
-  };
-}
-
 /**
  * Mevcut değerlendirme sonucu için Schaeffler–Bystram hesap özetini üretir.
  */
 export function computeSchaefflerState(ev) {
   if (!ev || !ev.params) return null;
-  const matId = ev.params.material;
-  const mat = MATERIALS[matId];
-  const isFerrous = FERROUS_SCHAEFFLER_MATERIALS.has(matId);
-  if (ev.params.method === 'CW' || ev.params.method === 'HPW' || ev.params.method === 'USW') {
-    return {
-      applicable: false,
-      materialName: mat ? mat.name : matId,
-      notice:
-        `${ev.params.method} katı hal basınç kaynağı olduğundan sıvı ergime havuzu ve alaşım seyrelmesi (%D) oluşmaz. ` +
-        `Sıcaklık/dönüşüm davranışını "2. CCT / Δt₈/₅ & PWHT" sekmesinden inceleyebilirsiniz.`
-    };
-  }
-  if (!isFerrous) {
-    return {
-      applicable: false,
-      materialName: mat ? mat.name : matId,
-      notice:
-        `Schaeffler–Bystram diyagramı yalnızca Fe–Cr–Ni esaslı çelik ve paslanmaz çelik sistemlerine özgüdür. ` +
-        `Seçili malzeme (${mat ? mat.shortName : matId}) için yaşlanma, yeniden kristalleşme veya katı hal termal çevrimini "2. CCT / Δt₈/₅ & PWHT" sekmesinden inceleyiniz.`
-    };
-  }
-
-  const baseInfo = BASE_EQUIVALENTS[matId];
-  const consId = ev.params.consumable;
-  const filler = ev.params.method === 'TW'
-    ? { short: 'Termit Sıvı Fe (Fe₂O₃+2Al)', crEq: 0.7, niEq: 4.2, isStainless: false }
-    : ev.params.method === 'ESW'
-    ? { short: 'ESW Elektrot Teli (S2Mo / EM12K)', crEq: 1.0, niEq: 3.8, isStainless: false }
-    : (consId && FILLER_EQUIVALENTS[consId] ? FILLER_EQUIVALENTS[consId] : null);
-  const consObj = consId ? CONSUMABLES[consId] : null;
-  const hasIncompatibleNonFerrousFiller = Boolean(
-    consObj && consObj.kind === 'filler_wire' && !filler
-  );
-
-  // Seyrelme oranı (%D): DISSIMILAR_CS_304'te evaluateWeld'in dilutionPct değerini birebir kullan
-  let dilutionPct = ev.dilutionPct;
-  if (!Number.isFinite(dilutionPct)) {
-    if (ev.isSolidState) {
-      dilutionPct = 100;
-    } else if (!filler) {
-      dilutionPct = 100; // Otojen (dolgusuz LBW/EBW/PAW/OAW/RSW)
-    } else {
-      const baseD = METHOD_NOMINAL_DILUTION[ev.params.method] ?? 30;
-      const heatAdj = clamp(((ev.heatInputKjMm || 0.8) - 0.85) * 12, -6, 18);
-      dilutionPct = round(clamp(baseD + heatAdj, 15, 85), 1);
-    }
-  }
-  const dFrac = clamp(dilutionPct / 100, 0, 1);
-
-  // Ana metal etkin karışım noktası
-  let baseMix;
-  if (baseInfo.isDissimilar) {
-    // Yüksek seyrelmede (>%31) yüksek ısı iletkenlikli karbon çeliği ergime payı ve C alımı artar
-    const csShare = dilutionPct > 36 ? 0.68 : dilutionPct > 31 ? 0.60 : 0.50;
-    const co2CarbonBoost = ev.params.shielding === 'CO2_100' ? 1.2 : 0;
-    baseMix = {
-      label: `Ana Metal Karışımı (%${Math.round(csShare * 100)} CS + %${Math.round((1 - csShare) * 100)} 304)`,
-      short: 'AM Karışım',
-      crEq: round(baseInfo.a.crEq * csShare + baseInfo.b.crEq * (1 - csShare), 2),
-      niEq: round(baseInfo.a.niEq * csShare + baseInfo.b.niEq * (1 - csShare) + co2CarbonBoost, 2)
-    };
-  } else {
-    baseMix = { ...baseInfo.a };
-  }
-
-  let weldPoint;
-  if (filler && !ev.isSolidState) {
-    weldPoint = {
-      crEq: round(baseMix.crEq * dFrac + filler.crEq * (1 - dFrac), 2),
-      niEq: round(baseMix.niEq * dFrac + filler.niEq * (1 - dFrac), 2)
-    };
-  } else {
-    weldPoint = { crEq: baseMix.crEq, niEq: baseMix.niEq };
-  }
-
-  let phase = classifySchaefflerPoint(weldPoint.crEq, weldPoint.niEq);
-
-  // DISSIMILAR_CS_304 için evaluateWeld ile tam tutarlılık
-  if (matId === 'DISSIMILAR_CS_304' && ev.schaefflerZone) {
-    if (dilutionPct > 36 || (filler && !filler.isStainless) || (consId === 'ER308L' || consId === 'E308LT_1')) {
-      phase = {
-        ...phase,
-        zone: ev.schaefflerZone,
-        riskLevel: 'critical',
-        riskText:
-          filler && !filler.isStainless
-            ? `${filler.short} teli havuzun Cr/Ni oranını çökertti; dikiş kırılgan martenzit bölgesinde!`
-            : (consId === 'ER308L' || consId === 'E308LT_1')
-            ? `${filler.short} farklı metal kaynağında yeterli Cr/Ni tamponuna sahip değil; seyrelmeyle martenzit oluşur (ER309L seçin).`
-            : `Aşırı seyrelme (%${dilutionPct} > %35) dikişi Schaeffler–Bystram martenzit bölgesine itti!`
-      };
-    } else if (dilutionPct > 31) {
-      phase = {
-        ...phase,
-        zone: ev.schaefflerZone,
-        riskLevel: 'warn',
-        riskText: `Seyrelme (%${dilutionPct}) %30 güvenlik sınırının hemen üzerinde; kısmi martenzit riski mevcut.`
-      };
-    }
-  }
-
-  if (hasIncompatibleNonFerrousFiller) {
-    phase = {
-      code: 'IMC_ERR',
-      zone: `Uyumsuz Demir Dışı Tel (${consObj.shortName}) — Kırılgan İntermetalik!`,
-      ferritePct: 0,
-      riskLevel: 'critical',
-      riskText: `Çelik/paslanmaz kaynağında ${consObj.shortName} kullanılması Fe–Al / Fe–Ti / Fe–Cu kırılgan fazları ve sıcak çatlak üretir.`
-    };
-  }
-
-  return {
-    applicable: true,
-    materialId: matId,
-    materialName: mat ? mat.shortName : matId,
-    isDissimilar: baseInfo.isDissimilar,
-    baseA: baseInfo.a,
-    baseB: baseInfo.b || null,
-    baseMix,
-    filler: !ev.isSolidState ? filler : null,
-    isAutogenous: Boolean(ev.isSolidState || !filler),
-    dilutionPct: ev.isSolidState || !filler ? 100 : dilutionPct,
-    weldPoint,
-    phase
-  };
+  return computeSchaefflerAnalysis({
+    materialId: ev.params.material,
+    methodId: ev.params.method,
+    consumableId: ev.params.consumable,
+    shieldingId: ev.params.shielding,
+    dilutionPct: ev.dilutionPct,
+    heatInputKjMm: ev.heatInputKjMm || 0.8,
+    isSolidState: Boolean(ev.isSolidState)
+  });
 }
 
 // ============================================================================
@@ -432,7 +87,10 @@ function drawSchaefflerCanvas(canvas, ev, st) {
     }
   };
 
-  // Arka plan faz bölgeleri (poligon dolguları)
+  // Arka plan faz bölgeleri (poligon dolguları — SCHAEFFLER_LINES tek kaynak!)
+  const SL = SCHAEFFLER_LINES;
+  const lineAtX = (p0, p1, x) => p0[1] + ((p1[1] - p0[1]) / (p1[0] - p0[0])) * (x - p0[0]);
+  const f0At32 = lineAtX(SL.aAmEnd, SL.f0End, CR_MAX);
   ctx.save();
   ctx.beginPath();
   ctx.rect(pad.left, pad.top, pw, ph);
@@ -440,42 +98,42 @@ function drawSchaefflerCanvas(canvas, ev, st) {
 
   // 1) Östenit (A)
   fillPoly(
-    [[0, 28], [0, 21.5], [15.2, 9.6], [26.0, 20.1], [32, 26.0], [32, 28]],
+    [[0, 28], [0, SL.aAmStart[1]], SL.aAmEnd, [CR_MAX, f0At32], [CR_MAX, 28]],
     'rgba(56, 189, 248, 0.10)'
   );
-  // 2) Östenit + Martenzit (Ö+M)
+  // 2) Östenit + Martenzit (A+M)
   fillPoly(
-    [[0, 21.5], [15.2, 9.6], [12.2, 6.8], [0, 13.0]],
+    [SL.aAmStart, SL.aAmEnd, SL.amfLeft, SL.mStart],
     'rgba(244, 63, 94, 0.13)'
   );
   // 3) Martenzit (M)
   fillPoly(
-    [[0, 13.0], [12.2, 6.8], [16.5, 0], [0, 0]],
+    [SL.mStart, SL.amfLeft, SL.mEnd, [0, 0]],
     'rgba(239, 68, 68, 0.20)'
   );
-  // 4) Ö+M+F Üçgeni
+  // 4) A+M+F Üçgeni
   fillPoly(
-    [[12.2, 6.8], [15.2, 9.6], [19.2, 5.2]],
+    [SL.amfLeft, SL.amfTop, SL.amfRight],
     'rgba(249, 115, 22, 0.18)'
   );
   // 5) M+F Bölgesi
   fillPoly(
-    [[12.2, 6.8], [19.2, 5.2], [19.8, 0], [16.5, 0]],
+    [SL.amfLeft, SL.amfRight, SL.mfRightEnd, SL.mEnd],
     'rgba(245, 158, 11, 0.14)'
   );
-  // 6) Östenit + Ferrit (Ö+F) genel bölge
+  // 6) Östenit + Ferrit (A+F) genel bölge
   fillPoly(
-    [[15.2, 9.6], [26.0, 20.1], [32, 26.0], [32, 15.0], [19.2, 5.2]],
+    [SL.aAmEnd, [CR_MAX, f0At32], SL.f100End, SL.f100Start],
     'rgba(168, 85, 247, 0.09)'
   );
   // 7) Ferrit (F)
   fillPoly(
-    [[19.8, 0], [19.2, 5.2], [32, 15.0], [32, 0]],
+    [SL.mfRightEnd, SL.f100Start, SL.f100End, [CR_MAX, 0]],
     'rgba(234, 179, 8, 0.13)'
   );
-  // 8) GÜVENLİ PENCERE: Östenit + %5–10 δ-Ferrit (Yeşil Vurgulu Koridor!)
+  // 8) GÜVENLİ PENCERE: Östenit + %5–10 δ-Ferrit (A+F Yeşil Vurgulu Koridor!)
   fillPoly(
-    [[16.6, 9.4], [27.5, 19.2], [29.2, 18.7], [18.0, 9.1]],
+    [SL.f5Start, SL.f5End, SL.f10End, SL.f10Start],
     'rgba(16, 185, 129, 0.30)',
     'rgba(52, 211, 153, 0.85)',
     1.6
@@ -725,10 +383,10 @@ export function computeCctState(ev) {
     ? Number(ev.solidStateMetrics?.peakTempC) || 45
     : methodId === 'USW'
     ? Number(ev.solidStateMetrics?.peakTempC) || 195
-    : methodId === 'HPW'
-    ? clamp(Number(ev.solidStateMetrics?.tempC) || 1100, 350, tMaxPlot - 40)
+    : methodId === 'HPW' || methodId === 'DFW'
+    ? clamp(Number(ev.solidStateMetrics?.tempC) || Math.round(((mat?.meltingPointC || 1085) + 273.15) * 0.65 - 273.15), 250, tMaxPlot - 40)
     : ev.isSolidState
-    ? round(clamp((mat?.meltingPointC || 1400) * ((ev.solidStateMetrics?.peakTempPctTm || ev.solidStateMetrics?.tempPctTm || 72) / 100), 360, tMaxPlot - 40), 0)
+    ? round(clamp(((mat?.meltingPointC || 1400) + 273.15) * ((ev.solidStateMetrics?.peakTempPctTm || ev.solidStateMetrics?.tempPctTm || 72) / 100) - 273.15, 320, tMaxPlot - 40), 0)
     : isAl
     ? 635
     : Math.min(tMaxPlot - 40, Math.max(1150, (mat?.meltingPointC || 1480) - 90));
@@ -736,7 +394,7 @@ export function computeCctState(ev) {
   const dt85 = (methodId === 'CW' || methodId === 'USW')
     ? 0
     : methodId === 'TW'
-    ? round(clamp(preheat >= 250 ? 36 + (preheat - 250) * 0.12 : 6.8 + preheat * 0.04, 6.0, 68), 1)
+    ? round(clamp(preheat >= 750 ? 40 + (preheat - 750) * 0.08 : 6.8 + preheat * 0.04, 6.0, 72), 1)
     : methodId === 'ESW'
     ? round(clamp(300 / Math.max(2.0, coolRate), 42, 160), 1)
     : round(clamp(300 / coolRate, 0.8, 220), 1);
@@ -755,13 +413,19 @@ export function computeCctState(ev) {
     regimeTitle = `USW Ergime Altı Akustik Sürtünme (T_pik ≈ ${peakT} °C — ITAB Yok)`;
     regimeDetail = '20–40 kHz ultrasonik titreşim lokal sürtünme sıcaklığını ~130–280 °C düzeyinde tutar; aşırı yaşlanma (overaging) veya kırılgan IMC faz dönüşümü oluşmaz.';
   } else if (methodId === 'ESW') {
-    regimeRisk = ev.eswMetrics?.pwhtRefined ? 'ok' : (ev.status === 'fail' ? 'critical' : 'warn');
-    regimeTitle = ev.eswMetrics?.pwhtRefined
-      ? `ESW Çok Yavaş Soğuma (Δt8/5 ≈ ${dt85} s) + PWHT Tokluk İyileştirmesi`
+    const isNorm = Boolean(ev.eswMetrics?.pwhtRefined);
+    const isTempOnly = Boolean(ev.eswMetrics?.pwhtTemperedOnly);
+    regimeRisk = isNorm ? 'ok' : (ev.status === 'fail' ? 'critical' : 'warn');
+    regimeTitle = isNorm
+      ? `ESW (Δt8/5 ≈ ${dt85} s) + ~910 °C Normalizasyon (İnce Eşeksenli Yapı)`
+      : isTempOnly
+      ? `ESW (Δt8/5 ≈ ${dt85} s) + 650 °C Menevişleme (Kaba CGHAZ Korundu!)`
       : `ESW Çok Yavaş Soğuma (Δt8/5 ≈ ${dt85} s) → Kaba Sütunsal Dendrit & CGHAZ`;
-    regimeDetail = ev.eswMetrics?.pwhtRefined
-      ? 'Menevişleme / Normalizasyon PWHT çevrimi çok geniş kaba taneli ESW ITAB yapısını incelterek darbe tokluğunu belirgin biçimde artırdı.'
-      : 'ESW yüksek ısı girdisi çok yavaş soğumaya ve kaba taneli ITAB gevrekliğine yol açar; PWHT (Menevişleme / Normalizasyon) önerilir.';
+    regimeDetail = isNorm
+      ? '~910 °C (Ac₃ üstü östenitleme + havada soğuma) Normalizasyon çok geniş kaba taneli ESW döküm ve CGHAZ yapısını gerçekten incelterek darbe tokluğunu belirgin biçimde artırdı.'
+      : isTempOnly
+      ? '650 °C Gerilim Giderme / Menevişleme Ac₁ altında kaldığı için kalıntı gerilmeyi azaltır fakat kaba CGHAZ tanelerini İNCELTEMEZ; ~910 °C Normalizasyon gereklidir.'
+      : 'ESW yüksek ısı girdisi çok yavaş soğumaya ve kaba taneli ITAB gevrekliğine yol açar; ~910 °C Normalizasyon önerilir.';
   } else if (matId === 'HIGH_CE_STEEL') {
     if (dt85 < 11.5 && preheat < 175) {
       regimeRisk = pwhtId === 'TEMPER_650' ? 'warn' : 'critical';
@@ -778,40 +442,43 @@ export function computeCctState(ev) {
     }
   } else if (matId === 'AUSTENITIC_SS') {
     const hitCarbide = heatKj > 1.25 || preheat > 120 || pwhtId === 'TEMPER_650';
+    const hitSigma = pwhtId === 'TEMPER_650' || (heatKj >= 2.80 && coolRate <= 6.5);
     regimeRisk = pwhtId === 'TEMPER_650' ? 'critical' : hitCarbide ? 'warn' : 'ok';
-    regimeTitle = hitCarbide
-      ? `450–850 °C Bandında Uzun Kalış (Δt8/5 ≈ ${dt85} s) → Cr₂₃C₆ Duyarlılaşması!`
-      : `Hızlı Geçiş (Δt8/5 ≈ ${dt85} s) → Karbürsüz Temiz Östenit`;
-    regimeDetail = pwhtId === 'TEMPER_650'
-      ? '600–700 °C PWHT eğrisi tam Cr₂₃C₆ karbür burnunun göbeğine oturarak tane sınırlarında krom fakirleşmesi yarattı!'
+    regimeTitle = hitSigma
+      ? `600–850 °C Uzun Bekletme / Aşırı Yavaş Soğuma → Cr₂₃C₆ & σ Fazı Riski`
       : hitCarbide
-      ? 'Yavaş soğuma eğrisi 450–850 °C Cr₂₃C₆ çökelme burnunu kesti; düşük ısı girdisi ve 0 °C ön ısıtma kullanılmalıdır.'
-      : 'Soğuma eğrisi 450–850 °C Cr₂₃C₆ duyarlılaşma burnunu kesmeden güvenle indi.';
+      ? `450–850 °C Bandında Uzun Kalış (Δt8/5 ≈ ${dt85} s) → Cr₂₃C₆ Duyarlılaşması`
+      : `Hızlı Geçiş (Δt8/5 ≈ ${dt85} s) → Karbürsüz & σ Fazsız Temiz Östenit`;
+    regimeDetail = hitSigma
+      ? '600–850 °C uzun süreli PWHT bekletmesi veya aşırı yavaş soğuma Cr₂₃C₆ karbür ağı ve (normal kaynakta nadir olan) σ fazı riski yaratır!'
+      : hitCarbide
+      ? 'Soğuma eğrisi 450–850 °C Cr₂₃C₆ çökelme burnunu kesti (normal kaynakta σ fazı beklenmez); düşük ısı girdisi ve 0 °C ön ısıtma kullanılmalıdır.'
+      : 'Soğuma eğrisi 450–850 °C Cr₂₃C₆ duyarlılaşma burnunu kesmeden güvenle indi; normal kaynakta σ fazı oluşmaz.';
   } else if (matId === 'DUPLEX_SS_2205') {
-    const tooFast = ev.coolingRate?.code === 'very_fast' || heatKj < 0.45;
-    const hitSigma = ev.coolingRate?.code === 'slow' || heatKj > 1.45 || preheat > 155 || pwhtId === 'TEMPER_650';
+    const tooFast = ev.coolingRate?.code === 'very_fast' || heatKj < 0.50;
+    const hitSigma = heatKj > 2.50 || preheat > 150 || pwhtId === 'TEMPER_650' || pwhtId === 'NORMALIZE_910';
     regimeRisk = hitSigma || tooFast ? 'critical' : 'ok';
     regimeTitle = hitSigma
-      ? `Yavaş Soğuma / PWHT (Δt8/5 ≈ ${dt85} s) → 560–980 °C Kırılgan σ (Sigma) Fazı!`
+      ? `TWI Üst Sınırı Aşıldı (> 2.5 kJ/mm / PWHT) → 560–980 °C Kırılgan σ (Sigma) Fazı!`
       : tooFast
-      ? `Aşırı Hızlı Soğuma (Δt8/5 ≈ ${dt85} s) → δ→γ Bastırıldı (%75+ δ-Ferrit Gevrekliği)`
-      : `Dar Pencere Yakalandı (Δt8/5 ≈ ${dt85} s) → Dengeli %50 δ + %50 γ`;
+      ? `Aşırı Hızlı Soğuma (< 0.5 kJ/mm) → δ→γ Bastırıldı (%75+ δ-Ferrit Gevrekliği)`
+      : `TWI Penceresi (0.5–2.5 kJ/mm, Δt8/5 ≈ ${dt85} s) → Dengeli %50 δ + %50 γ`;
     regimeDetail = hitSigma
       ? 'Eğri 560–980 °C intermetalik σ fazı burnunu kesti; darbe tokluğu dramatik biçimde düşer.'
       : tooFast
-      ? 'Çok düşük ısı girdisi 1250→800 °C arasında östenit oluşumuna zaman tanımadı.'
-      : 'Soğuma eğrisi hem aşırı δ-ferrit hem de σ fazı burnunun arasından güvenle geçti.';
+      ? 'Çok düşük ısı girdisi (< 0.50 kJ/mm) 1250→800 °C arasında östenit oluşumuna zaman tanımadı.'
+      : 'Soğuma eğrisi TWI 0.5–2.5 kJ/mm kabul aralığında kalarak hem aşırı δ-ferritten hem de σ fazından uzak geçti.';
   } else if (matId === 'FERRITIC_SS_430') {
     const coarse = heatKj > 1.05 || preheat > 150;
     regimeRisk = coarse || pwhtId !== 'NONE' ? 'warn' : 'ok';
     regimeTitle = pwhtId !== 'NONE'
-      ? `PWHT ETKİSİZ — AISI 430 Allotropik Dönüşümsüz (İri Tane İnceltilemez!)`
+      ? `PWHT ETKİSİZ — AISI 430 İri Ferrit Tanesi İnceltilemez (Tane Sınırı Martenziti Mevcut!)`
       : coarse
-      ? `>950 °C Bandında Uzun Kalış (Δt8/5 ≈ ${dt85} s) → Kalıcı İri Ferrit Tanesi`
-      : `Düşük Isı Girdisi (Δt8/5 ≈ ${dt85} s) → Sınırlı Tane Büyümesi`;
+      ? `>950 °C Bandında Uzun Kalış (Δt8/5 ≈ ${dt85} s) → İri Ferrit + Tane Sınırı Martenziti`
+      : `Düşük Isı Girdisi (Δt8/5 ≈ ${dt85} s) → Sınırlı İri Ferrit + Kısmi Tane Sınırı Martenziti`;
     regimeDetail = pwhtId !== 'NONE'
-      ? 'Ferritik AISI 430 ergimeye kadar α↔γ faz dönüşümü geçirmez; seçilen ısıl işlem kabalaşmış ITAB tanelerini kesinlikle inceltemez ve gevreklik sürer!'
-      : 'Allotropik dönüşüm olmadığından aşırı ısıda büyüyen ferrit taneleri soğumada veya sonradan tavlamayla küçültülemez.';
+      ? 'Ferritik AISI 430 tam (hacimsel) α↔γ dönüşümü geçirmez; yüksek sıcaklık ITAB\'ında tane sınırı martenziti oluşsa da seçilen ısıl işlem iri ferrit tanelerini küçültemez.'
+      : 'Yüksek sıcaklık ITAB\'ında tane sınırlarında kısmi östenit oluşup hızlı soğumada tane sınırı martenziti ve iri ferrit taneleri meydana gelebilir.';
   } else if (matId === 'AL_2024_T6') {
     if (pwhtId === 'TEMPER_650') {
       regimeRisk = 'critical';
@@ -1005,31 +672,31 @@ function drawCctCanvas(canvas, ev, cct) {
     ctx.textAlign = 'left';
     ctx.fillText('Aşırı δ-Ferrit (<4s)', pad.left + 5, Y(1025));
 
-    // Güvenli δ -> γ penceresi
+    // Güvenli δ -> γ penceresi (TWI 0.5–2.5 kJ/mm)
     ctx.fillStyle = 'rgba(16, 185, 129, 0.12)';
-    ctx.fillRect(X(3.8), Y(1220), X(24) - X(3.8), Y(800) - Y(1220));
+    ctx.fillRect(X(3.8), Y(1220), X(62) - X(3.8), Y(800) - Y(1220));
     ctx.fillStyle = '#6ee7b7';
     ctx.textAlign = 'left';
-    ctx.fillText('İdeal %50δ+%50γ', X(4.4), Y(1025));
+    ctx.fillText('TWI İdeal %50δ+%50γ', X(4.4), Y(1025));
 
-    // Sağ kırılgan Sigma fazı burnu
-    drawNose(980, 810, 560, 25, 10000, 'rgba(239, 68, 68, 0.24)', '#f87171', 'KIRILGAN σ (SİGMA) FAZI', 45);
+    // Sağ kırılgan Sigma fazı burnu (> 2.5 kJ/mm)
+    drawNose(980, 810, 560, 65, 10000, 'rgba(239, 68, 68, 0.24)', '#f87171', 'KIRILGAN σ (SİGMA) FAZI', 95);
   } else if (mId === 'FERRITIC_SS_430') {
     ctx.fillStyle = 'rgba(239, 68, 68, 0.18)';
     ctx.fillRect(pad.left, Y(1420), pw, Y(950) - Y(1420));
-    drawHLine(950, 'rgba(248, 113, 113, 0.85)', '950 °C İri Ferrit Tane Büyümesi Eşiği (Allotropik Dönüşüm YOK!)');
+    drawHLine(950, 'rgba(248, 113, 113, 0.85)', '950 °C İri Ferrit + Kısmi Tane Sınırı Östenit/Martenzit Eşiği');
     drawNose(540, 475, 400, 180, 10000, 'rgba(245, 158, 11, 0.20)', '#fbbf24', '475 °C Gevrekleşmesi', 300);
   } else if (mId === 'AL_2024_T6') {
     drawHLine(502, 'rgba(56, 189, 248, 0.72)', '502 °C Çözeltiye Alma / Ötektik Alt Sınırı');
     drawNose(400, 315, 240, 1.5, 10000, 'rgba(245, 158, 11, 0.24)', '#fbbf24', '250–380 °C Al₂Cu (θ) Overaging Yumuşama Burnu', 3.2);
   } else if (mId === 'TI_6AL_4V') {
-    drawHLine(882, 'rgba(192, 132, 252, 0.8)', '882 °C β-Transus');
+    drawHLine(995, 'rgba(192, 132, 252, 0.85)', '995 °C β-Transus (Ti-6Al-4V; saf Ti: 882 °C)');
     ctx.fillStyle = 'rgba(249, 115, 22, 0.17)';
-    ctx.fillRect(pad.left, Y(780), X(9) - pad.left, Y(420) - Y(780));
+    ctx.fillRect(pad.left, Y(840), X(9) - pad.left, Y(420) - Y(840));
     ctx.font = '700 9.5px "JetBrains Mono", Consolas, monospace';
     ctx.fillStyle = '#fdba74';
-    ctx.fillText("α' Titanyum Martenziti", pad.left + 8, Y(600));
-    drawNose(860, 720, 560, 9.5, 10000, 'rgba(16, 185, 129, 0.16)', '#34d399', 'α + β Lamelli Yapı', 20);
+    ctx.fillText("α' Titanyum Martenziti", pad.left + 8, Y(630));
+    drawNose(950, 770, 560, 9.5, 10000, 'rgba(16, 185, 129, 0.16)', '#34d399', 'α + β Lamelli Yapı', 20);
   } else {
     drawHLine(480, 'rgba(56, 189, 248, 0.75)', 'T_ykr ≈ 450–520 °C Yeniden Kristalleşme Yumuşama Bandı');
     drawNose(620, 480, 360, 2.2, 10000, 'rgba(56, 189, 248, 0.16)', '#38bdf8', 'Tavlama / Tane Büyümesi Bölgesi', 5.0);
@@ -1160,8 +827,23 @@ function drawCctCanvas(canvas, ev, cct) {
       ctx.stroke();
 
       const lblPwht = mId === 'FERRITIC_SS_430'
-        ? 'PWHT 650 °C (ETKİSİZ: Faz Dönüşümü Yok!)'
-        : 'PWHT: 650 °C Menevişleme / Gerilim Giderme';
+        ? 'PWHT 650 °C (ETKİSİZ: Kaba Ferrit İncelmez!)'
+        : 'PWHT: 650 °C Gerilim Giderme / Menevişleme (Ac₁ altı)';
+      ctx.setLineDash([]);
+      ctx.font = '800 9.6px "JetBrains Mono", Consolas, monospace';
+      ctx.fillStyle = pwhtCol;
+      ctx.textAlign = 'right';
+      ctx.fillText(lblPwht, pad.left + pw - 8, Y(tHold) - 7);
+    } else if (cct.pwhtId === 'NORMALIZE_910') {
+      const tHold = Math.min(T_MAX - 15, 910);
+      ctx.lineTo(X(startSec * 2.1), Y(tHold));
+      ctx.lineTo(X(2400), Y(tHold));
+      ctx.lineTo(X(9500), Y(65));
+      ctx.stroke();
+
+      const lblPwht = mId === 'FERRITIC_SS_430'
+        ? 'PWHT ~910 °C (ETKİSİZ: İri Ferrit İncelmez!)'
+        : 'Normalizasyon: ~910 °C (Ac₃ üstü + Havada Soğuma)';
       ctx.setLineDash([]);
       ctx.font = '800 9.6px "JetBrains Mono", Consolas, monospace';
       ctx.fillStyle = pwhtCol;

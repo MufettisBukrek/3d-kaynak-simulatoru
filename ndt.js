@@ -63,22 +63,23 @@ export function buildNdtIndications(evalResult) {
     return items;
   }
 
-  // CW / USW: Soğuk yapışma / eksik bağ RT filminde çok düşük kontrast verirken UT A-Scan'de keskin arayüz ekosu verir!
+  // CW / USW: Kissing bond (soğuk yapışma / ince oksit filmi) standart RT ve UT'de tespiti çok zordur!
   if (method === 'CW' || method === 'USW') {
     for (const d of defects) {
       if (d.code === 'kissing_bond' || d.code === 'oxide_defect') {
         items.push({
-          type: 'cw_kissing_bond',
+          type: 'kissing_bond',
           code: d.code,
           title: d.title,
           rtInvisible: true,
+          isKissingBond: true,
           xMm: 50,
           xStart: 24,
           xEnd: 76,
           spanMm: 26,
           yOffsetNorm: 0,
           depthMm: thickness * 0.5,
-          echoAmp: method === 'USW' ? 88 : 90
+          echoAmp: 16 // Eşik %40'ın çok altında düşük genlikli belirsiz arayüz sinyali
         });
       } else if (d.code === 'usw_foil_tear') {
         items.push({
@@ -304,9 +305,23 @@ export function buildNdtIndications(evalResult) {
         depthMm: thickness * 0.58,
         echoAmp: 85
       });
+    } else if (code === 'kissing_bond') {
+      items.push({
+        type: 'kissing_bond',
+        code,
+        title: d.title,
+        rtInvisible: true,
+        isKissingBond: true,
+        xMm: 50,
+        xStart: 24,
+        xEnd: 76,
+        spanMm: 26,
+        yOffsetNorm: 0.0,
+        depthMm: thickness * 0.84,
+        echoAmp: 16 // Standart darbe-eko UT'de %40 eşiği altında çok zayıf sinyal
+      });
     } else if (
       code === 'lack_of_fusion' ||
-      code === 'kissing_bond' ||
       code === 'frw_cold_bond' ||
       code === 'exw_weak_bond'
     ) {
@@ -622,23 +637,21 @@ function drawRadiograph(canvas, evalResult, indications, probeMm) {
         ctx.arc(tx, ty, tr, 0, Math.PI * 2);
         ctx.fill();
       }
-    } else if (ind.type === 'cw_kissing_bond') {
-      // CW soğuk yapışma hacimsel boşluk içermediği için RT filminde neredeyse görünmez (yalnız hayalet iz)
+    } else if (ind.type === 'kissing_bond' || ind.type === 'cw_kissing_bond') {
+      // Kissing bond hacimsel boşluk içermediği için standart RT ve darbe-eko UT ile tespiti çok zordur
       const x0 = xOf(ind.xStart);
       const x1 = xOf(ind.xEnd);
-      ctx.strokeStyle = 'rgba(203, 213, 225, 0.08)';
-      ctx.lineWidth = 1.1 * dpr;
+      ctx.strokeStyle = 'rgba(203, 213, 225, 0.07)';
+      ctx.lineWidth = 1.0 * dpr;
       ctx.beginPath();
       ctx.moveTo(x0, midY);
       ctx.lineTo(x1, midY);
       ctx.stroke();
-      ctx.fillStyle = 'rgba(251, 191, 36, 0.78)';
-      ctx.font = `700 ${Math.round(9.2 * dpr)}px "JetBrains Mono", Consolas, monospace`;
+      ctx.fillStyle = 'rgba(251, 191, 36, 0.84)';
+      ctx.font = `700 ${Math.round(8.6 * dpr)}px "JetBrains Mono", Consolas, monospace`;
       ctx.textAlign = 'center';
       ctx.fillText(
-        method === 'USW'
-          ? "USW EKSİK BAĞ RT'DE DÜŞÜK KONTRASTLI → UT İLE MUAYENE"
-          : "CW SOĞUK YAPIŞMA RT'DE GÖRÜNMEZ → UT İLE MUAYENE",
+        "KISSING BOND: STANDART RT & UT İLE TESPİTİ ÇOK ZOR",
         xOf(50),
         midY - beadHalfH * 1.35
       );
@@ -725,9 +738,9 @@ function drawRadiograph(canvas, evalResult, indications, probeMm) {
       : method === 'FRW'
       ? 'RT-NEGATİF FİLM (FRW DAİRESEL MİL ALIN YÜZEYİ)'
       : method === 'CW'
-      ? 'RT-NEGATİF FİLM (CW — KISSING BOND DUYARSIZ)'
+      ? 'RT-NEGATİF FİLM (CW — KISSING BOND TESPİTİ ÇOK ZOR)'
       : method === 'USW'
-      ? 'RT-NEGATİF FİLM (USW — EKSİK BAĞ DÜŞÜK KONTRAST)'
+      ? 'RT-NEGATİF FİLM (USW — KISSING BOND TESPİTİ ÇOK ZOR)'
       : method === 'ESW'
       ? 'RT-NEGATİF FİLM (ESW DİKEY KALIN LEVHA)'
       : method === 'HPW'
@@ -800,9 +813,14 @@ function computeUtEchoAt(probeMm, evalResult, indications) {
     }
   }
 
-  const detected = bestHit && bestAmp >= 32 ? bestHit : null;
-  const backwallAmp = detected ? clamp(88 - detected.measuredAmp * 0.48, 28, 86) : 88;
-  return { thickness, detected, bestAmp, backwallAmp };
+  const detected = bestHit && !bestHit.isKissingBond && bestAmp >= 32 ? bestHit : null;
+  const kissingHit = bestHit && bestHit.isKissingBond && bestAmp >= 8 ? bestHit : null;
+  const backwallAmp = detected
+    ? clamp(88 - detected.measuredAmp * 0.48, 28, 86)
+    : kissingHit
+    ? clamp(86 - kissingHit.measuredAmp * 0.14, 78, 88)
+    : 88;
+  return { thickness, detected, kissingHit, bestAmp, backwallAmp };
 }
 
 function drawUtAScan(canvas, evalResult, indications, probeMm) {
@@ -886,11 +904,15 @@ function drawUtAScan(canvas, evalResult, indications, probeMm) {
     const initD = dMm - maxDepth * 0.025;
     amp += 95 * Math.exp(-(initD * initD) / (2 * Math.pow(maxDepth * 0.015, 2)));
 
-    // 2) Hata Ekosu (varsa)
+    // 2) Hata Ekosu (varsa) veya Kissing Bond çok zayıf/belirsiz arayüz sinyali
     if (ut.detected) {
       const fD = dMm - ut.detected.depthMm;
       const sigma = maxDepth * 0.017;
       amp += ut.detected.measuredAmp * Math.exp(-(fD * fD) / (2 * sigma * sigma));
+    } else if (ut.kissingHit) {
+      const fD = dMm - ut.kissingHit.depthMm;
+      const sigma = maxDepth * 0.022;
+      amp += ut.kissingHit.measuredAmp * Math.exp(-(fD * fD) / (2 * sigma * sigma));
     } else if (ut.bestAmp > 6) {
       // Zayıf kenar yansıması
       const near = indications[0];
@@ -942,6 +964,16 @@ function drawUtAScan(canvas, evalResult, indications, probeMm) {
     ctx.textAlign = 'center';
     ctx.fillStyle = '#fecaca';
     ctx.fillText(`HATA EKOSU (${ut.detected.depthMm.toFixed(1)} mm)`, fx, Math.max(padT + 22 * dpr, fy - 7 * dpr));
+  } else if (ut.kissingHit) {
+    const fx = xDepth(ut.kissingHit.depthMm);
+    const fy = yAmp(ut.kissingHit.measuredAmp);
+    ctx.fillStyle = '#fbbf24';
+    ctx.beginPath();
+    ctx.arc(fx, fy, 3.4 * dpr, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#fde68a';
+    ctx.fillText(`ZAYIF / BELİRSİZ (~%${Math.round(ut.kissingHit.measuredAmp)})`, fx, Math.max(padT + 28 * dpr, fy - 8 * dpr));
   }
 
   // Eksen etiketleri
@@ -1111,14 +1143,18 @@ export class NDTInspector {
     if (this.utReadoutEl && ut) {
       const nonVolDefects = !this.indications.length && (this.evalResult?.defects?.length || 0) > 0;
       if (ut.detected) {
-        const isCwKb = ut.detected.type === 'cw_kissing_bond';
         this.utReadoutEl.className = 'ndt-ut-readout alert';
         this.utReadoutEl.innerHTML =
           `<strong>⚠ HATA EKOSU ALGILANDI:</strong> ${esc(ut.detected.title)} • ` +
           `Konum: <strong>${this.probeMm.toFixed(1)} mm</strong> • ` +
           `Tahmini Derinlik: <strong>${ut.detected.depthMm.toFixed(1)} mm</strong> • ` +
-          `Genlik: <strong>%${Math.round(ut.detected.measuredAmp)}</strong>` +
-          (isCwKb ? ` — <em>(RT filminde neredeyse görünmez; UT akustik yansımayla yakaladı!)</em>` : '');
+          `Genlik: <strong>%${Math.round(ut.detected.measuredAmp)}</strong>`;
+      } else if (ut.kissingHit) {
+        this.utReadoutEl.className = 'ndt-ut-readout alert';
+        this.utReadoutEl.innerHTML =
+          `<strong>⚠ ZAYIF / BELİRSİZ ARAYÜZ SİNYALİ (~%${Math.round(ut.kissingHit.measuredAmp)}, eşik %40 altı):</strong> ${esc(ut.kissingHit.title)} • ` +
+          `Arka Duvar Geçişi: <strong>%${Math.round(ut.backwallAmp)}</strong> — ` +
+          `<em>Standart UT ve RT ile tespiti çok zordur (yüksek kaçırma riski); Phased Array, doğrusal olmayan ultrasonik muayene veya tahribatlı soyma/eğme testi gerekir.</em>`;
       } else if (nonVolDefects) {
         this.utReadoutEl.className = 'ndt-ut-readout ok';
         this.utReadoutEl.innerHTML =
@@ -1137,9 +1173,13 @@ export class NDTInspector {
       const defects = this.evalResult?.defects || [];
       if (this.indications.length) {
         const uniq = [...new Set(this.indications.map((i) => i.title))];
+        const hasKb = this.indications.some((i) => i.isKissingBond);
         this.summaryEl.innerHTML =
-          `<span class="ndt-pill fail">${this.indications.length} RT/UT Sinyali</span>` +
-          `<span>Tespit edilen hacimsel/düzlemsel süreksizlikler: <strong>${esc(uniq.join(' • '))}</strong>. Prob kaydırıcısını veya RT filmini tıklayarak derinliği okuyun.</span>`;
+          `<span class="ndt-pill ${hasKb ? 'warn' : 'fail'}">${hasKb ? 'Tespiti Zor Süreksizlik (Kissing Bond)' : `${this.indications.length} RT/UT Sinyali`}</span>` +
+          `<span>${hasKb
+            ? `<strong>Standart UT ve RT ile tespiti çok zordur (yüksek kaçırma riski); Phased Array, doğrusal olmayan ultrasonik muayene veya tahribatlı soyma/eğme testi gerekir.</strong> (${esc(uniq.join(' • '))})`
+            : `Tespit edilen hacimsel/düzlemsel süreksizlikler: <strong>${esc(uniq.join(' • '))}</strong>. Prob kaydırıcısını veya RT filmini tıklayarak derinliği okuyun.`
+          }</span>`;
       } else if (defects.length) {
         const uniq = [...new Set(defects.map((d) => d.title))];
         this.summaryEl.innerHTML =

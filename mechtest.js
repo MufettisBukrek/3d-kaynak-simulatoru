@@ -90,6 +90,9 @@ export function computeMechanicalProperties(ev) {
     if (pwhtId === 'TEMPER_650') {
       charpyHAZ = unpreheatedMartensite ? 68 : 78;
       charpyFZ = Math.max(rawFzJ, 70);
+    } else if (pwhtId === 'NORMALIZE_910') {
+      charpyHAZ = 82;
+      charpyFZ = 76;
     } else {
       charpyHAZ = rawHazJ;
       charpyFZ = rawFzJ;
@@ -159,13 +162,16 @@ export function computeMechanicalProperties(ev) {
   const isHpwBad = methodId === 'HPW' && defects.some((d) => d.code === 'oxide_defect' || d.code === 'lack_of_fusion');
 
   if (methodId === 'TW') {
-    const coldMart = matId === 'HIGH_CE_STEEL' && (ev.params.preheat || 0) < 250;
+    const coldMart = matId === 'HIGH_CE_STEEL' && (ev.params.preheat || 0) < 750;
     const rawFz = coldMart ? 13 : 23;
     const rawHaz = coldMart ? 11 : 36;
     asWeldedCharpyHAZ = rawHaz;
-    if (pwhtId === 'TEMPER_650') {
-      charpyFZ = 46;
-      charpyHAZ = 58;
+    if (pwhtId === 'NORMALIZE_910') {
+      charpyFZ = 64;
+      charpyHAZ = 72;
+    } else if (pwhtId === 'TEMPER_650') {
+      charpyFZ = 32;
+      charpyHAZ = 42;
     } else {
       charpyFZ = rawFz;
       charpyHAZ = rawHaz;
@@ -176,9 +182,12 @@ export function computeMechanicalProperties(ev) {
       const rawHaz = 17;
       const rawFz = 19;
       asWeldedCharpyHAZ = rawHaz;
-      if (pwhtId === 'TEMPER_650') {
-        charpyHAZ = 84;
-        charpyFZ = 76;
+      if (pwhtId === 'NORMALIZE_910') {
+        charpyHAZ = 88;
+        charpyFZ = 82;
+      } else if (pwhtId === 'TEMPER_650') {
+        charpyHAZ = 24;
+        charpyFZ = 25;
       } else {
         charpyHAZ = rawHaz;
         charpyFZ = rawFz;
@@ -270,8 +279,8 @@ export function computeMechanicalProperties(ev) {
       elongPct = 3.1;
       explanation =
         pwhtId !== 'NONE'
-          ? `Aşırı ısı girdisiyle kabalaşan ferritik AISI 430 ITAB taneleri allotropik dönüşüm olmadığı için seçilen PWHT (${pwht.shortName}) ile inceltilemedi; numune yine ITAB'dan boyunsuz gevrek kırıldı!`
-          : `Yüksek ısı girdisiyle aşırı irileşen HMK ferritik ITAB taneleri tokluğu çökertti; numune boyun vermeden ITAB'dan ani gevrek kırıldı!`;
+          ? `Aşırı ısı girdisiyle kabalaşan ferritik AISI 430 ITAB taneleri tam α↔γ dönüşümü olmadığı için seçilen PWHT (${pwht.shortName}) ile inceltilemedi; tane sınırı martenziti ve iri ferrit nedeniyle numune ITAB'dan gevrek kırıldı!`
+          : `Yüksek ısı girdisiyle aşırı irileşen HMK ferritik ITAB taneleri ve kısmi tane sınırı martenziti tokluğu çökertti; numune boyun vermeden ITAB'dan ani gevrek kırıldı!`;
     } else {
       utsMPa = round(base.utsMPa * 0.78, 0);
       yieldMPa = Math.min(base.yieldMPa, round(utsMPa * 0.92, 0));

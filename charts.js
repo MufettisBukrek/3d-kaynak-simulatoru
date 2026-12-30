@@ -519,9 +519,9 @@ export function drawHardnessChart(canvas, evaluationResult, refA = null) {
       : zones.mode === 'frw'
       ? !evaluationResult.solidStateMetrics?.hasColdBond &&
         !['AL_2024_T6', 'COLD_WORKED_METAL', 'ASYM_COLD_WORKED', 'BRASS_CUZN'].includes(materialId)
-      : materialId === 'ASYM_COLD_WORKED' || materialId === 'FERRITIC_SS_430'
+      : materialId === 'ASYM_COLD_WORKED'
       ? false
-      : materialId === 'DISSIMILAR_CS_304' || materialId === 'DUPLEX_SS_2205'
+      : materialId === 'DISSIMILAR_CS_304' || materialId === 'DUPLEX_SS_2205' || materialId === 'FERRITIC_SS_430'
       ? true
       : (summary.peakHV - summary.baseHV) >= (summary.baseHV - summary.minHV);
 

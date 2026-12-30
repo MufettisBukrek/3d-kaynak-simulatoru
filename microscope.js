@@ -67,10 +67,10 @@ export function getMicrostructureInfo(evalResult, zoneKey = 'cghaz') {
     (mat === 'AUSTENITIC_SS' && (heat > 1.25 || preheat > 120 || p.shielding === 'CO2_100' || pwht === 'TEMPER_650'));
   const hasSigma =
     codes.has('sigma_phase') ||
-    (mat === 'DUPLEX_SS_2205' && (coolCode === 'slow' || heat > 1.45 || preheat > 155 || pwht === 'TEMPER_650'));
+    (mat === 'DUPLEX_SS_2205' && (heat > 2.50 || preheat > 150 || pwht === 'TEMPER_650' || pwht === 'NORMALIZE_910'));
   const hasExcessFerrite =
     codes.has('excess_ferrite') ||
-    (mat === 'DUPLEX_SS_2205' && (coolCode === 'very_fast' || heat < 0.45));
+    (mat === 'DUPLEX_SS_2205' && (coolCode === 'very_fast' || heat < 0.50));
   const isTemperedMartensite = mat === 'HIGH_CE_STEEL' && pwht === 'TEMPER_650';
   const isMartensitic =
     mat === 'HIGH_CE_STEEL' && !isTemperedMartensite && (coolCode === 'very_fast' || coolCode === 'fast' || peakHV >= 330 || hasColdCrack);
@@ -140,17 +140,32 @@ export function getMicrostructureInfo(evalResult, zoneKey = 'cghaz') {
         defects: { weakBond: hasWeak, foilTear: hasTear }
       };
     }
+    if (method === 'TW') {
+      return {
+        zone,
+        zoneLabel: 'Dış ITAB — Yumuşamış Bant (TW)',
+        phaseTitle: 'Yumuşamış Küreselleşmiş Perlit Bandı (Ac₁ Altı)',
+        line1: 'Ray çeliğinde ITAB dış kenarındaki Ac₁ altına yakın bölgede perlit lamelleri küreselleşerek yerel yumuşama çukuru oluşturdu.',
+        line2: 'Sertlik grafiğinde ana metal tabanının (185 HV) altındaki dış ITAB çukuru bu küreselleşmiş perlit bandına karşılık gelir.',
+        mode: 'fine_fp'
+      };
+    }
     if (method === 'ESW') {
-      const pwhtRefined = pwht === 'TEMPER_650';
+      const pwhtNorm = pwht === 'NORMALIZE_910';
+      const pwhtTempOnly = pwht === 'TEMPER_650';
       const hasLof = codes.has('lack_of_fusion');
       return {
         zone,
         zoneLabel: 'Elektrocuruf Döküm Bölgesi (ESW — FZ)',
-        phaseTitle: pwhtRefined
-          ? 'PWHT İle İncelmiş / Menevişlenmiş ESW Kaynak Metali'
+        phaseTitle: pwhtNorm
+          ? '~910 °C Normalize Edilmiş İnce Eşeksenli ESW Kaynak Metali'
+          : pwhtTempOnly
+          ? '650 °C Menevişlenmiş Kaba Sütunsal ESW Dendritleri (Tane İncelmez!)'
           : 'Çok Kaba Sütunsal Döküm Dendritleri (ESW)',
-        line1: pwhtRefined
-          ? 'Kaynak sonrası PWHT (Menevişleme / Normalizasyon) çok kaba sütunsal ESW döküm tanelerini incelterek tokluğu yükseltti.'
+        line1: pwhtNorm
+          ? '~910 °C (Ac₃ üstü + havada soğuma) Normalizasyon kaba sütunsal ESW döküm yapısını gerçekten incelterek yüksek tokluklu eşeksenli yapı oluşturdu.'
+          : pwhtTempOnly
+          ? '650 °C Gerilim Giderme / Menevişleme Ac₁ altında kaldığı için kalıntı gerilmeyi azaltır fakat kaba sütunsal döküm dendritlerini İNCELTEMEZ.'
           : 'İletken cürufun çok yüksek ısı girdisi (~1800 °C) ve yavaş soğuma kaba sütunsal döküm dendritleri oluşturdu.',
         line2: hasHotCrack
           ? 'Dik form faktörü nedeniyle merkez hattında keskin katılaşma (sıcak) çatlağı oluştu!'
@@ -158,10 +173,10 @@ export function getMicrostructureInfo(evalResult, zoneKey = 'cghaz') {
           ? 'Düşük akım / derin cüruf banyosu nedeniyle kalın levha kenarında yan duvar birleşmeme çizgisi kaldı.'
           : hasSlagOxide
           ? 'Sığ cüruf banyosu nedeniyle cüruf kapanımı görülmektedir.'
-          : pwhtRefined
-          ? 'Homojen ve toklaştırılmış dikey tek paso döküm yapısı sağlandı.'
-          : 'Düşük Charpy tokluğunu yükseltmek için PWHT (Menevişleme / Normalizasyon) önerilir.',
-        mode: pwhtRefined ? 'bainite_fp' : 'esw_cast_dendrites',
+          : pwhtNorm
+          ? 'Homojen, ince taneli ve yüksek tokluklu dikey tek paso yapı sağlandı.'
+          : 'Kaba döküm ve CGHAZ tanelerini inceltmek için ~910 °C Normalizasyon gereklidir.',
+        mode: pwhtNorm ? 'fine_fp' : 'esw_cast_dendrites',
         defects: { hotCrack: hasHotCrack, slag: hasSlagOxide, lof: hasLof }
       };
     }
@@ -239,24 +254,25 @@ export function getMicrostructureInfo(evalResult, zoneKey = 'cghaz') {
     }
     if (mat === 'DISSIMILAR_CS_304') {
       const dil = Number(evalResult.dilutionPct) || 26;
-      const isSchMart = dil > 36 || String(evalResult.schaefflerZone || '').includes('Martenzit') || hasColdCrack;
+      const schCode = evalResult.schaefflerCode;
+      const isSchMart = schCode ? ['M', 'AM', 'AMF', 'MF'].includes(schCode) : (dil > 36 || hasColdCrack);
       if (isSchMart) {
         return {
           zone,
           zoneLabel: `Kaynak Metali — CS + AISI 304 (Seyrelme %${dil})`,
-          phaseTitle: 'Schaeffler–Bystram Kırılgan Martenzitik Dikiş (M / Ö+M)',
-          line1: `Yüksek seyrelme (%${dil}) veya düşük alaşımlı dolgu havuzun Cr/Ni oranını düşürüp iğnesel martenzit oluşturdu!`,
-          line2: 'Sert ve kırılgan martenzitik kaynak metali soğuk çatlak üretir; aşırı alaşımlı ER309L (23Cr–13Ni) ve %D ≤ %30 gerekir.',
+          phaseTitle: `Schaeffler–Bystram: ${evalResult.schaefflerZone || 'Martenzit'}`,
+          line1: `Yüksek seyrelme (%${dil}) veya uyumsuz sarf havuzun Cr/Ni oranını düşürüp iğnesel martenzit oluşturdu!`,
+          line2: 'Sert ve kırılgan martenzitik kaynak metali soğuk çatlak üretir; aşırı alaşımlı E309L / ER309L (23Cr–13Ni) ve %D ≤ %30 gerekir.',
           mode: 'martensite',
           defects: { coldCrack: true }
         };
       }
       return {
         zone,
-        zoneLabel: `Kaynak Metali — ER309L Geçiş Dikişi (Seyrelme %${dil})`,
-        phaseTitle: 'Östenit Matris + %5–10 İskeletsel δ-Ferrit (Güvenli Bölge)',
-        line1: 'ER309L (23Cr–13Ni) geçiş dolgusu ve kontrollü seyrelme bileşimi Schaeffler güvenli Ö + %5–10 δ-F penceresinde tuttu.',
-        line2: 'Östenit matris içindeki ince δ-ferrit adacıkları hem martenzitik soğuk çatlağı hem sıcak çatlağı önledi.',
+        zoneLabel: `Kaynak Metali — Geçiş Dikişi (Seyrelme %${dil})`,
+        phaseTitle: evalResult.schaefflerZone || 'Östenit Matris + δ-Ferrit (A+F)',
+        line1: `E309L/ER309L (23Cr–13Ni) geçiş sarfı bileşimi Schaeffler diyagramında ${evalResult.schaefflerZone || 'A+F'} bölgesinde tuttu.`,
+        line2: 'Östenit matris içindeki δ-ferrit adacıkları martenzitik soğuk çatlağı önler (ideal güvenlik bandı %5–10 δ-F).',
         mode: 'austenite_delta_ferrite'
       };
     }
@@ -316,37 +332,52 @@ export function getMicrostructureInfo(evalResult, zoneKey = 'cghaz') {
         mode: 'al_t6_bm'
       };
     }
+    if (method === 'TW') {
+      return {
+        zone,
+        zoneLabel: 'Dış ITAB — Yumuşamış Bant (TW)',
+        phaseTitle: 'Yumuşamış Küreselleşmiş Perlit Bandı (Ac₁ Altı)',
+        line1: 'Ray çeliğinde ITAB dış kenarındaki Ac₁ altına yakın bölgede perlit lamelleri küreselleşerek yerel yumuşama çukuru oluşturdu.',
+        line2: 'Sertlik grafiğinde ana metal tabanının (185 HV) altındaki dış ITAB çukuru bu küreselleşmiş perlit bandına karşılık gelir.',
+        mode: 'fine_fp'
+      };
+    }
     if (method === 'ESW') {
-      const pwhtRefined = pwht === 'TEMPER_650';
+      const pwhtNorm = pwht === 'NORMALIZE_910';
+      const pwhtTempOnly = pwht === 'TEMPER_650';
       const hasLof = codes.has('lack_of_fusion');
       return {
         zone,
-        zoneLabel: pwhtRefined ? 'ESW İncelmiş / Menevişlenmiş ITAB (PWHT)' : 'ESW Dev Taneli ITAB (CGHAZ)',
-        phaseTitle: pwhtRefined
-          ? 'PWHT Sonrası İncelmiş / Menevişlenmiş Ferrit-Perlit Yapı'
+        zoneLabel: pwhtNorm ? 'ESW ~910 °C Normalize Edilmiş ITAB' : pwhtTempOnly ? 'ESW 650 °C Menevişlenmiş Dev CGHAZ (Tane İncelmez!)' : 'ESW Dev Taneli ITAB (CGHAZ)',
+        phaseTitle: pwhtNorm
+          ? '~910 °C Normalizasyon Sonrası İnce Eşeksenli Ferrit-Perlit Yapı'
+          : pwhtTempOnly
+          ? '650 °C Menevişlenmiş Dev Taneli CGHAZ (Kaba Tane Korundu)'
           : 'Dev Taneli Kaba Widmanstätten CGHAZ (Düşük Tokluk)',
-        line1: pwhtRefined
-          ? 'ESW sonrası uygulanan PWHT (Menevişleme / Normalizasyon) çok geniş dev taneli CGHAZ yapısını inceltti.'
+        line1: pwhtNorm
+          ? '~910 °C (Ac₃ üstü östenitleme + havada soğuma) Normalizasyon dev taneli CGHAZ yapısını gerçekten inceltti.'
+          : pwhtTempOnly
+          ? '650 °C Gerilim Giderme / Menevişleme Ac₁ altında kaldığından dev CGHAZ östenit tanelerini İNCELTEMEDİ; kaba tane yapısı korunuyor.'
           : 'Çok yüksek ısı girdisi (10–40+ kJ/mm) ve yavaş soğuma ESW füzyon sınırında dev taneli kırılgan CGHAZ oluşturdu.',
-        line2: pwhtRefined
+        line2: pwhtNorm
           ? 'Charpy darbe enerjisi belirgin biçimde yükselerek güvenli mühendislik sınırının üzerine çıktı.'
-          : 'Ham durumda Charpy darbe tokluğu düşüktür (< 27 J); PWHT uygulanması zorunludur.',
-        mode: pwhtRefined ? 'bainite_fp' : 'ferritic_coarse',
-        defects: { veryCoarse: !pwhtRefined, coldCrack: hasLof }
+          : 'Ham durumda veya 650 °C menevişlemede kaba CGHAZ tokluğu düşüktür; ~910 °C Normalizasyon uygulanmalıdır.',
+        mode: pwhtNorm ? 'fine_fp' : 'ferritic_coarse',
+        defects: { veryCoarse: !pwhtNorm, coldCrack: hasLof }
       };
     }
     if (method === 'TW') {
-      const coldMart = mat === 'HIGH_CE_STEEL' && (preheat < 250 || hasColdCrack);
+      const coldMart = mat === 'HIGH_CE_STEEL' && (preheat < 750 || hasColdCrack);
       return {
         zone,
         zoneLabel: 'Geniş Kaba Taneli Döküm ITAB (TW)',
-        phaseTitle: coldMart ? 'Martenzit İğnecikleri & Soğuk Çatlak (Yetersiz Ön Isıtma!)' : 'Kaba Taneli Ferrit + Perlit / Beynit ITAB',
+        phaseTitle: coldMart ? 'Yetersiz Ön Isıtma — Martenzit İğnecikleri & Soğuk Çatlak!' : 'Kaba Taneli Ferrit + Perlit / Beynit ITAB',
         line1: coldMart
-          ? 'Ön ısıtmasız soğuk ray gövdesi döküm sınırında hızlı soğuma (chill) yaparak kırılgan iğnesel martenzit oluşturdu!'
-          : 'Yeterli ray ucu ön ısıtması soğumayı yavaşlatarak martenzitsiz ancak yüksek ısı girdili kaba ferrit-perlit/beynit ITAB üretti.',
+          ? 'Yetersiz ray ucu ön ısıtması (< 750 °C) döküm sınırında hızlı soğuma yaparak gevrek martenzit riski oluşturdu!'
+          : '750–1000 °C ray ucu ön ısıtması soğumayı yavaşlatarak martenzitsiz ancak geniş kaba ferrit-perlit/beynit ITAB üretti.',
         line2: coldMart
-          ? 'Yüksek C_eş ray çeliğinde ≥250 °C ön ısıtma yapılmazsa bu bölgede soğuk çatlak ilerler.'
-          : 'Geniş ITAB nedeniyle darbe tokluğunu artırmak için kontrollü soğutma / PWHT uygulanabilir.',
+          ? 'Termit ray kaynağında 750–1000 °C (hedef ~850–950 °C) ön ısıtma yapılmazsa çatlama riski doğar.'
+          : 'ITAB dış kenarında (Ac₁ altı) yumuşamış küreselleşmiş perlit çukuru oluşur.',
         mode: coldMart ? 'martensite' : 'bainite_fp',
         defects: { coldCrack: hasColdCrack }
       };
@@ -416,18 +447,18 @@ export function getMicrostructureInfo(evalResult, zoneKey = 'cghaz') {
           zone,
           zoneLabel: 'ITAB (Al 2024-T6 — T6 Yeniden Yaşlandırılmış)',
           phaseTitle: 'Yeniden Çözündürülüp İnce Dağıtılmış Uyumlu Al₂Cu (T6)',
-          line1: 'Çözeltiye alma (495 °C) + su verme + 190 °C yaşlandırma kabalaşmış çökeltileri yeniden ince ve homojen dağıttı.',
-          line2: 'ITAB overaging yumuşama çukuru belirgin biçimde toparlanarak ana metal sertliğine yaklaştı.',
+          line1: 'Çözeltiye alma (495 °C) + su verme + 190 °C yaşlandırma çökeltileri yeniden ince ve homojen dağıttı.',
+          line2: 'ITAB yumuşama çukuru belirgin biçimde toparlanarak ana metal sertliğine yaklaştı.',
           mode: 'al_t6_bm'
         };
       }
       return {
         zone,
-        zoneLabel: 'ITAB Overaging Bandı (Al 2024-T6)',
-        phaseTitle: 'Kabalaşmış Al₂Cu Çökelti Kümeleri (Overaging)',
-        line1: 'Kaynak ısısı 250–380 °C bandında ince T6 çökeltilerini kabalaştırıp uyumluluğunu bozdu (overaging).',
-        line2: 'Sertlik grafiğindeki yumuşama çukuru ve çekme testindeki dikiş yanı kopması bu kabalaşmadan kaynaklanır.',
-        mode: 'al_overaged',
+        zoneLabel: 'Sıcak ITAB — Çökelti Çözünmesi (Al 2024-T6)',
+        phaseTitle: 'Çökelti Çözünmesi (Solutionized Zone — Çökeltisiz α-Al)',
+        line1: 'Ergime sınırına komşu sıcak ITAB\'da (T > T_solvus) sertleştirici Al₂Cu çökeltileri katı çözeltiye çözünüp kaybolduğu için yumuşama oluştu.',
+        line2: 'Sertlik grafiğindeki ergime sınırı komşusu yumuşama bu çökelti çözünmesinden kaynaklanır; kısmi aşırı yaşlanma dış/soğuk ITAB tarafındadır.',
+        mode: 'al_solutionized',
         defects: { liquation: hasHotCrack }
       };
     }
@@ -457,17 +488,19 @@ export function getMicrostructureInfo(evalResult, zoneKey = 'cghaz') {
       return {
         zone,
         zoneLabel: 'İri Taneli ITAB (Ferritik AISI 430)',
-        phaseTitle: veryCoarse ? 'Aşırı Kabalaşmış İri Ferrit Taneleri' : 'Kontrollü Ferrit ITAB Taneleri',
+        phaseTitle: veryCoarse
+          ? 'İri Ferrit Taneleri + Tane Sınırı Martenziti Ağı'
+          : 'Kontrollü Ferrit ITAB + Kısmi Tane Sınırı Martenziti',
         line1: veryCoarse
-          ? 'Allotropik dönüşüm olmadığı için yüksek ısı girdisi ITAB\'da dev ferrit taneleri oluşturdu.'
-          : 'Düşük ısı girdisi ferrit tane kabalaşmasını sınırlı tutarak ani gevrek kırılma riskini azaltı.',
+          ? 'Tam α↔γ dönüşümü olmadığından aşırı büyüyen ferrit taneleri ısıl işlemle inceltilemez; yüksek sıcaklık ITAB\'ında tane sınırlarında kısmi östenitten hızlı soğumayla gevrek tane sınırı martenziti oluşmuştur.'
+          : 'Düşük ısı girdisi tane kabalaşmasını sınırladı; ancak yüksek sıcaklık ITAB tane sınırlarında eser miktarda tane sınırı martenziti görülebilir.',
         line2: veryCoarse
           ? (pwht !== 'NONE'
-              ? 'PWHT UYARISI: α↔γ faz dönüşümü olmadığından seçilen ısıl işlem bu iri taneleri İNCELTEMEDİ; gevreklik sürüyor!'
-              : 'Bu iri taneler kaynak sonrası ısıl işlemle inceltilemez; parça dikiş kenarından gevrek kırılır.')
-          : 'Saf Argon ve düşük enerji ile kontrollü ITAB elde edildi.',
+              ? 'PWHT UYARISI: Tane sınırı martenziti yumuşasa da kaba ferrit taneleri İNCELTEMEZ; gevreklik sürer.'
+              : 'İri ferrit taneleri ve tane sınırı martenziti darbe tokluğunu düşürerek gevrek kırılma yaratır.')
+          : 'Saf Argon, düşük enerji ve TiN/TiC stabilizasyon ile kontrollü ITAB elde edildi.',
         mode: 'ferritic_coarse',
-        defects: { veryCoarse, coldCrack: hasColdCrack }
+        defects: { veryCoarse, coldCrack: hasColdCrack, gbMartensite: true }
       };
     }
     if (mat === 'TUNGSTEN_COPPER') {
@@ -525,7 +558,7 @@ export function getMicrostructureInfo(evalResult, zoneKey = 'cghaz') {
         zone,
         zoneLabel: 'İri Taneli ITAB (Ti-6Al-4V)',
         phaseTitle: 'İri Öncül β Taneleri İçinde İğnesel α\' Martenziti',
-        line1: '882 °C β geçişi üzerinde hızla soğuyan titanyumda ince iğnesel α\' martenziti oluştu.',
+        line1: '~995 °C β-transus geçiş sıcaklığı (saf Ti: 882 °C) üzerinde hızla soğuyan Ti-6Al-4V\'de iğnesel α\' martenziti oluştu.',
         line2: 'Bu sertleşmiş bandın sünekliğini artırmak için 600–700 °C\'de gerilim giderme tavlaması önerilir.',
         mode: 'martensite',
         defects: { coldCrack: false }
@@ -576,21 +609,34 @@ export function getMicrostructureInfo(evalResult, zoneKey = 'cghaz') {
         mode: 'al_t6_bm'
       };
     }
-    if (method === 'ESW') {
-      const pwhtRefined = pwht === 'TEMPER_650';
+    if (method === 'TW') {
       return {
         zone,
-        zoneLabel: pwhtRefined ? 'ESW İncelmiş Geçiş ITAB (PWHT)' : 'ESW Geniş Geçiş ITAB (FGHAZ)',
-        phaseTitle: pwhtRefined
-          ? 'Menevişlenmiş İnce Eşeksenli Ferrit-Perlit Yapı'
+        zoneLabel: 'Dış ITAB — Yumuşamış Bant (TW)',
+        phaseTitle: 'Yumuşamış Küreselleşmiş Perlit Bandı (Ac₁ Altı)',
+        line1: 'Ray çeliğinde ITAB dış kenarındaki Ac₁ altına yakın bölgede perlit lamelleri küreselleşerek yerel yumuşama çukuru oluşturdu.',
+        line2: 'Sertlik grafiğinde ana metal tabanının (185 HV) altındaki dış ITAB çukuru bu küreselleşmiş perlit bandına karşılık gelir.',
+        mode: 'fine_fp'
+      };
+    }
+    if (method === 'ESW') {
+      const pwhtNorm = pwht === 'NORMALIZE_910';
+      const pwhtTempOnly = pwht === 'TEMPER_650';
+      return {
+        zone,
+        zoneLabel: pwhtNorm ? 'ESW ~910 °C Normalize Edilmiş Geçiş ITAB' : 'ESW Geniş Geçiş ITAB (FGHAZ)',
+        phaseTitle: pwhtNorm
+          ? '~910 °C Normalizasyon İle İnce Eşeksenli Ferrit-Perlit Yapı'
+          : pwhtTempOnly
+          ? '650 °C Menevişlenmiş Geçiş ITAB (Tane Boyutu Korundu)'
           : 'Yavaş Soğumuş Geniş ESW Geçiş ITAB Bandı',
-        line1: pwhtRefined
-          ? 'PWHT (Menevişleme / Normalizasyon) ESW geçiş bölgesindeki tane yapısını ve tokluğu homojenleştirdi.'
+        line1: pwhtNorm
+          ? '~910 °C Normalizasyon ESW geçiş bölgesindeki tane yapısını ve tokluğu homojenleştirdi.'
           : 'ESW\'nin yüksek ısı girdisi geçiş ITAB bandını standart ark kaynaklarına kıyasla belirgin şekilde genişletti.',
-        line2: pwhtRefined
+        line2: pwhtNorm
           ? 'İnce taneli homojen yapı çatlak ilerleme direncini artırır.'
-          : 'Geniş ITAB tokluğu için PWHT uygulanması önerilir.',
-        mode: pwhtRefined ? 'fine_fp' : 'bainite_fp'
+          : 'Kaba taneleri inceltmek ve darbe tokluğunu yükseltmek için ~910 °C Normalizasyon uygulanmalıdır.',
+        mode: pwhtNorm ? 'fine_fp' : 'bainite_fp'
       };
     }
     if (mat === 'AUSTENITIC_SS') {
@@ -621,10 +667,10 @@ export function getMicrostructureInfo(evalResult, zoneKey = 'cghaz') {
       }
       return {
         zone,
-        zoneLabel: 'İnce ITAB — En Zayıf Overaging Çukuru (Al 2024-T6)',
-        phaseTitle: '250–380 °C Aşırı Yaşlanmış (Overaged) Yapı',
-        line1: 'Tepe sıcaklığının 250–380 °C olduğu bu bölgede çökeltiler kabalaşarak sertliği minimuma düşürdü.',
-        line2: 'Yük altında plastik deformasyon ve kopma doğrudan bu yumuşak ITAB çukurunda yoğunlaşır.',
+        zoneLabel: 'Dış / Soğuk ITAB — Kısmi Aşırı Yaşlanma (Al 2024-T6)',
+        phaseTitle: 'Kısmi Aşırı Yaşlanma / Kaba Al₂Cu Çökeltileri (250–380 °C)',
+        line1: 'Ergime sınırından uzak dış/soğuk ITAB bandında tepe sıcaklığı 250–380 °C\'ye ulaştığından çökeltiler kısmen kabalaştı (aşırı yaşlanma).',
+        line2: 'Sıcak ITAB tarafındaki çökelti çözünmesine göre daha ılımlı bir yumuşama oluşturur; T6 PWHT ile toparlanır.',
         mode: 'al_overaged',
         defects: { liquation: false }
       };
@@ -915,6 +961,9 @@ function drawMicrostructureCanvas(canvas, info, evalResult, mag = 200) {
     case 'austenite':
       drawAustenite(ctx, S, rnd, Math.round(38 / scaleFactor), Boolean(info.defects?.sensitization), Boolean(info.defects?.hotCrack));
       break;
+    case 'al_solutionized':
+      drawAlSolutionized(ctx, S, rnd, scaleFactor, Boolean(info.defects?.liquation));
+      break;
     case 'al_overaged':
       drawAlPrecipitates(ctx, S, rnd, scaleFactor, true, Boolean(info.defects?.liquation));
       break;
@@ -925,7 +974,7 @@ function drawMicrostructureCanvas(canvas, info, evalResult, mag = 200) {
       drawDuplex(ctx, S, rnd, scaleFactor, Boolean(info.defects?.sigma), Boolean(info.defects?.excessFerrite));
       break;
     case 'ferritic_coarse':
-      drawEquiaxedGrains(ctx, S, rnd, info.defects?.veryCoarse ? Math.max(7, Math.round(11 / scaleFactor)) : Math.round(28 / scaleFactor), '#c6cfd8', '#263240', 2.0, { crack: info.defects?.coldCrack });
+      drawEquiaxedGrains(ctx, S, rnd, info.defects?.veryCoarse ? Math.max(7, Math.round(11 / scaleFactor)) : Math.round(28 / scaleFactor), '#c6cfd8', '#263240', 2.0, { crack: info.defects?.coldCrack, gbMartensite: info.defects?.gbMartensite });
       break;
     case 'ferritic_bm':
       drawEquiaxedGrains(ctx, S, rnd, Math.round(70 / scaleFactor), '#c4cdd6', '#334155', 1.2, {});
@@ -1249,6 +1298,29 @@ function drawEquiaxedGrains(ctx, S, rnd, count, baseHex, borderColor, lw, opts =
     ctx.lineWidth = 2;
     ctx.stroke();
   }
+  if (opts.gbMartensite) {
+    // Yüksek sıcaklık AISI 430 ITAB tane sınırları boyunca koyu iğnesel tane sınırı martenziti ağı
+    ctx.save();
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i];
+      for (let j = i + 1; j < pts.length; j++) {
+        const q = pts[j];
+        const dist = Math.hypot(q.x - p.x, q.y - p.y);
+        if (dist < S * 0.42) {
+          const mx = (p.x + q.x) * 0.5;
+          const my = (p.y + q.y) * 0.5;
+          const ang = Math.atan2(q.y - p.y, q.x - p.x) + Math.PI * 0.5;
+          ctx.save();
+          ctx.translate(mx, my);
+          ctx.rotate(ang);
+          ctx.fillStyle = 'rgba(30, 41, 59, 0.72)';
+          ctx.fillRect(-S * 0.04, -2.0, S * 0.08, 4.0);
+          ctx.restore();
+        }
+      }
+    }
+    ctx.restore();
+  }
   if (opts.crack) {
     ctx.strokeStyle = '#7f1d1d';
     ctx.lineWidth = 3.5;
@@ -1357,6 +1429,16 @@ function drawAustenite(ctx, S, rnd, count, sensitization, hotCrack) {
     ctx.lineWidth = 2.6;
     drawZigzagLine(ctx, S * 0.26, S * 0.18, S * 0.72, S * 0.84, 11, 9, rnd);
   }
+}
+
+function drawAlSolutionized(ctx, S, rnd, scaleFactor, liquation) {
+  // Çökelti çözünmesi (solutionized zone): çökeltisiz temiz α-Al katı çözeltisi taneleri
+  const count = Math.max(10, Math.round(20 / scaleFactor));
+  const pts = jitterGridPoints(S, count, rnd);
+  drawVoronoiCells(ctx, S, pts, (c, p) => {
+    c.fillStyle = shadeHex('#dce4ec', Math.round((p.r - 0.5) * 14));
+    c.fill();
+  }, liquation ? '#991b1b' : '#4b5563', liquation ? 2.7 : 1.3);
 }
 
 function drawAlPrecipitates(ctx, S, rnd, scaleFactor, overaged, liquation) {

@@ -440,11 +440,11 @@ function rebuildConsumableSelect(methodId, materialId, shieldingId, { resetToDef
   const validIds = list.map((c) => c.id);
   els.selConsumable.innerHTML = '';
 
-  if (methodId === 'MIG_MAG' || methodId === 'TIG' || methodId === 'FCAW') {
+  if (methodId === 'MIG_MAG' || methodId === 'TIG' || methodId === 'FCAW' || methodId === 'SMAW') {
     const okGrp = document.createElement('optgroup');
     okGrp.label = 'Bu malzeme için uygun';
     const otherGrp = document.createElement('optgroup');
-    otherGrp.label = 'Diğer dolgu telleri (uyumsuzluk denemesi)';
+    otherGrp.label = methodId === 'SMAW' ? 'Diğer örtülü elektrotlar (uyumsuzluk denemesi)' : 'Diğer dolgu telleri (uyumsuzluk denemesi)';
     list.forEach((item) => {
       const ok = Array.isArray(item.compatibleMaterials) && item.compatibleMaterials.includes(materialId);
       (ok ? okGrp : otherGrp).appendChild(option(item.id, item.name));
@@ -670,8 +670,8 @@ function renderHints(p, ev = null) {
     const cons = p.consumable ? CONSUMABLES[p.consumable] : null;
     if (cons) {
       let note = firstSentence(cons.description);
-      if (cons.kind === 'filler_wire' && Array.isArray(cons.compatibleMaterials) && !cons.compatibleMaterials.includes(p.material)) {
-        note += ' ⚠ Seçili ana malzeme ile uyumsuz dolgu!';
+      if ((cons.kind === 'filler_wire' || cons.kind === 'smaw_electrode') && Array.isArray(cons.compatibleMaterials) && !cons.compatibleMaterials.includes(p.material)) {
+        note += ' ⚠ Seçili ana malzeme ile uyumsuz sarf malzeme!';
         els.consumableHint.classList.add('danger');
       } else if (cons.id === 'E6010_CELLULOSIC' && p.material === 'HIGH_CE_STEEL') {
         note += ' ⚠ Yüksek H₂ — soğuk çatlak riski!';
@@ -767,7 +767,7 @@ function renderTelemetry(ev, phase = 'preview') {
       if (els.lblTelPen) els.lblTelPen.textContent = 'ATOMİK BAĞLANMA';
       if (els.lblTelHaz) els.lblTelHaz.textContent = 'DİFÜZYON GEÇİŞİ';
       if (els.lblTelCool) els.lblTelCool.textContent = 'ORTAM / SÜRE';
-      els.telHeat.textContent = `%${sm.tempPctTm} T_erg (~${sm.tempC} °C)`;
+      els.telHeat.textContent = `%${sm.tempPctTm} T_m (~${sm.tempC} °C / ${sm.tempK} K)`;
       els.telPen.textContent = `%${sm.bondPct} Bağ • ${sm.pressureMPa} MPa`;
       els.telHaz.textContent = `${fmt(ev.hazWidthMm, 2)} mm (Üniform)`;
       els.telCool.textContent = `Vakum • ${sm.holdMin} dk`;
@@ -863,7 +863,7 @@ function renderAnalysis(ev) {
       html += `<li>FRW Parametreleri: <strong>Sürtünme ${fmt(sm.frictionTimeS, 1)} sn • Eksenel Yığma ${sm.upsetMPa} MPa</strong></li>`;
       html += `<li>Çapak &amp; ITAB: <strong>Simetrik çapak ${fmt(sm.flashMm, 1)} mm</strong> • Eksenel kısalma ${fmt(sm.upsetMm, 1)} mm • Dar ITAB ${fmt(ev.hazWidthMm, 2)} mm</li>`;
     } else if (sm.type === 'DFW') {
-      html += `<li>DFW Vakum Fırını: <strong>%${sm.tempPctTm} T_erg (~${sm.tempC} °C) • ${sm.pressureMPa} MPa • ${sm.holdMin} dk</strong></li>`;
+      html += `<li>DFW Vakum Fırını: <strong>%${sm.tempPctTm} T_m(K) (~${sm.tempC} °C / ${sm.tempK} K) • ${sm.pressureMPa} MPa • ${sm.holdMin} dk</strong></li>`;
       html += `<li>Atomik Yayınma: <strong>%${sm.bondPct} ara yüzey kapanması</strong> • Geçiş bandı ${fmt(ev.hazWidthMm, 2)} mm (Lokal ITAB yok)</li>`;
     } else if (sm.type === 'CW') {
       html += `<li>CW Parametreleri: <strong>%${sm.deformationPct} ezilme • ${sm.pressureMPa} MPa pres • %${sm.cleanlinessPct} yüzey temizliği</strong></li>`;
@@ -1843,7 +1843,7 @@ function bindEvents() {
   });
   els.selMaterial.addEventListener('change', () => {
     const mId = els.selMethod.value;
-    if (mId === 'MIG_MAG' || mId === 'TIG' || mId === 'FCAW') {
+    if (mId === 'MIG_MAG' || mId === 'TIG' || mId === 'FCAW' || mId === 'SMAW') {
       rebuildConsumableSelect(mId, els.selMaterial.value, els.selShielding.value, { resetToDefault: true });
     }
     update();

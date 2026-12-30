@@ -15,12 +15,12 @@ Kaynak teknolojileri, kaynak metalurjisi ve tahribatlı/tahribatsız muayene eğ
 - **13 Malzeme & Heterojen Çift**
   - Yüksek ve düşük karbonlu çelikler, östenitik (AISI 304), dubleks (2205) ve ferritik (AISI 430) paslanmaz çelikler, Al 2024-T6, Ti-6Al-4V, pirinç (Cu–Zn), soğuk şekillendirilmiş (simetrik ve asimetrik %30 / %45) metaller, heterojen çiftler (Karbon Çeliği + AISI 304, Çelik + Alüminyum geçiş levhası, W–Cu).
 - **Sarf Malzemeler, Örtü/Toz Tipleri & 3B Tungsten Geometrisi**
-  - **SMAW / SAW:** Bazik (E7018), Rutil (E6013) ve Selülozik (E6010) örtüler ile Bazik/Rutil tozaltı flaksları; 3B elektrot örtü rengi, cüruf kalınlığı ve sıçrama yoğunluğu farkları.
-  - **TIG / MIG / FCAW:** Malzemeye uygun ve uyumsuz dolgu telleri (ER70S-6, ER308L, ER309L aşırı alaşımlı geçiş teli, ER4043, ERTi-5 vb.).
+  - **SMAW / SAW:** Bazik (E7018), Rutil (E6013), Selülozik (E6010), Dubleks (E2209) ve Heterojen Geçiş (E309L) örtülü elektrotlar ile Bazik/Rutil tozaltı flaksları; 3B elektrot örtü rengi, cüruf kalınlığı ve sıçrama yoğunluğu farkları.
+  - **TIG / MIG / FCAW:** Malzemeye uygun ve uyumsuz dolgu telleri (ER70S-6, ER308L, ER309L aşırı alaşımlı geçiş teli, ER2209 dubleks, ER4043, ERTi-5 vb.).
   - **TIG Tungsten Seçimi:** `1,6 mm` (sivri / DCEN), `2,4 mm` (yuvarlatılmış / AC) ve `4,0–6,4 mm` (künt / DCEP) 3B uç geometrisi; hatalı DCEP + ince tungsten seçiminde canlı uç erimesi ve havuzda tungsten kalıntısı.
 - **PWHT (Kaynak Sonrası Isıl İşlem) Motoru**
-  - `600–700 °C` Gerilim Giderme / Menevişleme, `T6 Yeniden Yaşlandırma` (Al 2024-T6) ve `Tam Tavlama` seçenekleri.
-  - Gerçek metalurjik tepkiler: Yüksek karbonlu çelikte martenzit menevişleme ve tokluk artışı, Al 2024-T6 overaging toparlanması, AISI 304 duyarlılaşma (Cr₂₃C₆) uyarısı, Dubleks 2205 σ (sigma) fazı riski ve Ferritik AISI 430 allotropik dönüşümsüzlük (iri tanelerin inceltilememesi) davranışı.
+  - `650 °C` Gerilim Giderme / Menevişleme (`Ac₁` altı — kalıntı gerilmeyi azaltır, martenziti yumuşatır; kaba taneleri inceltmez), `~910 °C` Normalizasyon (`Ac₃` üstü + havada soğuma — ESW kaba döküm ve dev CGHAZ tanelerini gerçekten inceltir) ve `T6 Yeniden Yaşlandırma` (Al 2024-T6) seçenekleri.
+  - Gerçek metalurjik tepkiler: Yüksek karbonlu çelikte martenzit menevişleme ve tokluk artışı, ESW'de `~910 °C` normalizasyonla tane inceltme, Al 2024-T6 ITAB toparlanması, AISI 304 duyarlılaşma (Cr₂₃C₆) ve uzun bekletme σ fazı uyarısı, Dubleks 2205 TWI (`0,5–2,5 kJ/mm`) faz dengesi / σ fazı riski ve Ferritik AISI 430 iri ferrit + kısmi tane sınırı martenziti davranışı.
 - **Canlı İleri Metalurji Diyagramları**
   - **Schaeffler–Bystram Diyagramı:** Ana metal(ler), dolgu teli ve canlı `%D` seyrelme vektörüyle `Cr_eş` / `Ni_eş` havuz noktası, güvenli `Ö + %5–10 δ-Ferrit` penceresi ve martenzit/sıcak çatlak sınırları.
   - **Mini CCT / Sürekli Soğuma (`Δt 8/5`) & PWHT Çevrimi:** Kritik dönüşüm burunları (Martenzit `M_s`, Beynit/Perlit, Cr₂₃C₆, σ fazı, Al₂Cu overaging) ve kesikli PWHT ısıl işlem adımı.
