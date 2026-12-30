@@ -1,10 +1,21 @@
-# 3B Kaynak Teknolojileri Laboratuvarı & Sınav Vaka Simülatörü
+# 3B Kaynak Teknolojileri Laboratuvarı & Sınav Vaka Simülatörü — v3.0
 
 Kaynak teknolojileri, kaynak metalurjisi ve tahribatlı/tahribatsız muayene eğitimi için tarayıcı tabanlı, etkileşimli 3B mühendislik simülatörü. Kurulum gerektirmeden doğrudan modern tarayıcılarda çalışır; tüm 3B kütüphaneler (`Three.js r170` ve `OrbitControls`) yerel olarak paketlenmiştir.
 
 ## Canlı Demo
 
 🔗 [https://mufettisbukrek.github.io/3d-kaynak-simulatoru/](https://mufettisbukrek.github.io/3d-kaynak-simulatoru/)
+
+## v3.0 Yenilikleri
+
+- **Sade / Uzman Arayüz Modu (`localStorage` kalıcı):** Üst çubuktaki tek tık anahtarıyla varsayılan **Sade** (ders/projektör) modunda 3 adımlı sol akış (*Kurulum → Temel Parametreler → Kaynak & Canlı Değerler*), bağlama duyarlı sahne hapı (`Kesit`, `Termal (IR)`, ilgili yöntemde `Çarpılma / Cüruf Kır`), kompakt sertlik profili ve bloklamayan ilk açılış rehber şeridi sunulur. **Uzman** modunda PWHT, kutuplama, koruyucu gaz, kamera açıları, tam telemetri ve analiz özeti eksiksiz açılır.
+- **Açık / Koyu Tema (Sınıf Projektörü Desteği):** Tek tık anahtarıyla yüksek kontrastlı açık tema (`#f4f6f9` / `#ffffff` / koyu arduvaz metin) ve koyu tema arasında anlık geçiş yapılır; ölçüm tuvalleri (sertlik, NDT, diyagramlar, mekanik test, mikroskop) her iki temada da koyu yüksek kontrastlı enstrüman çerçevesinde korunur.
+- **Modern Tasarım Sistemi & Kalabalıksız Üst Çubuk:** Dağınık üst butonlar tek bir **"Analiz & Laboratuvar"** açılır menüsünde toplandı; iç içe kenarlıklar ve ağır gölgeler kaldırıldı, `tabular-nums` tipografik hiyerarşi ile `100dvh` yatay tablet (`1280×620`, `1024×600`) ve mobil (`390×844`) uyumu yenilendi.
+- **14 Maddelik Akademik & Metalurjik Hakem Revizyonu (Korundu & Bütünleşti):**
+  - Vaka 12/15 elektrot-dolgu düzeltmeleri (`E2209`/`ER2209`, `E309L`/`ER309L`) ve Schaeffler koordinat ↔ etiket ortak karar fonksiyonu
+  - Vaka 25 (ESW) için `650 °C` menevişleme vs. `~910 °C` normalizasyon ayrımı ve Vaka 2 FZ vs. CGHAZ sertlik ayrımı
+  - Ti-6Al-4V `β`-transus (`~995 °C`), Vaka 20 DFW Kelvin hesabı (`~610 °C / 883 K`), Al 2024-T6 çökelti çözünmesi / aşırı yaşlanma ve LBW serbest elektron yansıma açıklaması
+  - Vaka 1/13 Al 2024 ergitme uyarısı, AISI 304 `σ` fazı, Duplex 2205 TWI (`0,5–2,5 kJ/mm`), AISI 430 kısmi tane sınırı martenziti, Vaka 23 Termit ray ön ısıtması (`750–1000 °C`) ve kissing bond UT düşük genlikli sinyal gerçekçiliği
 
 ## Öne Çıkan Özellikler
 
