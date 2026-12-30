@@ -94,7 +94,7 @@ const DEFECT_COLORS = {
   exw_weak_bond: '#fbbf24', exw_imc_pockets: '#ef4444', exw_brittle_fracture: '#ef4444',
   frw_cold_bond: '#ef4444', frw_excess_flash: '#f59e0b', frw_unsuitable: '#ef4444',
   dfw_microvoids: '#38bdf8', dfw_grain_growth: '#ef4444', dfw_excess_deform: '#f59e0b',
-  shrinkage_cavity: '#38bdf8', usw_foil_tear: '#ef4444'
+  shrinkage_cavity: '#38bdf8', usw_foil_tear: '#ef4444', burn_through: '#ff4500'
 };
 
 // ---------------------------------------------------------------------------
@@ -346,6 +346,10 @@ export class WeldScene3D {
     this._thActivity = 0;
     this._slagReach = 0;
     this.onSlagChip = null;
+    this._frameHooks = new Set();
+    this._shake = { t: 0, dur: 0, amp: 0 };
+    this._shakeVec = new THREE.Vector3();
+    this._exwShakeFired = false;
 
     // Renderer
     const r = (this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }));
@@ -393,6 +397,8 @@ export class WeldScene3D {
     this._buildThermalOverlay();
     this._initSectionPicking();
     this._initSlagPicking();
+    this._manualOverlayGrp = new THREE.Group();
+    this.scene.add(this._manualOverlayGrp);
 
     this._ro = new ResizeObserver(() => this.resize());
     this._ro.observe(container);
@@ -2072,6 +2078,8 @@ export class WeldScene3D {
   }
 
   _resetWeldVisuals() {
+    this._clearManualOverlay();
+    this._exwShakeFired = false;
     if (this.isSolidState) {
       this._resetSolidStateVisuals();
       return;
@@ -2561,6 +2569,19 @@ export class WeldScene3D {
           halo.renderOrder = 9;
           wg.add(speck, halo);
           if (i === 0) this._defectAnchors[d.code] = [z, y];
+        }
+      } else if (d.code === 'burn_through') {
+        if (!lap) {
+          const hw = Math.max(0.055, fz.cw2 * 0.58);
+          const holePts = [
+            [-hw * 0.75, 0.015], [hw * 0.75, 0.015],
+            [hw * 0.92, -T * 0.55], [hw * 0.58, -T - 0.035],
+            [0, -T - 0.055], [-hw * 0.58, -T - 0.035], [-hw * 0.92, -T * 0.55]
+          ];
+          const hm = makeCapMesh(holePts, new THREE.MeshBasicMaterial({ color: 0x030508, side: THREE.DoubleSide, toneMapped: false }), 0.011, 8);
+          if (hm) wg.add(hm);
+          addCrackTube([...holePts, holePts[0]], 0xff4500, clamp(T * 0.015, 0.0045, 0.011), 0.0135);
+          this._defectAnchors[d.code] = [0, -T * 0.72];
         }
       } else if (
         ['haz_softening', 'sensitization', 'sigma_phase', 'excess_ferrite', 'grain_growth', 'pwht_ineffective'].includes(d.code)
@@ -3562,9 +3583,30 @@ export class WeldScene3D {
       this._probeRing.scale.setScalar(s);
     }
     if (this._thermalOn) this._updateThermalUniforms();
+    if (this._frameHooks && this._frameHooks.size) {
+      for (const fn of this._frameHooks) {
+        try { fn(dt, this); } catch (_) { /* yoksay */ }
+      }
+    }
     this._updateCamera(dt);
     this.controls.update();
+    let shook = false;
+    if (this._shake && this._shake.t < this._shake.dur && this._shake.amp > 0) {
+      this._shake.t += dt;
+      const decay = Math.max(0, 1 - this._shake.t / Math.max(0.01, this._shake.dur));
+      const a = this._shake.amp * decay * decay;
+      this._shakeVec.set(
+        (Math.random() - 0.5) * 2 * a,
+        (Math.random() - 0.5) * 2 * a,
+        (Math.random() - 0.5) * 1.4 * a
+      );
+      this.camera.position.add(this._shakeVec);
+      shook = true;
+    }
     this.renderer.render(this.scene, this.camera);
+    if (shook) {
+      this.camera.position.sub(this._shakeVec);
+    }
   }
 
   // -------------------------------------------------------------------------
@@ -3900,6 +3942,7 @@ export class WeldScene3D {
     }
     this._emitImpactSparks(new THREE.Vector3(0, 0.72, 0));
     this._spawnSlagDebris(-0.55, 0.55, 0.70);
+    this.triggerShake(0.28, 0.14);
     this._notifySlagState({ chipped: true, segmentIndex: 0, x: 0 });
     return true;
   }
@@ -3933,6 +3976,7 @@ export class WeldScene3D {
     // 2) Kıvılcım tepkisi + yerçekimli 3B cüruf kırıkları
     this._emitImpactSparks(strikePt);
     this._spawnSlagDebris(segMesh?.userData?.xMin ?? (cx - 0.35), segMesh?.userData?.xMax ?? (cx + 0.35), bh);
+    this.triggerShake(0.24, 0.13);
     // 3) UI & ses geri çağrısı
     this._notifySlagState({ chipped: true, segmentIndex: idx, x: cx });
     return true;
@@ -5120,6 +5164,10 @@ export class WeldScene3D {
     det.position.y = liftedMidY + tFly / 2 + 0.18;
 
     const activeFront = progress > 0.02 && progress < 0.97;
+    if (this.weld && !this._exwShakeFired && progress >= 0.14) {
+      this._exwShakeFired = true;
+      this.triggerShake(0.85, 0.36);
+    }
     jetBar.visible = activeFront;
     if (activeFront) {
       jetBar.position.set(clamp(frontX, -L / 2, L / 2), standOffU * 0.35 + 0.04, 0);
@@ -5968,6 +6016,8 @@ export class WeldScene3D {
   }
 
   _resetSolidStateVisuals() {
+    this._clearManualOverlay();
+    this._exwShakeFired = false;
     this.hasWeld = false;
     this.preview = false;
     this.ssProgress = 0;
@@ -7201,6 +7251,237 @@ export class WeldScene3D {
     }
 
     this.secTex.needsUpdate = true;
+  }
+
+  // -------------------------------------------------------------------------
+  // v4.0 Kancaları: Kamera Sarsıntısı, Çerçeve Kancası & Usta Eli Manuel Mod
+  // -------------------------------------------------------------------------
+  addFrameHook(fn) {
+    if (typeof fn === 'function') this._frameHooks.add(fn);
+    return () => this._frameHooks.delete(fn);
+  }
+
+  removeFrameHook(fn) {
+    this._frameHooks.delete(fn);
+  }
+
+  triggerShake(intensity = 0.5, duration = 0.25) {
+    try {
+      if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+        return;
+      }
+    } catch (_) { /* yoksay */ }
+    const amp = clamp(Number(intensity) || 0.4, 0, 2.5) * 0.12;
+    this._shake.t = 0;
+    this._shake.dur = clamp(Number(duration) || 0.25, 0.05, 1.2);
+    this._shake.amp = Math.max(amp, this._shake.amp * 0.5);
+  }
+
+  _clearManualOverlay() {
+    if (!this._manualOverlayGrp) return;
+    while (this._manualOverlayGrp.children.length) {
+      const c = this._manualOverlayGrp.children.pop();
+      disposeTree(c);
+    }
+  }
+
+  setManualTorchPose({
+    x = WELD_X0,
+    z = 0,
+    yLift = 0,
+    arcOn = false,
+    poolScale = 1,
+    stuckGlow = 0,
+    tungstenFlash = 0,
+    dabPulse = 0,
+    rodRemainFrac = null,
+    dt = 0.016,
+    followCam = true
+  } = {}) {
+    if (this.isSolidState || !this.torch) return;
+    const t = this.torch;
+    const fz = this.fz || { cw2: 0.2, crownH: 0.04, T: 0.42, dFill: 0.4 };
+    this.torchX = x;
+    t.group.position.set(x, yLift, z);
+    this._syncTorchVisibility();
+
+    // SMAW elektrot erimesi & yapışma kızarması
+    if (t.rod && rodRemainFrac !== null) {
+      const r = t.fluxRadius || 0.042;
+      t.rodLen = 0.46 + 0.62 * clamp(rodRemainFrac, 0.08, 1);
+      const coatLen = Math.max(0.18, t.rodLen - 0.10);
+      t.rod.scale.set(r, coatLen, r);
+      if (t.coreRod) t.coreRod.scale.y = t.rodLen + 0.08;
+      if (t.idBand) t.idBand.position.y = t.tip + Math.max(0.14, coatLen - 0.03);
+      t.holder.position.y = t.tip + t.rodLen;
+      if (t.rod.material && 'emissive' in t.rod.material) {
+        this._setMatEmissive(t.rod.material, 0xff2600, stuckGlow * 3.2);
+      }
+    }
+
+    // TIG tel daldırma (dabbing) ve tungsten temas flaşı
+    if (this.style === 'tig') {
+      if (t.fillerRod) t.fillerRod.position.x = 0.065 * clamp(dabPulse, 0, 1);
+      if (t.tungstenMat) {
+        const em = tungstenFlash > 0.05 ? 4.5 * tungstenFlash : (this.hints?.tungstenMelting ? 3.2 : 0.45);
+        this._setMatEmissive(t.tungstenMat, tungstenFlash > 0.05 ? 0x99eeff : 0xff6a1a, em);
+      }
+    }
+
+    this._setArcVisible(Boolean(arcOn));
+    if (arcOn) {
+      const flick = 0.8 + Math.random() * 0.3;
+      t.arcs.forEach((m) => { m.material.opacity = (m.userData.op || 0.7) * flick; });
+      const tipWorld = new THREE.Vector3(0, Math.max(t.tip * 0.5, 0.03), 0);
+      t.group.localToWorld(tipWorld);
+      const bw = Math.max(0.06, fz.cw2) * clamp(poolScale, 0.45, 2.4);
+      this.pool.position.set(x, 0.006, z);
+      this.pool.scale.set(bw * 1.25, Math.max(fz.crownH, 0.02) * clamp(poolScale, 0.5, 1.9), bw * 0.98);
+      this.pool.visible = true;
+      const flashMul = tungstenFlash > 0.05 ? (1.8 + tungstenFlash) : 1.0;
+      this.glowCore.position.copy(tipWorld);
+      this.glowCore.scale.setScalar(0.85 * flick * flashMul);
+      this.glowHalo.position.copy(tipWorld);
+      this.glowHalo.scale.setScalar(3.6 * flick * flashMul);
+      this.arcLight.position.set(x, 0.35 + yLift, z + 0.05);
+      this.arcLight.intensity = (ARC_POWER[this.style] || 16) * flick * flashMul;
+      const extraSpatter = yLift > 0.14 ? 0.85 : 0;
+      this._emitSparks(dt, this.spatter + extraSpatter + tungstenFlash * 1.8, new THREE.Vector3(x, 0.03, z));
+      this._emitSmoke(dt, Math.max(0.12, this.smokeLevel), new THREE.Vector3(x, 0.08, z));
+    }
+
+    if (followCam) {
+      const targetPos = new THREE.Vector3(x + 0.95, 1.05, 1.95);
+      const targetLook = new THREE.Vector3(x, 0.04, z * 0.35);
+      this.camera.position.lerp(targetPos, clamp(dt * 7.5, 0.05, 0.45));
+      this.controls.target.lerp(targetLook, clamp(dt * 9.0, 0.06, 0.5));
+    }
+  }
+
+  applyManualBeadProfile(stations, countReached = 0, defectMarkers = []) {
+    if (this.isSolidState || !this.fz || !this.bead) return;
+    const fz = this.fz;
+    const xStart = WELD_X0 + 0.03;
+    const xEnd = WELD_X1 - 0.03;
+    const seg = (xEnd - xStart) / (BEAD_N - 1);
+    const bwBase = Math.max(0.04, fz.cw2 * 0.94);
+    const bhBase = Math.max(fz.crownH * 0.92, 0.014);
+    const n = clamp(Math.floor(countReached), 0, BEAD_N);
+    const d = new THREE.Object3D();
+    const bins = Array.isArray(stations) && stations.length ? stations : null;
+
+    for (let i = 0; i < n; i++) {
+      const u = i / (BEAD_N - 1);
+      const x = lerp(xStart, xEnd, u);
+      let zOff = 0;
+      let wMul = 1;
+      let hMul = 1;
+      let burned = false;
+      let dabRipple = 0;
+      if (bins) {
+        const bi = clamp(Math.floor(u * bins.length), 0, bins.length - 1);
+        const st = bins[bi];
+        if (st) {
+          zOff = clamp(Number(st.z) || 0, -0.55, 0.55);
+          wMul = clamp(Number(st.wMul) || 1, 0.42, 1.95);
+          hMul = clamp(Number(st.hMul) || 1, 0.25, 1.75);
+          burned = Boolean(st.burned);
+          dabRipple = Number(st.dabBonus) || 0;
+        }
+      }
+      const rip = 1 + (0.048 + dabRipple * 0.075) * Math.sin(i * 1.75);
+      if (burned) {
+        // Delinme (burn-through) noktasında dikiş çöker
+        d.position.set(x, -bhBase * 0.6, zOff);
+        d.scale.set(seg * 1.35, bhBase * 0.28, bwBase * 1.45);
+      } else {
+        d.position.set(x, bhBase * hMul * 0.15, zOff);
+        d.scale.set(seg * 1.75, bhBase * hMul * rip, bwBase * wMul);
+      }
+      d.rotation.set(0, 0, 0);
+      d.updateMatrix();
+      this.bead.setMatrixAt(i, d.matrix);
+    }
+    this.bead.count = n;
+    this.bead.instanceMatrix.needsUpdate = true;
+    const rx = n <= 0 ? WELD_X0 : lerp(WELD_X0, WELD_X1, n / BEAD_N);
+    this.reachX = rx;
+    this.heatU.uTorchX.value = rx;
+    this.heatU.uStartX.value = WELD_X0;
+    this.heatU.uResidual.value = n > 0 ? 1 : 0;
+    this.weldBodyU.uTorchX.value = rx;
+    this._updateWeldReach();
+
+    if (Array.isArray(defectMarkers)) {
+      this._renderManualMarkers(defectMarkers, bwBase, fz.T);
+    }
+  }
+
+  _renderManualMarkers(markers, bwBase, T) {
+    this._clearManualOverlay();
+    for (const mk of markers) {
+      if (mk.type === 'burn_through') {
+        const g = new THREE.Group();
+        const hole = new THREE.Mesh(
+          new THREE.CylinderGeometry(bwBase * 1.05, bwBase * 0.85, T + 0.08, 20),
+          new THREE.MeshBasicMaterial({ color: 0x05070b })
+        );
+        hole.userData.ownMat = true;
+        hole.position.y = -T * 0.48;
+        const rim = new THREE.Mesh(
+          new THREE.TorusGeometry(bwBase * 1.08, 0.022, 10, 24),
+          new THREE.MeshStandardMaterial({ color: 0x3b180c, emissive: 0xff4500, emissiveIntensity: 1.35, roughness: 0.7 })
+        );
+        rim.userData.ownMat = true;
+        rim.rotation.x = Math.PI / 2;
+        rim.position.y = 0.012;
+        g.add(hole, rim);
+        g.position.set(mk.x, 0, mk.z || 0);
+        this._manualOverlayGrp.add(g);
+      } else if (mk.type === 'tungsten_inclusion') {
+        const sp = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.036, 1),
+          new THREE.MeshStandardMaterial({ color: 0xf8fafc, emissive: 0xbae6fd, emissiveIntensity: 1.2, metalness: 0.95, roughness: 0.15 })
+        );
+        sp.userData.ownMat = true;
+        sp.position.set(mk.x, 0.032, mk.z || 0);
+        this._manualOverlayGrp.add(sp);
+      }
+    }
+  }
+
+  finalizeManualWeld(updatedEv, stations, defectMarkers = []) {
+    if (updatedEv) this.ev = updatedEv;
+    this._setArcVisible(false);
+    this.hasWeld = true;
+    this.preview = false;
+    this.applyManualBeadProfile(stations, BEAD_N, defectMarkers);
+    this.reachX = WELD_X1 + 0.02;
+    this.heatU.uTorchX.value = WELD_X1 + 0.02;
+    this.heatU.uHeat.value = 0.45;
+    this.weldBodyU.uTorchX.value = WELD_X1 + 0.02;
+    this.weldBodyU.uHeat.value = 0.45;
+    this._coolT0 = this.time;
+    this._coolDuration = clamp((this.coolTime || 2.4) * 2.4, 4.2, 7.2);
+    this._thEndSourceX = WELD_X1;
+    this._sectionDirty = true;
+    this._updateWeldReach();
+    if (this.hints?.hasSlag) {
+      this._setSlagReach(Math.floor(BEAD_N * 0.92));
+      this._notifySlagState({ ready: true });
+    }
+    if (this.torch) {
+      this.torchParked = true;
+      this.torchParkAnim = {
+        t: 0,
+        dur: 0.55,
+        from: this.torch.group.position.clone(),
+        to: this._parkPose()
+      };
+    }
+    if (this.sectionOn) {
+      this._ensureSectionUpToDate();
+    }
   }
 
   resize() {

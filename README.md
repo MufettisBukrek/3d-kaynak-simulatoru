@@ -1,12 +1,19 @@
-# 3B Kaynak Teknolojileri Laboratuvarı & Sınav Vaka Simülatörü — v3.0
+# 3B Kaynak Teknolojileri Laboratuvarı & Sınav Vaka Simülatörü — v4.0
 
-Kaynak teknolojileri, kaynak metalurjisi ve tahribatlı/tahribatsız muayene eğitimi için tarayıcı tabanlı, etkileşimli 3B mühendislik simülatörü. Kurulum gerektirmeden doğrudan modern tarayıcılarda çalışır; tüm 3B kütüphaneler (`Three.js r170` ve `OrbitControls`) yerel olarak paketlenmiştir.
+Kaynak teknolojileri, kaynak metalurjisi ve tahribatlı/tahribatsız muayene eğitimi için tarayıcı tabanlı, etkileşimli 3B mühendislik oyunu ve simülatörü. Sıfır harici ses/model bağımlılığıyla doğrudan modern tarayıcılarda çalışır; tüm 3B kütüphaneler (`Three.js r170` ve `OrbitControls`) yerel olarak paketlenmiştir.
 
 ## Canlı Demo
 
 🔗 [https://mufettisbukrek.github.io/3d-kaynak-simulatoru/](https://mufettisbukrek.github.io/3d-kaynak-simulatoru/)
 
-## v3.0 Yenilikleri
+## v4.0 Yenilikleri ("Oyunlaştırma & Usta Eli" Paketi)
+
+- **Faz 1 — "Usta Eli" Manuel Kaynak & Otomatik Kararan Maske (`manual_weld.js`):** Otomatik akışı bozmayan `[🤖 Otomatik | 🥽 Usta Eli]` seçici; **Yeşil / Kehribar** filtreli ADF kaynak camı (DIN 3 → 11) ve kıvılcım HUD'u. `SMAW`, `TIG`, `MIG/MAG`, `FCAW`, `OAW`, `PAW` yöntemlerinde fare/dokunmatik ile ilerleme hızı, yanal merkezleme, kombo sayacı, havuz sarkması/delinme (`burn_through`), `SMAW` elektrot erimesi ve yapışma/silkeleyerek kurtarma (`stick`), `TIG` ritmik tel daldırma (`dab`) ve tungsten teması (`tungsten_inclusion`). Makine çevrimli yöntemlerde (`SAW`, `EXW`, `EBW`, `LBW`, `RSW`, `FSW`, `FRW`, `DFW`, `CW`, `HPW`, `TW`, `USW`, `ESW`) etkileşimli operatör tetikleme konsolu sunulur; üretilen tüm el kusurları 3B dikiş/kesit, NDT (RT/UT) ve Mekanik Teste canlı yansır.
+- **Faz 2 — "Kalite Kontrol Vardiyası" (`inspector_shift.js`):** Arıza Dedektifi içinde `[🔍 Adli Vakalar (8) | 🛃 Kalite Kontrol Vardiyası]` sekmesi. 16 şablonluk havuzdan seçilen **5 parçalık vardiya** + resmi **WPS & İmalat Fişi**; **1.000 Kredi** muayene bütçesi (Görsel `0 Kr`, WPS/Termal `100 Kr`, NDT `200 Kr`, Tahribatlı Kesit/Mikroskop/Yük Testi `300 Kr` + tahrip uyarısı), Süresiz/Süreli (`180 sn`) mod, `ONAYLA` / `REDDET` fiziksel mühür damgası (`"GÜM!"` sesi + sarsıntı), hatalı onayda **Saha Felaketi Gazete Kupürü**, `S/A/B/C` Başmüfettiş rütbesi, **📅 Günlük Vardiya** ve panoya kopyalanan Wordle tarzı emoji skor kartı.
+- **Faz 3 — 3B Sahne Üstü Hidrolik Yük & Kırılma Testi (`stresstest3d.js`):** `💥 3B Yük Testi` ile kaynatılan parça doğrudan 3B sahnede U-bükme, ray tekerlek darbe (`TW`), eksenel mil eğme (`FRW/HPW`) veya arayüz ayırma yüküne sokulur. Sağlam kaynakta **"ISO 5173 / SAHA YÜK TESTİ GEÇTİ"**, kusurlu/gevrek kaynakta `mechtest.js` ile uyumlu *hit-stop*, keskin `"ÇAAAT!"` kırılma sesi, parçacık sıçraması ve **FZ / CGHAZ** bölgesinden gerçek 3B ayrılma gerçekleşir; test kapatıldığında sahne kayıpsız eski haline döner.
+- **Prosedürel Web Audio SFX & Game Juice (`audio.js`, `scene3d.js`):** Maske iniş/kalkış, kombo uyumlu ark cızırtısı, 50 Hz trafo yapışma uğultusu, TIG tel daldırma & tungsten teması, delinme, mühür `"GÜM!"`, gazete darbesi, hidrolik esneme, gevrek kırılma, başarı fanfarı ve `prefers-reduced-motion` uyumlu kamera sarsıntısı.
+
+## v3.0 Özellikleri (Korundu & Geliştirildi)
 
 - **Sade / Uzman Arayüz Modu (`localStorage` kalıcı):** Üst çubuktaki tek tık anahtarıyla varsayılan **Sade** (ders/projektör) modunda 3 adımlı sol akış (*Kurulum → Temel Parametreler → Kaynak & Canlı Değerler*), bağlama duyarlı sahne hapı (`Kesit`, `Termal (IR)`, ilgili yöntemde `Çarpılma / Cüruf Kır`), kompakt sertlik profili ve bloklamayan ilk açılış rehber şeridi sunulur. **Uzman** modunda PWHT, kutuplama, koruyucu gaz, kamera açıları, tam telemetri ve analiz özeti eksiksiz açılır.
 - **Açık / Koyu Tema (Sınıf Projektörü Desteği):** Tek tık anahtarıyla yüksek kontrastlı açık tema (`#f4f6f9` / `#ffffff` / koyu arduvaz metin) ve koyu tema arasında anlık geçiş yapılır; ölçüm tuvalleri (sertlik, NDT, diyagramlar, mekanik test, mikroskop) her iki temada da koyu yüksek kontrastlı enstrüman çerçevesinde korunur.
@@ -65,16 +72,21 @@ Ardından tarayıcıda `http://localhost:8000` adresini açın.
 ├── LICENSE
 ├── README.md
 ├── index.html
+├── manifest.json
 ├── style.css
 ├── app.js
 ├── data.js
 ├── charts.js
 ├── scene3d.js
 ├── audio.js
+├── manual_weld.js
+├── inspector_shift.js
+├── stresstest3d.js
 ├── microscope.js
 ├── ndt.js
 ├── metallurgy.js
 ├── mechtest.js
+├── icons/
 └── lib/
     ├── three.module.min.js
     └── OrbitControls.js

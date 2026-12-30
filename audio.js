@@ -29,6 +29,10 @@ export class WeldingAudioEngine {
     this._uswGain = null;
     this._eswGain = null;
     this._evalResult = null;
+    this._stickHumNodes = null;
+    this._hydNodes = null;
+    this._manualSweetOsc = null;
+    this._manualSweetGain = null;
   }
 
   /** Kullanıcı etkileşimi sırasında AudioContext başlatır veya uyandırır. */
@@ -225,6 +229,10 @@ export class WeldingAudioEngine {
 
   /** Kaynak bittiğinde veya yöntem değiştiğinde sesi yumuşak gain düşüşüyle durdurur. */
   stop(immediate = false) {
+    this.stopStickHum();
+    this.stopHydraulicLoad();
+    this._manualSweetOsc = null;
+    this._manualSweetGain = null;
     if (this._crackleTimer) {
       clearInterval(this._crackleTimer);
       this._crackleTimer = null;
@@ -862,6 +870,580 @@ export class WeldingAudioEngine {
       }
     } catch (_) { /* yoksay */ }
   }
+
+  // -------------------------------------------------------------------------
+  // v4.0 "Game Juice" Prosedürel Ses Efektleri (Maske, Manuel El, Mühür, Yıkım)
+  // -------------------------------------------------------------------------
+  _readyFx() {
+    if (this.muted || this.volume <= 0 || !this.supported) return false;
+    if (!this.unlock() || !this.ctx || !this.masterGain) return false;
+    return true;
+  }
+
+  /** ADF Kaynak Maskesi vizör iniş ("Şlak!" + elektronik ADF sensör tınısı) */
+  playHelmetDrop() {
+    if (!this._readyFx()) return;
+    const ctx = this.ctx;
+    const out = this.masterGain;
+    try {
+      const now = ctx.currentTime;
+      // Tok plastik/mekanik vizör kilit darbesi
+      const thud = ctx.createOscillator();
+      const tg = ctx.createGain();
+      thud.type = 'triangle';
+      thud.frequency.setValueAtTime(185, now);
+      thud.frequency.exponentialRampToValueAtTime(52, now + 0.11);
+      tg.gain.setValueAtTime(0.0001, now);
+      tg.gain.linearRampToValueAtTime(0.48, now + 0.006);
+      tg.gain.exponentialRampToValueAtTime(0.0001, now + 0.13);
+      thud.connect(tg);
+      tg.connect(out);
+      thud.onended = () => { try { thud.disconnect(); tg.disconnect(); } catch (_) {} };
+      thud.start(now);
+      thud.stop(now + 0.15);
+
+      // Mandal "şlak" sürtünme çıtırtısı
+      if (this.noiseBuffer) {
+        const src = ctx.createBufferSource();
+        src.buffer = this.noiseBuffer;
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.value = 1350;
+        bp.Q.value = 1.6;
+        const ng = ctx.createGain();
+        ng.gain.setValueAtTime(0.0001, now);
+        ng.gain.linearRampToValueAtTime(0.34, now + 0.008);
+        ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.075);
+        src.connect(bp);
+        bp.connect(ng);
+        ng.connect(out);
+        src.onended = () => { try { src.disconnect(); bp.disconnect(); ng.disconnect(); } catch (_) {} };
+        src.start(now, 0.2, 0.09);
+      }
+
+      // ADF LCD kararma mikro-bip sesi
+      const beep = ctx.createOscillator();
+      const bg = ctx.createGain();
+      beep.type = 'sine';
+      beep.frequency.setValueAtTime(1480, now + 0.055);
+      beep.frequency.exponentialRampToValueAtTime(1960, now + 0.125);
+      bg.gain.setValueAtTime(0.0001, now + 0.055);
+      bg.gain.linearRampToValueAtTime(0.11, now + 0.064);
+      bg.gain.exponentialRampToValueAtTime(0.0001, now + 0.135);
+      beep.connect(bg);
+      bg.connect(out);
+      beep.onended = () => { try { beep.disconnect(); bg.disconnect(); } catch (_) {} };
+      beep.start(now + 0.055);
+      beep.stop(now + 0.15);
+    } catch (_) { /* yoksay */ }
+  }
+
+  /** ADF Kaynak Maskesi kalkış sesi */
+  playHelmetLift() {
+    if (!this._readyFx()) return;
+    const ctx = this.ctx;
+    const out = this.masterGain;
+    try {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(95, now);
+      osc.frequency.exponentialRampToValueAtTime(220, now + 0.09);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(0.22, now + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
+      osc.connect(g);
+      g.connect(out);
+      osc.onended = () => { try { osc.disconnect(); g.disconnect(); } catch (_) {} };
+      osc.start(now);
+      osc.stop(now + 0.13);
+    } catch (_) { /* yoksay */ }
+  }
+
+  /** Manuel kaynakta "pastırma cızırtısı" kombo uyumu ve ark boyu modülasyonu */
+  setManualArcFeedback({ comboNorm = 0, arcLengthNorm = 1, isStuck = false, arcLit = true } = {}) {
+    if (!this.active || !this.ctx || !this._voiceGain) return;
+    try {
+      const ctx = this.ctx;
+      const now = ctx.currentTime;
+      const targetVoice = (!arcLit || isStuck) ? 0.0001 : clampVal(0.75 + comboNorm * 0.32, 0.2, 1.15);
+      this._voiceGain.gain.setTargetAtTime(targetVoice, now, 0.04);
+
+      if (!this._manualSweetOsc && arcLit && !isStuck) {
+        const osc = ctx.createOscillator();
+        const lp = ctx.createBiquadFilter();
+        const sg = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.value = 198;
+        lp.type = 'bandpass';
+        lp.frequency.value = 620;
+        lp.Q.value = 2.4;
+        sg.gain.value = 0.0001;
+        osc.connect(lp);
+        lp.connect(sg);
+        sg.connect(this._voiceGain);
+        osc.start();
+        this._nodes.push(osc, lp, sg);
+        this._manualSweetOsc = osc;
+        this._manualSweetGain = sg;
+      }
+      if (this._manualSweetGain && this._manualSweetOsc) {
+        const sweet = (!arcLit || isStuck) ? 0.0001 : (0.015 + clampVal(comboNorm, 0, 1) * 0.11);
+        const pitch = 196 + clampVal(arcLengthNorm - 1, -0.5, 0.9) * 55;
+        this._manualSweetGain.gain.setTargetAtTime(sweet, now, 0.05);
+        this._manualSweetOsc.frequency.setTargetAtTime(pitch, now, 0.05);
+      }
+    } catch (_) { /* yoksay */ }
+  }
+
+  /** SMAW Elektrot Yapışması (Stick!): 50 Hz + 100 Hz trafo kısa devre vızıltısı */
+  startStickHum() {
+    if (!this._readyFx()) return;
+    if (this._stickHumNodes) return;
+    const ctx = this.ctx;
+    const out = this.masterGain;
+    try {
+      const now = ctx.currentTime;
+      const o50 = ctx.createOscillator();
+      const o100 = ctx.createOscillator();
+      const o150 = ctx.createOscillator();
+      o50.type = 'sawtooth';
+      o50.frequency.value = 50;
+      o100.type = 'square';
+      o100.frequency.value = 100;
+      o150.type = 'triangle';
+      o150.frequency.value = 150;
+
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 290;
+
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(0.38, now + 0.04);
+
+      o50.connect(lp);
+      o100.connect(lp);
+      o150.connect(lp);
+      lp.connect(g);
+      g.connect(out);
+      o50.start(now);
+      o100.start(now);
+      o150.start(now);
+      this._stickHumNodes = { o50, o100, o150, lp, g };
+    } catch (_) {
+      this._stickHumNodes = null;
+    }
+  }
+
+  stopStickHum() {
+    const n = this._stickHumNodes;
+    if (!n) return;
+    this._stickHumNodes = null;
+    try {
+      const now = this.ctx ? this.ctx.currentTime : 0;
+      if (this.ctx) {
+        n.g.gain.cancelScheduledValues(now);
+        n.g.gain.exponentialRampToValueAtTime(0.0001, now + 0.04);
+      }
+      setTimeout(() => {
+        for (const k of ['o50', 'o100', 'o150']) {
+          try { n[k].stop(); n[k].disconnect(); } catch (_) {}
+        }
+        try { n.lp.disconnect(); n.g.disconnect(); } catch (_) {}
+      }, 60);
+    } catch (_) { /* yoksay */ }
+  }
+
+  /** Yapışan elektrot kurtulduğunda "Çat-çıt!" kıvılcım sesi */
+  playStickRelease() {
+    this.stopStickHum();
+    if (!this._readyFx()) return;
+    const ctx = this.ctx;
+    const out = this.masterGain;
+    try {
+      const now = ctx.currentTime;
+      this._triggerClick(ctx, out, 0.52, 1650);
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.exponentialRampToValueAtTime(140, now + 0.08);
+      g.gain.setValueAtTime(0.28, now);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
+      osc.connect(g);
+      g.connect(out);
+      osc.onended = () => { try { osc.disconnect(); g.disconnect(); } catch (_) {} };
+      osc.start(now);
+      osc.stop(now + 0.1);
+    } catch (_) { /* yoksay */ }
+  }
+
+  /** TIG Tel Daldırma (Dabbing) ritim geri bildirim sesi */
+  playTigDab(goodTiming = true) {
+    if (!this._readyFx()) return;
+    const ctx = this.ctx;
+    const out = this.masterGain;
+    try {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = goodTiming ? 'sine' : 'triangle';
+      osc.frequency.setValueAtTime(goodTiming ? 660 : 280, now);
+      osc.frequency.exponentialRampToValueAtTime(goodTiming ? 990 : 190, now + 0.09);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(goodTiming ? 0.22 : 0.15, now + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
+      osc.connect(g);
+      g.connect(out);
+      osc.onended = () => { try { osc.disconnect(); g.disconnect(); } catch (_) {} };
+      osc.start(now);
+      osc.stop(now + 0.13);
+    } catch (_) { /* yoksay */ }
+  }
+
+  /** TIG Tungsten Havuza Temas ("BZZZT!" kısa devre ark flaşı) */
+  playTungstenDip() {
+    if (!this._readyFx()) return;
+    const ctx = this.ctx;
+    const out = this.masterGain;
+    try {
+      const now = ctx.currentTime;
+      const o1 = ctx.createOscillator();
+      const o2 = ctx.createOscillator();
+      const g = ctx.createGain();
+      o1.type = 'sawtooth';
+      o2.type = 'square';
+      o1.frequency.setValueAtTime(140, now);
+      o1.frequency.linearRampToValueAtTime(95, now + 0.22);
+      o2.frequency.setValueAtTime(920, now);
+      o2.frequency.exponentialRampToValueAtTime(310, now + 0.22);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(0.46, now + 0.005);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
+      o1.connect(g);
+      o2.connect(g);
+      g.connect(out);
+      o1.onended = () => { try { o1.disconnect(); o2.disconnect(); g.disconnect(); } catch (_) {} };
+      o1.start(now);
+      o2.start(now);
+      o1.stop(now + 0.26);
+      o2.stop(now + 0.26);
+    } catch (_) { /* yoksay */ }
+  }
+
+  /** Havuz sarkması / delinme (Burn-through!) çökme sesi */
+  playBurnThroughSizzle() {
+    if (!this._readyFx()) return;
+    const ctx = this.ctx;
+    const out = this.masterGain;
+    try {
+      const now = ctx.currentTime;
+      const boom = ctx.createOscillator();
+      const bg = ctx.createGain();
+      boom.type = 'sine';
+      boom.frequency.setValueAtTime(130, now);
+      boom.frequency.exponentialRampToValueAtTime(38, now + 0.28);
+      bg.gain.setValueAtTime(0.0001, now);
+      bg.gain.linearRampToValueAtTime(0.55, now + 0.012);
+      bg.gain.exponentialRampToValueAtTime(0.0001, now + 0.32);
+      boom.connect(bg);
+      bg.connect(out);
+      boom.onended = () => { try { boom.disconnect(); bg.disconnect(); } catch (_) {} };
+      boom.start(now);
+      boom.stop(now + 0.34);
+
+      if (this.noiseBuffer) {
+        const src = ctx.createBufferSource();
+        src.buffer = this.noiseBuffer;
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'bandpass';
+        lp.frequency.setValueAtTime(1600, now);
+        lp.frequency.exponentialRampToValueAtTime(380, now + 0.28);
+        lp.Q.value = 1.1;
+        const ng = ctx.createGain();
+        ng.gain.setValueAtTime(0.0001, now);
+        ng.gain.linearRampToValueAtTime(0.42, now + 0.01);
+        ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.30);
+        src.connect(lp);
+        lp.connect(ng);
+        ng.connect(out);
+        src.onended = () => { try { src.disconnect(); lp.disconnect(); ng.disconnect(); } catch (_) {} };
+        src.start(now, 0.1, 0.32);
+      }
+    } catch (_) { /* yoksay */ }
+  }
+
+  /** Papers, Please tarzı Kalite Kontrol Mührü ("GÜM!") */
+  playInspectorStamp(accepted = true) {
+    if (!this._readyFx()) return;
+    const ctx = this.ctx;
+    const out = this.masterGain;
+    try {
+      const now = ctx.currentTime;
+      // 1) Ağır masa mührü "GÜM!" alt darbe
+      const thump = ctx.createOscillator();
+      const tg = ctx.createGain();
+      thump.type = 'sine';
+      thump.frequency.setValueAtTime(118, now);
+      thump.frequency.exponentialRampToValueAtTime(34, now + 0.19);
+      tg.gain.setValueAtTime(0.0001, now);
+      tg.gain.linearRampToValueAtTime(0.76, now + 0.006);
+      tg.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+      thump.connect(tg);
+      tg.connect(out);
+      thump.onended = () => { try { thump.disconnect(); tg.disconnect(); } catch (_) {} };
+      thump.start(now);
+      thump.stop(now + 0.24);
+
+      // 2) Kağıt & mürekkep şapırtısı
+      if (this.noiseBuffer) {
+        const slap = ctx.createBufferSource();
+        slap.buffer = this.noiseBuffer;
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.value = 820;
+        bp.Q.value = 1.1;
+        const sg = ctx.createGain();
+        sg.gain.setValueAtTime(0.0001, now);
+        sg.gain.linearRampToValueAtTime(0.42, now + 0.004);
+        sg.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
+        slap.connect(bp);
+        bp.connect(sg);
+        sg.connect(out);
+        slap.onended = () => { try { slap.disconnect(); bp.disconnect(); sg.disconnect(); } catch (_) {} };
+        slap.start(now, 0.35, 0.11);
+      }
+
+      // 3) Kabul / Ret metalik tınısı
+      const chime = ctx.createOscillator();
+      const cg = ctx.createGain();
+      chime.type = 'triangle';
+      chime.frequency.setValueAtTime(accepted ? 523.25 : 220, now + 0.03);
+      chime.frequency.exponentialRampToValueAtTime(accepted ? 659.25 : 146.8, now + 0.18);
+      cg.gain.setValueAtTime(0.0001, now + 0.03);
+      cg.gain.linearRampToValueAtTime(0.18, now + 0.04);
+      cg.gain.exponentialRampToValueAtTime(0.0001, now + 0.20);
+      chime.connect(cg);
+      cg.connect(out);
+      chime.onended = () => { try { chime.disconnect(); cg.disconnect(); } catch (_) {} };
+      chime.start(now + 0.03);
+      chime.stop(now + 0.22);
+    } catch (_) { /* yoksay */ }
+  }
+
+  /** Saha Felaketi Gazetesi dramatik baskı darbesi */
+  playDisasterPaper() {
+    if (!this._readyFx()) return;
+    const ctx = this.ctx;
+    const out = this.masterGain;
+    try {
+      const now = ctx.currentTime;
+      for (const freq of [110, 130.81, 164.81]) {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sawtooth';
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = 340;
+        osc.frequency.setValueAtTime(freq, now);
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(0.15, now + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.65);
+        osc.connect(lp);
+        lp.connect(g);
+        g.connect(out);
+        osc.onended = () => { try { osc.disconnect(); lp.disconnect(); g.disconnect(); } catch (_) {} };
+        osc.start(now);
+        osc.stop(now + 0.68);
+      }
+    } catch (_) { /* yoksay */ }
+  }
+
+  /** 3B Hidrolik Yük Testi: sürekli pompa basıncı & metal esneme gıcırtısı */
+  startHydraulicLoad() {
+    if (!this._readyFx()) return;
+    this.stopHydraulicLoad();
+    const ctx = this.ctx;
+    const out = this.masterGain;
+    try {
+      const now = ctx.currentTime;
+      const pump1 = ctx.createOscillator();
+      const pump2 = ctx.createOscillator();
+      pump1.type = 'sawtooth';
+      pump2.type = 'triangle';
+      pump1.frequency.value = 58;
+      pump2.frequency.value = 116;
+
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 210;
+
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(0.16, now + 0.08);
+
+      pump1.connect(lp);
+      pump2.connect(lp);
+      lp.connect(g);
+      g.connect(out);
+      pump1.start(now);
+      pump2.start(now);
+      this._hydNodes = { pump1, pump2, lp, g, lastCreakAt: 0 };
+    } catch (_) {
+      this._hydNodes = null;
+    }
+  }
+
+  updateHydraulicLoad(loadNorm = 0) {
+    const h = this._hydNodes;
+    if (!h || !this.ctx) return;
+    try {
+      const now = this.ctx.currentTime;
+      const lv = clampVal(loadNorm, 0, 1);
+      h.pump1.frequency.setTargetAtTime(58 + lv * 38, now, 0.06);
+      h.pump2.frequency.setTargetAtTime(116 + lv * 76, now, 0.06);
+      h.lp.frequency.setTargetAtTime(200 + lv * 240, now, 0.06);
+      h.g.gain.setTargetAtTime(0.14 + lv * 0.14, now, 0.06);
+
+      // Metal esneme gıcırtısı darbeleri
+      if (lv > 0.28 && now - h.lastCreakAt > 0.24) {
+        h.lastCreakAt = now;
+        const cr = this.ctx.createOscillator();
+        const cg = this.ctx.createGain();
+        cr.type = 'sine';
+        const f0 = 320 + lv * 420 + Math.random() * 140;
+        cr.frequency.setValueAtTime(f0, now);
+        cr.frequency.linearRampToValueAtTime(f0 * (0.86 + Math.random() * 0.18), now + 0.11);
+        cg.gain.setValueAtTime(0.0001, now);
+        cg.gain.linearRampToValueAtTime(0.055 * lv, now + 0.02);
+        cg.gain.exponentialRampToValueAtTime(0.0001, now + 0.13);
+        cr.connect(cg);
+        cg.connect(this.masterGain);
+        cr.onended = () => { try { cr.disconnect(); cg.disconnect(); } catch (_) {} };
+        cr.start(now);
+        cr.stop(now + 0.14);
+      }
+    } catch (_) { /* yoksay */ }
+  }
+
+  stopHydraulicLoad() {
+    const h = this._hydNodes;
+    if (!h) return;
+    this._hydNodes = null;
+    try {
+      const now = this.ctx ? this.ctx.currentTime : 0;
+      if (this.ctx) {
+        h.g.gain.cancelScheduledValues(now);
+        h.g.gain.exponentialRampToValueAtTime(0.0001, now + 0.05);
+      }
+      setTimeout(() => {
+        try { h.pump1.stop(); h.pump1.disconnect(); } catch (_) {}
+        try { h.pump2.stop(); h.pump2.disconnect(); } catch (_) {}
+        try { h.lp.disconnect(); h.g.disconnect(); } catch (_) {}
+      }, 70);
+    } catch (_) { /* yoksay */ }
+  }
+
+  /** Gevrek metal kırılma sesi ("ÇAAAT!") */
+  playBrittleFracture() {
+    this.stopHydraulicLoad();
+    if (!this._readyFx()) return;
+    const ctx = this.ctx;
+    const out = this.masterGain;
+    try {
+      const now = ctx.currentTime;
+      // 1) Anlık keskin kırılma çatlaması (yüksek enerjili gürültü darbesi)
+      if (this.noiseBuffer) {
+        const crack = ctx.createBufferSource();
+        crack.buffer = this.noiseBuffer;
+        const hp = ctx.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.value = 950;
+        const cg = ctx.createGain();
+        cg.gain.setValueAtTime(0.0001, now);
+        cg.gain.linearRampToValueAtTime(0.92, now + 0.0025);
+        cg.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+        crack.connect(hp);
+        hp.connect(cg);
+        cg.connect(out);
+        crack.onended = () => { try { crack.disconnect(); hp.disconnect(); cg.disconnect(); } catch (_) {} };
+        crack.start(now, 0.05, 0.18);
+      }
+
+      // 2) Alt şok gövde darbesi
+      const shock = ctx.createOscillator();
+      const sg = ctx.createGain();
+      shock.type = 'triangle';
+      shock.frequency.setValueAtTime(165, now);
+      shock.frequency.exponentialRampToValueAtTime(32, now + 0.24);
+      sg.gain.setValueAtTime(0.0001, now);
+      sg.gain.linearRampToValueAtTime(0.75, now + 0.004);
+      sg.gain.exponentialRampToValueAtTime(0.0001, now + 0.26);
+      shock.connect(sg);
+      sg.connect(out);
+      shock.onended = () => { try { shock.disconnect(); sg.disconnect(); } catch (_) {} };
+      shock.start(now);
+      shock.stop(now + 0.28);
+
+      // 3) İnharmonik kırık çelik çınlaması
+      for (const [f0, f1, pk, dur] of [
+        [1820, 1460, 0.34, 0.28],
+        [3140, 2790, 0.26, 0.22],
+        [4680, 4120, 0.18, 0.16]
+      ]) {
+        const ring = ctx.createOscillator();
+        const rg = ctx.createGain();
+        ring.type = 'sawtooth';
+        ring.frequency.setValueAtTime(f0, now);
+        ring.frequency.exponentialRampToValueAtTime(f1, now + dur);
+        rg.gain.setValueAtTime(0.0001, now);
+        rg.gain.linearRampToValueAtTime(pk, now + 0.003);
+        rg.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        ring.connect(rg);
+        rg.connect(out);
+        ring.onended = () => { try { ring.disconnect(); rg.disconnect(); } catch (_) {} };
+        ring.start(now);
+        ring.stop(now + dur + 0.02);
+      }
+    } catch (_) { /* yoksay */ }
+  }
+
+  /** Başarı fanfarı / ISO 5173 Yük Testi Geçti tınısı */
+  playSuccessFanfare() {
+    this.stopHydraulicLoad();
+    if (!this._readyFx()) return;
+    const ctx = this.ctx;
+    const out = this.masterGain;
+    try {
+      const now = ctx.currentTime;
+      const notes = [
+        { f: 523.25, t: 0.00, d: 0.18, p: 0.18 },
+        { f: 659.25, t: 0.07, d: 0.22, p: 0.18 },
+        { f: 783.99, t: 0.14, d: 0.32, p: 0.20 },
+        { f: 1046.5, t: 0.22, d: 0.44, p: 0.22 }
+      ];
+      for (const n of notes) {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(n.f, now + n.t);
+        g.gain.setValueAtTime(0.0001, now + n.t);
+        g.gain.linearRampToValueAtTime(n.p, now + n.t + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + n.t + n.d);
+        osc.connect(g);
+        g.connect(out);
+        osc.onended = () => { try { osc.disconnect(); g.disconnect(); } catch (_) {} };
+        osc.start(now + n.t);
+        osc.stop(now + n.t + n.d + 0.02);
+      }
+    } catch (_) { /* yoksay */ }
+  }
+}
+
+function clampVal(v, lo, hi) {
+  return Math.max(lo, Math.min(hi, v));
 }
 
 export default WeldingAudioEngine;

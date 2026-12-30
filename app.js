@@ -14,6 +14,9 @@ import { VirtualMicroscope } from './microscope.js';
 import { NDTInspector } from './ndt.js';
 import { MetallurgyDiagramsModal } from './metallurgy.js';
 import { MechanicalTestModal } from './mechtest.js';
+import { ManualWeldController } from './manual_weld.js';
+import { InspectorShiftController } from './inspector_shift.js';
+import { StressTest3DController } from './stresstest3d.js';
 
 // ---------------------------------------------------------------------------
 // DOM
@@ -50,6 +53,10 @@ const els = {
   btnThermal: $('btn-cam-thermal'),
   btnDistortion: $('btn-distortion-mode'),
   btnChipSlag: $('btn-chip-slag'),
+  btnStressTest: $('btn-stress-test'),
+  weldControlWrap: $('weld-control-mode'),
+  btnCtrlAuto: $('btn-ctrl-auto'),
+  btnCtrlManual: $('btn-ctrl-manual'),
   thermalLegend: $('thermal-legend'),
   thermalLegendMeta: $('thermal-legend-meta'),
   thermalTicks: [
@@ -215,6 +222,7 @@ function safeSet(key, val) {
 }
 const state = {
   mode: 'lab',
+  controlMode: 'auto',
   caseIndex: 0,
   detectiveIndex: 0,
   detectiveSelCause: null,
@@ -367,6 +375,143 @@ if (scene) {
     }
     syncSlagUi(info);
   };
+}
+
+// ---------------------------------------------------------------------------
+// v4.0 Modülleri: Usta Eli Manuel Kaynak, Kalite Kontrol Vardiyası & 3B Yük Testi
+// ---------------------------------------------------------------------------
+let inspectorShift = null;
+const stressTest = new StressTest3DController({
+  viewportEl: els.viewportArea,
+  scene,
+  audio,
+  onStateChange: () => syncStressUi()
+});
+
+const manualWeld = new ManualWeldController({
+  viewportEl: els.viewportArea,
+  scene,
+  audio,
+  onComplete: () => syncStressUi(),
+  onCancel: () => syncStressUi()
+});
+
+inspectorShift = new InspectorShiftController({
+  detectivePanelEl: els.detectivePanel,
+  audio,
+  scene,
+  onLoadSpecimen: (params, part) => {
+    stressTest.reset();
+    if (state.section) setSection(false);
+    if (state.thermal) setThermal(false);
+    microscope.close();
+    ndt.close();
+    metallurgy.close();
+    mechtest.close();
+    applyParamsToForm(params);
+    state.lastConfigKey = null;
+    state.lastWeldKey = null;
+    update();
+    if (els.phaseLabel && part) {
+      els.phaseLabel.textContent = `🛃 Vardiya Parça ${part.partNumber}/5 (${part.serialNo}) masada — bütçenizi yöneterek inceleyin ve ONAYLA / REDDET damgasını vurun.`;
+    }
+  },
+  onOpenTool: (tier) => {
+    if (tier === 'visual') {
+      if (scene?.canChipSlag()) chipSlag();
+      else setCamera('arc');
+    } else if (tier === 'wps_thermal') {
+      metallurgy.open();
+    } else if (tier === 'ndt') {
+      ndt.open();
+    } else if (tier === 'destructive') {
+      setSection(true);
+      setCamera('section');
+      openMicroscopeInteractive('cghaz');
+    }
+  },
+  onTabChange: (tab) => {
+    stressTest.reset();
+    if (tab === 'classic') {
+      loadDetectiveCase(state.detectiveIndex);
+    } else {
+      update();
+    }
+    syncWeldControlUi();
+  },
+  onShiftFinish: () => {
+    update();
+  }
+});
+
+function isUnstampedShiftInspection() {
+  return Boolean(
+    state.mode === 'detective' &&
+    inspectorShift?.isShiftActive() &&
+    inspectorShift.currentPart() &&
+    !inspectorShift.currentPart().decision &&
+    !inspectorShift.shiftFinished
+  );
+}
+
+function guardShiftToolAccess(tier, openFn) {
+  if (!isUnstampedShiftInspection()) {
+    openFn();
+    return true;
+  }
+  const part = inspectorShift.currentPart();
+  if (part?.unlockedTools?.[tier]) {
+    openFn();
+    return true;
+  }
+  return inspectorShift.useTool(tier);
+}
+
+function setWeldControlMode(mode) {
+  const m = mode === 'manual' ? 'manual' : 'auto';
+  state.controlMode = m;
+  manualWeld.setControlMode(m);
+  syncWeldControlUi();
+  return m;
+}
+
+function syncWeldControlUi() {
+  const isManual = state.controlMode === 'manual';
+  els.btnCtrlAuto?.classList.toggle('active', !isManual);
+  els.btnCtrlAuto?.setAttribute('aria-pressed', String(!isManual));
+  els.btnCtrlManual?.classList.toggle('active', isManual);
+  els.btnCtrlManual?.setAttribute('aria-pressed', String(isManual));
+  els.weldControlWrap?.classList.toggle('hidden', state.mode === 'detective');
+  if (!state.welding && state.mode !== 'detective' && els.btnStart) {
+    els.btnStart.textContent = isManual
+      ? '🥽 Maskeyi İndir & Manuel Kaynat'
+      : '▶ Kaynağı Başlat / Tekrarla';
+  }
+}
+
+function syncStressUi() {
+  const btn = els.btnStressTest;
+  if (!btn) return;
+  const canRun = Boolean((scene?.hasWeld || stressTest.active) && !state.welding && !manualWeld.active);
+  btn.disabled = !canRun;
+  btn.classList.toggle('active', stressTest.active);
+  btn.textContent = stressTest.active ? '↺ Yük Testini Kapat' : '💥 3B Yük Testi';
+}
+
+function runStressTest() {
+  if (!state.ev || state.welding || manualWeld.active) return Promise.resolve(null);
+  if (!scene?.hasWeld && !stressTest.active) return Promise.resolve(null);
+  if (isUnstampedShiftInspection() && !inspectorShift.currentPart()?.unlockedTools?.destructive) {
+    inspectorShift.useTool('destructive');
+    return Promise.resolve({ pendingDestructiveConfirm: true });
+  }
+  audio.unlock();
+  return stressTest.toggle(state.ev);
+}
+
+function resetStressTest() {
+  stressTest.reset();
+  syncStressUi();
 }
 
 // ---------------------------------------------------------------------------
@@ -619,6 +764,9 @@ const LAB_THICKNESS_MM = {
 
 function readParams() {
   if (state.mode === 'detective') {
+    if (inspectorShift?.isShiftActive() && inspectorShift.currentPart()) {
+      return { ...inspectorShift.currentPart().params };
+    }
     return { ...currentDetectiveCase().specimenParams };
   }
   const c = state.mode === 'exam' ? currentCase() : null;
@@ -856,6 +1004,18 @@ function renderTelemetry(ev, phase = 'preview') {
     els.telPen.textContent = `${fmt(p.depthMm, 1)} × ${fmt(p.widthMm, 1)} mm${tag}`;
     els.telHaz.textContent = `${fmt(ev.hazWidthMm, 1)} mm`;
     els.telCool.textContent = `${ev.coolingRate.class} (${fmt(ev.coolingRate.valueCPerSec, 0)} °C/s)`;
+  }
+  if (isUnstampedShiftInspection()) {
+    const part = inspectorShift.currentPart();
+    setStatusBadge('idle', `🛃 MUAYENE BEKLİYOR • PARÇA ${part.partNumber}/5`);
+    const canRevealDefects = Boolean(part.unlockedTools.destructive || part.unlockedTools.ndt);
+    els.telDefects.innerHTML = canRevealDefects
+      ? (ev.defects || [])
+          .filter((d) => part.unlockedTools.destructive || !['sensitization', 'sigma_phase', 'grain_growth', 'kissing_bond'].includes(d.code))
+          .map((d) => `<span class="defect-pill ${d.severity === 'critical' ? 'critical' : 'warning'}" title="${esc(d.explanation)}">${esc(d.title)}</span>`)
+          .join('')
+      : '<span class="defect-pill">Muayene aracı seçin</span>';
+    return;
   }
   setStatusBadge(phase === 'welding' ? 'idle' : ev.status, phase === 'welding' ? 'KAYNAK SÜRÜYOR…' : `${phase === 'result' ? 'SONUÇ' : 'ÖNGÖRÜ'}: ${STATUS_TEXT[ev.status] || ev.status} • ${ev.qualityScore}/100`);
   els.telDefects.innerHTML = (ev.defects || [])
@@ -1127,6 +1287,8 @@ function update() {
   mechtest.updateEvaluation(ev);
   renderThermalLegendMeta(ev);
   if (scene && key !== state.lastConfigKey) {
+    stressTest.reset();
+    manualWeld.hideScoreCard();
     if (state.mode === 'detective') {
       scene.showCompletedWeld(ev);
       state.lastConfigKey = key;
@@ -1143,6 +1305,8 @@ function update() {
     }
   }
   syncSlagUi();
+  syncStressUi();
+  syncWeldControlUi();
   syncContextControls();
 }
 
@@ -1160,20 +1324,75 @@ function setWelding(on) {
   ].forEach((el) => { if (el) el.disabled = on; });
   els.selMaterial.disabled = on || lockMat;
   refreshPolarityField(METHODS[els.selMethod.value] || METHODS.SMAW);
-  els.btnStart.textContent = on ? '■ Kaynağı Durdur' : (state.mode === 'detective' ? '▶ Hatalı Kaynağı Tekrar İzle' : '▶ Kaynağı Başlat / Tekrarla');
+  els.btnStart.textContent = on
+    ? '■ Kaynağı Durdur'
+    : (state.mode === 'detective'
+        ? '▶ Numune Kaynağını Tekrar İzle'
+        : state.controlMode === 'manual'
+        ? '🥽 Maskeyi İndir & Manuel Kaynat'
+        : '▶ Kaynağı Başlat / Tekrarla');
   els.btnStart.classList.toggle('active', on);
   if (els.btnMiniStart) {
-    els.btnMiniStart.textContent = on ? '■ Durdur' : '▶ Başlat';
+    els.btnMiniStart.textContent = on ? '■ Durdur' : (state.controlMode === 'manual' && state.mode !== 'detective' ? '🥽 Usta' : '▶ Başlat');
     els.btnMiniStart.classList.toggle('active', on);
   }
+  if (els.btnCtrlAuto) els.btnCtrlAuto.disabled = on;
+  if (els.btnCtrlManual) els.btnCtrlManual.disabled = on;
   syncSlagUi();
+  syncStressUi();
 }
 
-async function runWeld() {
-  if (state.welding) return null;
+async function runWeld({ forceAuto = false } = {}) {
+  if (state.welding || manualWeld.active) return null;
   dismissOnboarding();
+  stressTest.reset();
+  manualWeld.hideScoreCard();
   const p = readParams();
-  const ev = evaluateWeld(p);
+  const baseEv = evaluateWeld(p);
+
+  // FAZ 1: "Usta Eli" Manuel Mod Akışı
+  if (!forceAuto && state.controlMode === 'manual' && state.mode !== 'detective') {
+    if (!manualWeld.isManualMethod(p.method)) {
+      const mRes = await manualWeld.promptMachineCycle(baseEv, () => runWeld({ forceAuto: true }));
+      return mRes?.cancelled ? null : (mRes?.ev || state.ev);
+    }
+    state.ev = baseEv;
+    const key = keyOf(p);
+    state.lastConfigKey = key;
+    setWelding(true);
+    els.progressFill.style.width = '0%';
+    let mRes = { cancelled: true };
+    try {
+      mRes = await manualWeld.startSession(baseEv, (prog, label) => {
+        els.progressFill.style.width = `${(prog * 100).toFixed(1)}%`;
+        if (label) els.phaseLabel.textContent = label;
+      });
+    } finally {
+      setWelding(false);
+    }
+    if (mRes?.cancelled || !mRes?.ev) {
+      els.phaseLabel.textContent = 'Manuel kaynak iptal edildi — maske kaldırıldı.';
+      renderTelemetry(baseEv, 'preview');
+      syncStressUi();
+      return null;
+    }
+    state.ev = mRes.ev;
+    state.lastWeldKey = key;
+    els.progressFill.style.width = '100%';
+    renderTelemetry(state.ev, 'result');
+    renderAnalysis(state.ev);
+    redrawChart();
+    microscope.updateEvaluation(state.ev);
+    ndt.updateEvaluation(state.ev);
+    metallurgy.updateEvaluation(state.ev);
+    mechtest.updateEvaluation(state.ev);
+    renderThermalLegendMeta(state.ev);
+    syncSlagUi();
+    syncStressUi();
+    return state.ev;
+  }
+
+  const ev = baseEv;
   state.ev = ev;
   const key = keyOf(p);
   renderTelemetry(ev, 'welding');
@@ -1214,11 +1433,16 @@ async function runWeld() {
   state.lastWeldKey = key;
   renderTelemetry(ev, 'result');
   syncSlagUi();
+  syncStressUi();
   return ev;
 }
 
 async function onStartWeld() {
   audio.unlock();
+  if (manualWeld.active) {
+    manualWeld.cancelSession();
+    return;
+  }
   if (state.welding) {
     audio.stop();
     scene?.cancelWeld();
@@ -1578,8 +1802,10 @@ function submitDetectiveCase(overrideCause = null, overrideFix = null) {
 // Mod, kamera, kesit, termal, ses, alt panel
 // ---------------------------------------------------------------------------
 function setMode(mode) {
-  if (state.welding || mode === state.mode) return;
+  if (state.welding || manualWeld.active || mode === state.mode) return;
   audio.stop();
+  stressTest.reset();
+  manualWeld.hideScoreCard();
   if (state.mode === 'lab') {
     state.labParams = readParams();
   }
@@ -1597,8 +1823,12 @@ function setMode(mode) {
     els.btnStart.textContent = '▶ Kaynağı Başlat / Tekrarla';
     loadCase(state.caseIndex);
   } else if (mode === 'detective') {
-    els.btnStart.textContent = '▶ Hatalı Kaynağı Tekrar İzle';
-    loadDetectiveCase(state.detectiveIndex);
+    els.btnStart.textContent = '▶ Numune Kaynağını Tekrar İzle';
+    if (inspectorShift?.isShiftActive()) {
+      inspectorShift.setTab('shift');
+    } else {
+      loadDetectiveCase(state.detectiveIndex);
+    }
   } else {
     els.btnStart.textContent = '▶ Kaynağı Başlat / Tekrarla';
     els.selMaterial.disabled = false;
@@ -1608,6 +1838,8 @@ function setMode(mode) {
     update();
   }
   syncModeChip();
+  syncWeldControlUi();
+  syncStressUi();
 }
 
 // ---------------------------------------------------------------------------
@@ -1693,7 +1925,9 @@ function dismissOnboarding() {
 }
 
 function resetParams() {
-  if (state.welding) return;
+  if (state.welding || manualWeld.active) return;
+  stressTest.reset();
+  manualWeld.hideScoreCard();
   if (state.mode === 'exam') {
     loadCase(state.caseIndex);
   } else if (state.mode === 'detective') {
@@ -1715,6 +1949,7 @@ function setCamera(name) {
 }
 
 function setSection(on) {
+  if (on && stressTest.active) stressTest.reset();
   state.section = !!on;
   els.btnSection.classList.toggle('active', state.section);
   els.btnSection.setAttribute('aria-pressed', String(state.section));
@@ -1805,6 +2040,13 @@ function syncMobileOrbitMode() {
 }
 
 function toggleSection() {
+  if (!state.section && isUnstampedShiftInspection()) {
+    guardShiftToolAccess('destructive', () => {
+      setSection(true);
+      setCamera('section');
+    });
+    return;
+  }
   const on = !state.section;
   setSection(on);
   if (on) setCamera('section');
@@ -1821,10 +2063,18 @@ function setThermal(on) {
 }
 
 function toggleThermal() {
+  if (!state.thermal && isUnstampedShiftInspection()) {
+    guardShiftToolAccess('wps_thermal', () => setThermal(true));
+    return;
+  }
   setThermal(!state.thermal);
 }
 
 function openMicroscopeInteractive(zone = 'cghaz') {
+  if (isUnstampedShiftInspection() && !inspectorShift.currentPart()?.unlockedTools?.destructive) {
+    guardShiftToolAccess('destructive', () => openMicroscopeInteractive(zone));
+    return;
+  }
   if (!state.section) {
     setSection(true);
     setCamera('section');
@@ -1974,6 +2224,9 @@ function bindEvents() {
   els.btnThermal?.addEventListener('click', toggleThermal);
   els.btnDistortion?.addEventListener('click', cycleDistortion);
   els.btnChipSlag?.addEventListener('click', chipSlag);
+  els.btnStressTest?.addEventListener('click', () => runStressTest());
+  els.btnCtrlAuto?.addEventListener('click', () => setWeldControlMode('auto'));
+  els.btnCtrlManual?.addEventListener('click', () => setWeldControlMode('manual'));
 
   els.btnAudioToggle?.addEventListener('click', () => {
     audio.toggleMute();
@@ -2032,9 +2285,18 @@ function bindEvents() {
     if (microscope.isOpen) microscope.close();
     else openMicroscopeInteractive('cghaz');
   });
-  els.btnOpenNdt?.addEventListener('click', () => ndt.toggle());
-  els.btnOpenMetallurgy?.addEventListener('click', () => metallurgy.toggle());
-  els.btnOpenMechtest?.addEventListener('click', () => mechtest.toggle());
+  els.btnOpenNdt?.addEventListener('click', () => {
+    if (ndt.isOpen) ndt.close();
+    else guardShiftToolAccess('ndt', () => ndt.open());
+  });
+  els.btnOpenMetallurgy?.addEventListener('click', () => {
+    if (metallurgy.isOpen) metallurgy.close();
+    else guardShiftToolAccess('wps_thermal', () => metallurgy.open());
+  });
+  els.btnOpenMechtest?.addEventListener('click', () => {
+    if (mechtest.isOpen) mechtest.close();
+    else guardShiftToolAccess('destructive', () => mechtest.open());
+  });
   els.btnTouchOrbitLock?.addEventListener('click', () => {
     state.touchOrbitUnlocked = !state.touchOrbitUnlocked;
     syncMobileOrbitMode();
@@ -2061,8 +2323,14 @@ function bindEvents() {
       });
     }
   });
-  els.btnMiniNdt?.addEventListener('click', () => ndt.toggle());
-  els.btnMiniDiagram?.addEventListener('click', () => metallurgy.toggle());
+  els.btnMiniNdt?.addEventListener('click', () => {
+    if (ndt.isOpen) ndt.close();
+    else guardShiftToolAccess('ndt', () => ndt.open());
+  });
+  els.btnMiniDiagram?.addEventListener('click', () => {
+    if (metallurgy.isOpen) metallurgy.close();
+    else guardShiftToolAccess('wps_thermal', () => metallurgy.open());
+  });
   if (typeof window.matchMedia === 'function') {
     const mqMobile = window.matchMedia('(max-width: 900px)');
     const onMqChange = () => {
@@ -2151,7 +2419,8 @@ function bindEvents() {
         toggleLabMenu(false);
         return;
       }
-      if (mechtest.isOpen) mechtest.close();
+      if (stressTest.active) stressTest.reset();
+      else if (mechtest.isOpen) mechtest.close();
       else if (metallurgy.isOpen) metallurgy.close();
       else if (ndt.isOpen) ndt.close();
       else if (microscope.isOpen) microscope.close();
@@ -2191,6 +2460,8 @@ function init() {
   }
   update();
   syncSlagUi();
+  syncStressUi();
+  syncWeldControlUi();
   setStatusBadge('idle', 'HAZIR');
   els.phaseLabel.textContent = 'Beklemede — Parametreleri seçip kaynağı başlatın';
   els.drawer.classList.contains('collapsed') && toggleDrawer(false);
@@ -2198,7 +2469,9 @@ function init() {
   // Hata ayıklama / otomatik test erişimi
   window.__weldApp = {
     state, scene, audio, microscope, ndt, metallurgy, mechtest,
+    manualWeld, inspectorShift, stressTest,
     update, runWeld, runExamAttempt, setMode, setSection, setCamera,
+    setWeldControlMode, runStressTest, resetStressTest,
     setThermal, toggleThermal, setDistortion, cycleDistortion, chipSlag, computeThermalScale,
     toggleFullscreen, syncFullscreenUi, scheduleViewportResize,
     loadCase, loadDetectiveCase, submitDetectiveCase,

@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./icons/icon-192.png" />
-  <meta name="description" content="v3.0 — 19 kaynak yöntemi, 13 malzeme ve heterojen çift, 25 sınav vakası, 8 Arıza Dedektifi, Sade/Uzman modu, Açık/Koyu tema, sarf malzemeler, PWHT, canlı Schaeffler–Bystram ve CCT diyagramları, sanal Çekme/Charpy testi, NDT (RT/UT), optik metalografi mikroskobu ve FLIR termal kamera içeren etkileşimli 3B kaynak simülatörü." />
+  <meta name="description" content="v4.0 — Usta Eli Manuel Kaynak &amp; ADF Maske, Kalite Kontrol Vardiyası, 3B Hidrolik Yük &amp; Kırılma Testi, 19 kaynak yöntemi, 13 malzeme, 25 sınav vakası, 8 Arıza Dedektifi, Sade/Uzman modu ve Açık/Koyu tema içeren etkileşimli 3B mühendislik oyunu." />
   <meta property="og:title" content="3B Kaynak Teknolojileri Laboratuvarı &amp; Sınav Vaka Simülatörü" />
   <meta property="og:description" content="Tarayıcı tabanlı 3B kaynak ve metalurji laboratuvarı: 19 yöntem, 25 sınav vakası, 8 Arıza Dedektifi, Sade/Uzman modu, Açık/Koyu tema, PWHT, Schaeffler/CCT diyagramları, sanal Çekme/Charpy testi, NDT (RT/UT), mikroskop ve FLIR termal kamera." />
   <meta property="og:type" content="website" />
@@ -46,7 +46,7 @@
           <h1>Kaynak Teknolojileri Lab</h1>
           <span class="brand-sub">3B Metalurji &amp; Sınav Simülatörü</span>
         </div>
-        <span id="app-version" class="version-pill" title="Sürüm 3.0 — Modern Arayüz &amp; Akademik Revizyon">v3.0</span>
+        <span id="app-version" class="version-pill" title="Sürüm 4.0 — Oyunlaştırma &amp; Usta Eli Paketi">v4.0</span>
       </div>
 
       <div id="mode-chip" class="mode-chip hidden" aria-live="polite">
@@ -103,7 +103,7 @@
                 </button>
                 <button id="btn-mode-detective" class="menu-item mode-btn" type="button" role="menuitem" data-mode="detective">
                   <span class="menu-ico" aria-hidden="true">🕵</span>
-                  <span class="menu-text"><strong>Arıza Dedektifi</strong><small>Adli metalurji teşhis vakaları</small></span>
+                  <span class="menu-text"><strong>Arıza Dedektifi</strong><small>8 Adli Vaka &amp; Kalite Vardiyası</small></span>
                   <span id="detective-count-pill" class="count-pill">8</span>
                 </button>
               </nav>
@@ -334,9 +334,15 @@
 
         <!-- ADIM 3: SABİT ALT AKSİYON VE CANLI DEĞERLER -->
         <div class="panel-actions">
-          <div class="step-head step-head-compact">
-            <span class="step-num">3</span>
-            <span>Kaynak &amp; Canlı Değerler</span>
+          <div class="step-head step-head-compact step-head-split">
+            <div class="step-head-left">
+              <span class="step-num">3</span>
+              <span>Kaynak</span>
+            </div>
+            <div id="weld-control-mode" class="segmented seg-compact" role="group" aria-label="Kaynak Kontrol Modu">
+              <button id="btn-ctrl-auto" class="seg-btn active" type="button" aria-pressed="true" title="Sabit hızlı otomatik laboratuvar kaynağı">🤖 Otomatik</button>
+              <button id="btn-ctrl-manual" class="seg-btn" type="button" aria-pressed="false" title="Usta Eli: Otomatik kararan maske (ADF) ve fare/dokunmatik ile canlı torç kontrolü">🥽 Usta Eli</button>
+            </div>
           </div>
 
           <div id="telemetry-strip" class="live-card" aria-live="polite">
@@ -424,6 +430,9 @@
                 </button>
                 <button id="btn-chip-slag" class="pill-btn slag-btn" type="button" disabled title="SMAW / FCAW / SAW kaynağı tamamlandıktan sonra cüruf kabuğunu kırın (veya 3B dikiş üstüne tıklayın)">
                   🔨 Cüruf Kır
+                </button>
+                <button id="btn-stress-test" class="pill-btn stress-btn" type="button" disabled title="3B Hidrolik U-Bükme / Saha Yük Testi: Sağlam kaynağı test edin veya kusurlu dikişin kırılmasını izleyin">
+                  💥 3B Yük Testi
                 </button>
               </div>
             </div>

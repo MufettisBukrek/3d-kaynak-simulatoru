@@ -384,6 +384,22 @@ export function buildNdtIndications(evalResult) {
         depthMm: thickness * 0.16,
         echoAmp: 54
       });
+    } else if (code === 'burn_through') {
+      const pts = Array.isArray(d.xMmList) && d.xMmList.length ? d.xMmList : [52];
+      for (const bx of pts) {
+        items.push({
+          type: 'burn_through',
+          code,
+          title: d.title,
+          xMm: clamp(bx, 12, 88),
+          xStart: clamp(bx - 5.5, 8, 86),
+          xEnd: clamp(bx + 5.5, 14, 92),
+          spanMm: 11,
+          yOffsetNorm: 0.0,
+          depthMm: thickness * 0.65,
+          echoAmp: 94
+        });
+      }
     } else if (code === 'tunnel_void') {
       items.push({
         type: 'tunnel',
@@ -698,6 +714,19 @@ function drawRadiograph(canvas, evalResult, indications, probeMm) {
         ctx.fillStyle = g;
         ctx.fillRect(x0, uy - 4 * dpr, x1 - x0, 8 * dpr);
       }
+    } else if (ind.type === 'burn_through') {
+      const cx = xOf(ind.xMm);
+      const rx = Math.max(6 * dpr, (ind.spanMm / 100) * filmW * 0.52);
+      const ry = beadHalfH * 0.88;
+      // Ergimiş ince kenar halkası + merkezde tam delinmiş siyah boşluk
+      ctx.fillStyle = 'rgba(226, 236, 246, 0.42)';
+      ctx.beginPath();
+      ctx.ellipse(cx, y, rx * 1.24, ry * 1.18, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(2, 4, 8, 0.98)';
+      ctx.beginPath();
+      ctx.ellipse(cx, y, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
     } else if (ind.type === 'tunnel') {
       const x0 = xOf(ind.xStart);
       const x1 = xOf(ind.xEnd);

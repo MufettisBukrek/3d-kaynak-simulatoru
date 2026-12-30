@@ -34,6 +34,7 @@ const BASE_MECH = {
 };
 
 const SEAM_VOID_CODES = new Set([
+  'burn_through',
   'hot_crack',
   'lack_of_fusion',
   'tungsten_inclusion',
